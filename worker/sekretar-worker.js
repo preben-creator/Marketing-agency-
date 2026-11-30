@@ -1812,7 +1812,8 @@ async function tilleggRute(request, env, ctx, url) {
     const alleTimer = (await env.KUNDER.get("timer:" + id, "json")) || [];
     const venteliste = ((await env.KUNDER.get("venteliste:" + id, "json")) || []).filter((v) => !v.fikk && (!v.til || v.til >= osloDeler(naa).dato));
     const mnd = osloDeler(naa).mnd;
-    const iMnd = alleTimer.filter((t) => osloDeler(t.s).mnd === mnd);
+    // Avbestillinger telles i måneden de skjedde (ikke måneden timen var satt til), så tallene stemmer også ved månedsskiftet.
+    const iMnd = alleTimer.filter((t) => osloDeler(t.x || t.s).mnd === mnd);
     const hull = { avbestilt: iMnd.filter((t) => t.x).length, fylt: iMnd.filter((t) => t.x && t.fylt).length,
       fraVenteliste: iMnd.filter((t) => t.kilde === "venteliste" && !t.x).length };
     return { navn: profil.kortnavn || profil.navn, tillegg: vis, timer, tapt, sms: { mnd: logg.mnd, siste: logg.siste.slice(0, 30) }, test: !cfg.live, kalender,

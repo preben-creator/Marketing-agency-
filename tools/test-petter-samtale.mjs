@@ -25,7 +25,7 @@ globalThis.fetch = async (url, opt = {}) => {
 };
 const m = await import(workerPath.startsWith("/") ? "file://" + workerPath : workerPath);
 const linjer = JSON.parse(fs.readFileSync(dir + "/linjer.json", "utf8"));
-const env = { OPENAI_API_KEY: process.env.OPENAI_API_KEY, GEMINI_API_KEY: process.env.GEMINI_API_KEY, MOTOR: process.env.MOTOR, TWILIO_AUTH_TOKEN: "test" };
+const env = { OPENAI_API_KEY: process.env.OPENAI_API_KEY, GEMINI_API_KEY: process.env.GEMINI_API_KEY, MOTOR: process.env.MOTOR, TWILIO_AUTH_TOKEN: "test", ...Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(GEMINI_|VAD_|DYTT_)/.test(k))) };
 console.log("Motor:", m.velgMotor(env));
 const ts = String(Date.now()), til = "+4790000000";
 const sig = crypto.createHmac("sha256", "test").update(`samtale|${til}|${ts}`).digest("hex");
@@ -53,8 +53,11 @@ const tlf = {
 const forste = [];
 const emit = (o) => (lytt.message || []).forEach((f) => f({ data: JSON.stringify(o) }));
 const vent = (ms) => new Promise((r) => setTimeout(r, ms));
-const p = m.koblSamtale(env, tlf, { til, ts, sig, navn: "Ola Hansen", firma: "Hansen Rør" });
-await vent(300); emit({ event: "start", start: { call_control_id: "c1" } });
+// INN=1: noen ringer demonummeret (velg mannlig/kvinnelig, firmanavn osv.), ellers ringer Petter ut.
+const cid = "CAtest" + ts, fra = "+4741232557";
+const innSig = crypto.createHmac("sha256", "test").update(`inn|${cid}|${fra}|${ts}`).digest("hex");
+const p = m.koblSamtale(env, tlf, process.env.INN ? { modus: "inn", cid, fra, ts, sig: innSig } : { til, ts, sig, navn: "Ola Hansen", firma: "Hansen Rør" });
+await vent(300); emit({ event: "start", start: { call_control_id: "c1", callSid: cid, streamSid: "MZtest" } });
 // Telefonlinje: send stillhet hele tiden (20 ms), og innringerens lyd når det er hans tur.
 let kø = Buffer.alloc(0);
 const takt = setInterval(() => {
@@ -82,5 +85,5 @@ clearInterval(takt);
 const lengde = Math.min(sporAda.length, Math.max(adaPos, pos()) + 4000), miks = Buffer.alloc(lengde * 2);
 for (let i = 0; i < lengde; i++) miks.writeInt16LE(Math.max(-32768, Math.min(32767, sporAda[i] + sporInn[i])), i * 2);
 fs.writeFileSync(dir + "/samtale.pcm", miks); // 8 kHz, 16 bit: ffmpeg -f s16le -ar 8000 -ac 1 -i samtale.pcm samtale.mp3
-console.log("Svartider (s):", svartider.map((x) => x.toFixed(2)).join(", "), "lagt på av Petter:", lukket);
+console.log("Første lyd etter (s):", forste.length ? ((forste[0] - t0) / 1000).toFixed(2) : "-"); console.log("Svartider (s):", svartider.map((x) => x.toFixed(2)).join(", "), "lagt på av Petter:", lukket);
 setTimeout(() => process.exit(0), 1500);

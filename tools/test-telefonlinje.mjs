@@ -301,7 +301,7 @@ await test("Demo (OpenAI): Petter spør først om mannlig eller kvinnelig KI-sek
     assert.equal(evaOkt.audio.output.voice, "marin");
     assert.match(evaOkt.instructions, /Du er Eva/);
     assert.match(evaOkt.instructions, /Kunde: Kvinnelig, takk/);
-    assert.match(eva.ut.find((m) => m.type === "response.create").response.instructions, /Du har kommet til Eva/);
+    assert.match(eva.ut.find((m) => m.type === "response.create").response.instructions, /Det er Eva her/);
     assert.ok(petter.lukket, "Petters økt lukkes");
     assert.ok(!tlf.lukket, "telefonsamtalen fortsetter");
     assert.ok(!petter.ut.some((m) => m.item?.type === "function_call_output"), "ingen svar til den gamle økten");
@@ -369,7 +369,7 @@ await test("Demo (Gemini): Petter er Puck, sier «god dag», og Eva (Aoede) tar 
     tlf.emit({ event: "media", media: { payload: "//8=" } }); // venter til Eva er klar
     eva.emit({ setupComplete: {} });
     await vent(10);
-    assert.match(eva.ut[1].clientContent.turns[0].parts[0].text, /Du har kommet til Eva/);
+    assert.match(eva.ut[1].clientContent.turns[0].parts[0].text, /Det er Eva her/);
     assert.ok(eva.ut.some((m) => m.realtimeInput), "lyden fra kunden går til Eva");
     tlf.close();
   } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.GEMINI_STEMME; }
@@ -391,6 +391,25 @@ await test("Demo (Gemini): «går for den kvinnelige» bytter til Eva selv om mo
     await vent(30);
     assert.equal(geminiWs.length, 2, "ny økt for Eva");
     assert.match(geminiWs[1].ut[0].setup.systemInstruction.parts[0].text, /Du er Eva/);
+    tlf.close();
+  } finally { delete ringEnv.GEMINI_API_KEY; }
+});
+await test("Demo (Gemini): feil teksting stopper ikke byttet når modellen ber om Eva", async () => {
+  ringEnv.GEMINI_API_KEY = "g";
+  try {
+    const r = await twilioInn({ CallSid: "CAgem4", From: "+4798765403", To: "+4755608323" });
+    geminiWs.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAgem4", streamSid: "MZ9", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const petter = geminiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    petter.emit({ serverContent: { inputTranscription: { text: "Nördliche Stille." } } });
+    petter.emit({ toolCall: { functionCalls: [{ id: "g4", name: "bytt_stemme", args: { stemme: "kvinne" } }] } });
+    await vent(30);
+    assert.equal(geminiWs.length, 2, "byttet til Eva");
     tlf.close();
   } finally { delete ringEnv.GEMINI_API_KEY; }
 });

@@ -332,6 +332,9 @@ export const STEMMEORD = {
   Petter: /mann|mannlig|gutt|petter|han\b|ham\b|herre|male\b|\bman\b/i,
 };
 
+// Ord som betyr at innringeren er fornøyd med den som snakker.
+export const BEHOLD = /passer (fint|bra|godt)|du (er|passer) (bra|fin|grei|flink)|behold|samme det|det er det samme|spiller ingen rolle|ikke (en )?(kvinn|dame|mann)|gjerne deg|fortsett/i;
+
 // +4741232557 -> «412 32 557» (bare norske 8-sifrede nummer).
 const nrTekst = (nr) => { const d = String(nr || "").replace(/^\+47/, ""); return /^\d{8}$/.test(d) ? `${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5)}` : ""; };
 
@@ -481,6 +484,7 @@ export const SPRAK_REGEL = `# Språk og uttale (gjelder hele samtalen)
 - Les tall, priser, klokkeslett, datoer og adresser på norsk. Telefonnummer leser du to og to siffer på norsk, for eksempel «fire-en, to-tre, to-fem, fem-sju».
 - Snakker kunden bare engelsk, kan du svare på engelsk. Ellers svarer du alltid på norsk, også om kunden bruker et engelsk ord.
 - Snakk i et naturlig, jevnt tempo med god flyt, som i en vanlig telefonsamtale. Ikke lag lange pauser mellom setningene eller midt i dem.
+- Snakk i et raskt og livlig tempo, som en travel og effektiv norsk sekretær på telefon. Ikke dra ut ordene, og ikke ta pauser midt i setninger. Hold svarene korte: én til to setninger.
 - Navnet skrives Orvelo, men uttales «Orvello»: rolig og jevnt, uten ekstra trykk på verken første eller siste o.`;
 
 // Øktoppsettet for OpenAI Realtime. Telefonlyden (μ-law 8 kHz) går rett inn og ut, uten omregning.
@@ -617,13 +621,13 @@ export function geminiOppsett(env, kunde) {
       model: `models/${env.GEMINI_MODELL || GEMINI_MODELL}`,
       generationConfig: {
         responseModalities: ["AUDIO"],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiStemme(env, kunde) } } },
+        speechConfig: { ...(env.GEMINI_SPRAK ? { languageCode: env.GEMINI_SPRAK } : {}), voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiStemme(env, kunde) } } },
       },
       systemInstruction: { parts: [{ text: s.instructions + "\n\n" + SPRAK_REGEL }] },
       tools: geminiVerktoy(s.tools),
       realtimeInputConfig: {
         automaticActivityDetection: {
-          startOfSpeechSensitivity: "START_SENSITIVITY_LOW", // telefonlinjer har støy
+          startOfSpeechSensitivity: env.GEMINI_START_FOLSOMHET || "START_SENSITIVITY_HIGH", // LOW overhørte lav tale på telefon (2026-11-30)
           prefixPaddingMs: 300,
           silenceDurationMs: Number(env.VAD_STILLE_MS) || 450,
         },
@@ -838,8 +842,11 @@ export async function koblSamtale(env, tlfWs, urlParam) {
       const til = args.stemme === "kvinne" ? "Eva" : "Petter";
       if ((kunde.agent || "Petter") === til) return { ok: true, info: `Du er allerede ${til}. Fortsett samtalen.` };
       // Bytt bare når innringeren faktisk har bedt om det. «Du passer fint», «samme det» o.l. betyr at de beholder den som snakker.
+      // Teksten fra talegjenkjenningen er ofte feil på norsk telefonlyd («Nördliche Stille»), så vi stopper bare byttet når
+      // den tydelig sier at de vil beholde stemmen. Ellers stoler vi på at modellen hørte riktig.
       const sagt = sisteKundeTekst();
-      if (sagt && !STEMMEORD[til].test(sagt))
+      const annen = til === "Eva" ? "Petter" : "Eva";
+      if (sagt && !STEMMEORD[til].test(sagt) && (BEHOLD.test(sagt) || STEMMEORD[annen].test(sagt)))
         return { ok: false, info: `Innringeren sa «${sagt.slice(0, 80)}» og ba ikke om ${til === "Eva" ? "kvinnestemme" : "mannsstemme"}. Ikke bytt. Si «Flott!» og fortsett som ${kunde.agent || "Petter"}.` };
       if (await byttStemme(til)) return { byttet: true };
       return { ok: false, info: "Stemmen kunne ikke byttes akkurat nå. Beklag kort og fortsett selv." };
@@ -949,7 +956,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
       const sa = logg.filter((l) => / (Kunde|Petter|Eva): /.test(l)).slice(-16).join("\n");
       const historikk = sa ? `# Samtalen så langt (${fra} snakket før deg)\n${sa}` : "";
       const hei = til === "Eva"
-        ? (kunde.firma ? "God dag! Jeg er Eva, og jeg tar over herfra." : "God dag! Du har kommet til Eva, den digitale sekretæren til Orvello. Hvilket firma ringer du fra?")
+        ? (kunde.firma ? "God dag! Jeg er Eva, og jeg tar over herfra." : "Det er Eva her. Hvilket firma ringer du fra?")
         : "Det er Petter igjen. Da tar jeg over.";
       if (gemini) {
         // Gemini: ny økt med den nye stemmen. Lyden fra kunden venter i køen til oppsettet er godtatt.
