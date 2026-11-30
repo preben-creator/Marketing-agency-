@@ -821,12 +821,37 @@ async function firmasokRute(url, origin) {
 
 // Offentlige opplysninger om ett firma fra Enhetsregisteret (org.nr). Nettside: hjemmeside-feltet, ellers domenet i e-posten.
 // Telefon-demo: søk etter firmanavnet slik innringeren sa det. Gir høyst 5 aktive firmaer.
+// Navnesøket i Brønnøysund gir alt som inneholder ett av ordene, i alfabetisk rekkefølge («nord frakt» ga FRAKT,
+// BANG FRAKT, BRATSBERG FRAKT …, Preben 30.11). Vi søker derfor også med ordene skrevet sammen («nordfrakt»),
+// og sorterer treffene etter hvor likt navnet er det innringeren sa. Treff som ikke ligner, sendes ikke videre.
+export function firmaNorm(s) {
+  return String(s || "").toLowerCase().replace(/\b(as|asa|ans|da|enk|sa)\b\.?/g, " ").replace(/[^a-zæøå0-9]+/g, "");
+}
+export function firmaLikhet(a, b) {
+  a = firmaNorm(a); b = firmaNorm(b);
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const bi = (t) => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const x = t.slice(i, i + 2); m.set(x, (m.get(x) || 0) + 1); } return m; };
+  const A = bi(a), B = bi(b); let felles = 0, n = 0;
+  for (const [k, v] of A) { n += v; felles += Math.min(v, B.get(k) || 0); }
+  for (const v of B.values()) n += v;
+  const l = n ? (2 * felles) / n : 0;
+  return b.startsWith(a) && a.length >= 4 ? Math.max(l, 0.85) : l;
+}
+export function rangerFirmatreff(sagt, enheter, grense = 0.7) {
+  const sett = new Map();
+  for (const e of enheter) if (e && e.organisasjonsnummer && !sett.has(e.organisasjonsnummer)) sett.set(e.organisasjonsnummer, e);
+  return [...sett.values()].map((e) => ({ e, s: firmaLikhet(sagt, e.navn) })).filter((x) => x.s >= grense)
+    .sort((x, y) => y.s - x.s).slice(0, 5).map((x) => x.e);
+}
 async function telefonFirmasok(navn) {
   const q = tekst(navn, 80).replace(/\b(as|asa|ans|da|enk)\b\.?/gi, "").trim();
   if (q.length < 2) return [];
+  const varianter = [...new Set([q, q.replace(/\s+/g, ""), q.replace(/\s+/g, "-")])].filter((v) => v.length >= 2);
   try {
-    const d = await brregJson("enheter?navn=" + encodeURIComponent(q) + "&size=5&konkurs=false&underAvvikling=false");
-    return ((d._embedded || {}).enheter || []).map((e) => { const a = e.forretningsadresse || e.postadresse || {};
+    const svar = await Promise.all(varianter.map((v) => brregJson("enheter?navn=" + encodeURIComponent(v) + "&size=20&konkurs=false&underAvvikling=false").catch(() => ({}))));
+    const enheter = svar.flatMap((d) => (d._embedded || {}).enheter || []);
+    return rangerFirmatreff(q, enheter).map((e) => { const a = e.forretningsadresse || e.postadresse || {};
       return { orgnr: e.organisasjonsnummer, navn: e.navn, sted: String(a.poststed || "").toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()), fag: (e.naeringskode1 || {}).beskrivelse || "" }; });
   } catch { return []; }
 }
