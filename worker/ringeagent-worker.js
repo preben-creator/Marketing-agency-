@@ -156,6 +156,11 @@ async function sendSms(env, til, tekst) {
 }
 
 async function varsle(env, emne, felter) {
+  // Via orvelo-sekretar (Resend) først: FormSubmit svarer 403, så samtalesammendragene kom ikke fram (30.11).
+  if (env.TWILIO_AUTH_TOKEN && (env.SEKRETAR || env.SEKRETAR_URL) && env.VARSEL_VIA !== "formsubmit") {
+    try { await tilSekretar(env, "/telefon/varsel", { emne, felter }); return; }
+    catch (e) { console.log("Varsel via sekretær feilet, prøver FormSubmit", e && e.message); }
+  }
   try {
     const r = await fetch(`https://formsubmit.co/ajax/${env.VARSEL_EPOST || VARSEL_EPOST_DEFAULT}`, {
       method: "POST",
@@ -380,7 +385,7 @@ Du snakker norsk (bokmål), varmt og kort, maks to setninger om gangen. Si tydel
 
 Noen har ringt Orvelos demonummer, trolig etter en e-post der vi skrev at vi har laget en KI-sekretær til firmaet deres.
 ${nrTekst(k.til) ? `Innringeren ringer fra ${nrTekst(k.til)}. Når du (eller sekretæren du spiller) trenger telefonnummeret, spør «Kan vi ringe deg på nummeret du ringer fra?». Sier de ja eller «bruk dette nummeret», bruk det, og ikke be om nummeret på nytt.
-` : ""}${valg}1. Spør hvilket firma de ringer fra. Gjenta navnet og be dem bekrefte, for eksempel «Murmester Hilleren, stemmer det?». Retter de deg, bruk rettelsen; er du fortsatt usikker, be dem stave det. Bruk så finn_firma med det bekreftede navnet. Sier navnet hva slags firma det er (murmester, rør, elektro, frisør …), vet du bransjen og skal ikke spørre om den.
+` : ""}${valg}1. Spør hva firmaet deres heter («Hva heter firmaet ditt?»; ikke si «hvilket»). Gjenta navnet og be dem bekrefte, for eksempel «Murmester Hilleren, stemmer det?». Retter de deg, bruk rettelsen; er du fortsatt usikker, be dem stave det. Bruk så finn_firma med det bekreftede navnet. Sier navnet hva slags firma det er (murmester, rør, elektro, frisør …), vet du bransjen og skal ikke spørre om den.
 2. Finner du firmaet: følg instruksjonene i svaret fra verktøyet og spill sekretæren deres.
 3. Finner du flere: les opp valgene kort og spør hvilket. Bruk så finn_firma med det fulle navnet.
 4. Har vi ikke laget en sekretær ennå, gir finn_firma treff fra Brønnøysundregistrene. Spør om det er riktig firma, med navn og sted (for eksempel «Er det Berg Rør AS i Bergen?»). Er det flere, nevn høyst tre. Sier de nei eller at navnet er feil: be dem si navnet igjen eller stave det, og søk på nytt med finn_firma. Etter to forsøk uten riktig treff går du til punkt 5. Bli aldri stille; si alltid noe tilbake. Bekrefter de: si «Et øyeblikk, så setter jeg opp sekretæren deres. Det tar rundt et halvt minutt.» og bruk lag_demo med org.nr-et. Følg så instruksjonene i svaret.
@@ -735,7 +740,7 @@ export function forsteReplikk(kunde) {
   return kunde.inn
     ? kunde.velgStemme
       ? "God dag! Du har kommet til Petter, den digitale sekretæren til Orvello. Vil du ha en mannlig eller kvinnelig sekretær?"
-      : "God dag! Du har kommet til Petter, den digitale sekretæren til Orvello. Hvilket firma ringer du fra?"
+      : "God dag! Du har kommet til Petter, den digitale sekretæren til Orvello. Hva heter firmaet ditt?"
     : `${hei} Det er Petter fra Orvelo, en KI-assistent. Du ba om en samtale for å høre hvordan en KI-sekretær høres ut. Passer det nå?`;
 }
 
@@ -1096,7 +1101,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
       const sa = logg.filter((l) => / (Kunde|Petter|Eva): /.test(l)).slice(-16).join("\n");
       const historikk = sa ? `# Samtalen så langt (${fra} snakket før deg)\n${sa}` : "";
       const hei = til === "Eva"
-        ? (kunde.firma ? "God dag! Jeg er Eva, og jeg tar over herfra." : "Det er Eva her. Hvilket firma ringer du fra?")
+        ? (kunde.firma ? "God dag! Jeg er Eva, og jeg tar over herfra." : "Det er Eva her. Hva heter firmaet ditt?")
         : "Det er Petter igjen. Da tar jeg over.";
       if (gemini) {
         // Gemini: ny økt med den nye stemmen. Lyden fra kunden venter i køen til oppsettet er godtatt.

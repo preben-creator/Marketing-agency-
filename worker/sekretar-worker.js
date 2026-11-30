@@ -2893,6 +2893,13 @@ async function telefonRute(request, env, ctx, url) {
   let b = {};
   try { b = JSON.parse(raa); } catch {}
   if (p === "/telefon/firmasok") return json({ treff: await telefonFirmasok(b.navn) }, 200);
+  if (p === "/telefon/varsel") {
+    // Samtalesammendrag fra orvelo-ring til Preben (Resend, ellers FormSubmit).
+    const f = b.felter && typeof b.felter === "object" ? b.felter : {};
+    const linjer = Object.entries(f).slice(0, 30).map(([k, v]) => `${tekst(k, 60)}:\n${String(v == null ? "" : v).slice(0, 12000)}\n`);
+    await varsle(env, tekst(b.emne, 150) || "Samtale", linjer);
+    return json({ ok: true }, 200);
+  }
   if (p === "/telefon/lagdemo") return telefonLagDemo(env, b);
   const id = rensId(b.kunde);
   const [profilRaw, chatRaw, tillegg] = await Promise.all([
