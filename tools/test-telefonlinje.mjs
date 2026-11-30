@@ -553,6 +553,63 @@ await test("Demo (Gemini): «nei» stopper Petter med en gang, adressen gjentas,
     tlf.close();
   } finally { delete ringEnv.GEMINI_API_KEY; }
 });
+await test("Demo (Gemini) med norsk lytting: OpenAI skriver ned talen, Gemini får teksten og svarer", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o";
+  try {
+    const r = await twilioInn({ CallSid: "CAlytt", From: "+4798765402", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; kall.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAlytt", streamSid: "MZL", customParameters: tParam(r.xml) } });
+    await vent(30);
+    assert.ok(kall.some((k) => k.url.includes("api.openai.com/v1/realtime?intent=transcription")), "kobler til lytteren");
+    const lytter = openaiWs[0];
+    const okt = lytter.ut[0].session;
+    assert.equal(okt.type, "transcription");
+    assert.equal(okt.audio.input.transcription.language, "no");
+    assert.equal(okt.audio.input.format.type, "audio/pcmu");
+    const petter = geminiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    tlf.emit({ event: "media", media: { track: "inbound", payload: "//8=" } });
+    await vent(5);
+    assert.ok(lytter.ut.some((m) => m.type === "input_audio_buffer.append" && m.audio === "//8="), "lyden går til lytteren");
+    assert.ok(!petter.ut.some((m) => m.realtimeInput), "Gemini får ikke lyden");
+    // Petter snakker, og innringeren begynner å snakke: lyden stoppes.
+    petter.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.alloc(96000).toString("base64") } }] } } });
+    petter.emit({ serverContent: { outputTranscription: { text: "God dag! Vil du ha en mannlig eller kvinnelig sekretær?" } } });
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(10);
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    await vent(5);
+    assert.ok(tlf.ut.some((m) => m.event === "clear" && m.streamSid === "MZL"), "stopper Petter når innringeren snakker");
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Mannlig er fint. Jeg ringer fra Rørlegger Jensen." });
+    await vent(10);
+    const tekst = petter.ut.filter((m) => m.clientContent).map((m) => m.clientContent.turns[0].parts[0].text);
+    assert.ok(tekst.includes("Mannlig er fint. Jeg ringer fra Rørlegger Jensen."), "Gemini får teksten");
+    assert.equal(geminiWs.length, 1, "bytter ikke til Eva");
+    tlf.close();
+    assert.ok(lytter.lukket, "lytteren lukkes når samtalen er slutt");
+  } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; }
+});
+await test("Norsk lytting: «kvinnelig» bytter til Eva", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o";
+  try {
+    const r = await twilioInn({ CallSid: "CAlyt2", From: "+4798765403", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAlyt2", streamSid: "MZM", customParameters: tParam(r.xml) } });
+    await vent(30);
+    geminiWs[0].emit({ setupComplete: {} });
+    await vent(10);
+    openaiWs[0].emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Kvinnelig, takk." });
+    await vent(30);
+    assert.equal(geminiWs.length, 2, "ny økt for Eva");
+    assert.match(geminiWs[1].ut[0].setup.systemInstruction.parts[0].text, /Kunde: Kvinnelig, takk/);
+    tlf.close();
+  } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; }
+});
 await test("avbrytLyd og SPURT_OM_MER", async () => {
   const { avbrytLyd, SPURT_OM_MER } = await import("../worker/ringeagent-worker.js");
   assert.equal(avbrytLyd(Buffer.alloc(160, 0xff).toString("base64")).tale, false, "stillhet");
@@ -560,6 +617,9 @@ await test("avbrytLyd og SPURT_OM_MER", async () => {
   assert.equal(avbrytLyd(Buffer.alloc(160, 0xff).toString("base64")).ms, 20);
   assert.ok(SPURT_OM_MER.test("Er det noe annet jeg kan hjelpe deg med?"));
   assert.ok(!SPURT_OM_MER.test("Da har jeg notert Storgata 5."));
+  const { KUNDE_FERDIG } = await import("../worker/ringeagent-worker.js");
+  assert.ok(KUNDE_FERDIG.test("Nei, det var alt. Ha det."));
+  assert.ok(!KUNDE_FERDIG.test("Kirkegata 14 i Bergen."));
 });
 await test("Fikk ikke hentet sekretæren: kort beskjed og legg på", async () => {
   await KV.put("linje:+4755000000", "finnes-ikke");
