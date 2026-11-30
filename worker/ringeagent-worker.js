@@ -236,6 +236,14 @@ export function likhet(a, b) {
   return n ? (2 * felles) / n : 0;
 }
 
+// Hvor likt et sagt firmanavn er en sekretær vi har. 0.5 ga feil firma (Preben 30.11: «Nord Frakt» ga et annet
+// firma flere ganger), så nå må navnet være nesten likt, eller starte med hele det sagte navnet (hele ord).
+export const FIRMA_GRENSE = 0.88;
+export function firmaScore(sagt, base) {
+  if (base === sagt) return 1;
+  if (sagt.length >= 4 && (base.startsWith(sagt + "-") || sagt.startsWith(base + "-"))) return 0.9;
+  return likhet(sagt, base);
+}
 export async function finnFirma(env, navn) {
   if (!env.KUNDER) return { funnet: false, grunn: "Firmaoversikten er ikke koblet til." };
   const sagt = slugg(navn);
@@ -247,8 +255,8 @@ export async function finnFirma(env, navn) {
     for (const k of l.keys) {
       const id = k.name.slice(6);
       const base = id.replace(/-[a-z0-9]{4}$/, "");
-      const score = base === sagt ? 1 : base.startsWith(sagt) || sagt.startsWith(base) ? 0.9 : likhet(sagt, base);
-      if (score >= 0.5) kandidater.push({ id, score });
+      const score = firmaScore(sagt, base);
+      if (score >= FIRMA_GRENSE) kandidater.push({ id, score });
     }
     cursor = l.list_complete ? null : l.cursor;
   } while (cursor);
@@ -327,6 +335,11 @@ Tilby et kort møte med Preben (send_bookinglenke), skriv sammendrag med noter_f
 }
 
 // Ord som betyr at innringeren vil ha den andre stemmen. Brukes for å stoppe et bytte de ikke ba om.
+// Tydelige ord for å be om en stemme (hele ord, så «Nordmann» eller «han» ikke teller).
+export const BE_OM_STEMME = {
+  Eva: /\b(kvinne(lig|n)?|dame(n)?|jente|eva)\b/i,
+  Petter: /\b(mann(lig|en)?|gutt|petter|herre)\b/i,
+};
 export const STEMMEORD = {
   Eva: /kvin|kvinl|dame|jente|eva\b|hun\b|henne|kone|frue|female|woman/i,
   Petter: /mann|mannlig|gutt|petter|han\b|ham\b|herre|male\b|\bman\b/i,
@@ -926,7 +939,9 @@ export async function koblSamtale(env, tlfWs, urlParam) {
       // den tydelig sier at de vil beholde stemmen. Ellers stoler vi på at modellen hørte riktig.
       const sagt = sisteKundeTekst();
       const annen = til === "Eva" ? "Petter" : "Eva";
-      if (sagt && !STEMMEORD[til].test(sagt) && (BEHOLD.test(sagt) || STEMMEORD[annen].test(sagt)))
+      // Med norsk lytting har vi pålitelig tekst: bytt bare når innringeren faktisk ba om den andre stemmen.
+      const strengt = norskLytting && !lytterFeil && sagt && !BE_OM_STEMME[til].test(sagt);
+      if (strengt || (sagt && !STEMMEORD[til].test(sagt) && (BEHOLD.test(sagt) || STEMMEORD[annen].test(sagt))))
         return { ok: false, info: `Innringeren sa «${sagt.slice(0, 80)}» og ba ikke om ${til === "Eva" ? "kvinnestemme" : "mannsstemme"}. Ikke bytt. Si «Flott!» og fortsett som ${kunde.agent || "Petter"}.` };
       if (await byttStemme(til)) return { byttet: true };
       return { ok: false, info: "Stemmen kunne ikke byttes akkurat nå. Beklag kort og fortsett selv." };

@@ -613,6 +613,23 @@ await test("Norsk lytting: «kvinnelig» bytter til Eva", async () => {
     tlf.close();
   } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; }
 });
+await test("firmaScore: «Nord Frakt» treffer ikke et annet firma, og stemmebytte krever tydelige ord", async () => {
+  const { firmaScore, FIRMA_GRENSE, slugg, BE_OM_STEMME } = await import("../worker/ringeagent-worker.js");
+  const s = slugg("Nord Frakt");
+  for (const annen of ["nordnes-ror", "nord-bygg", "fjord-frakt", "nordic-transport"]) assert.ok(firmaScore(s, annen) < FIRMA_GRENSE, annen);
+  assert.ok(firmaScore(s, "nord-frakt") >= FIRMA_GRENSE);
+  assert.ok(firmaScore(slugg("Nordfrakt"), "nord-frakt") >= FIRMA_GRENSE, "skrevet sammen");
+  assert.ok(firmaScore(slugg("Murmester Hilleren"), "murmester-hilleren-bergen") >= FIRMA_GRENSE, "starter med hele navnet");
+  assert.ok(!BE_OM_STEMME.Petter.test("Jeg heter Ola Nordmann, han som ringte i går"));
+  assert.ok(BE_OM_STEMME.Petter.test("Kan jeg få en mannlig sekretær?"));
+  assert.ok(BE_OM_STEMME.Eva.test("Kvinnelig, takk."));
+});
+await test("Brønnøysund-treff sorteres etter likhet («nord frakt» gir Nordfrakt, ikke Bang Frakt)", async () => {
+  const { rangerFirmatreff } = await import("../worker/sekretar-worker.js");
+  const e = (navn, o) => ({ organisasjonsnummer: o, navn });
+  const ut = rangerFirmatreff("nord frakt", [e("FRAKT", "1"), e("BANG FRAKT", "2"), e("BRATSBERG FRAKT", "3"), e("NORDFRAKT AS", "4"), e("NORDFRAKT AS", "4"), e("NORD-FRAKT BERGEN", "6")]).map((x) => x.navn);
+  assert.deepEqual(ut, ["NORDFRAKT AS", "NORD-FRAKT BERGEN"]);
+});
 await test("avbrytLyd og SPURT_OM_MER", async () => {
   const { avbrytLyd, SPURT_OM_MER } = await import("../worker/ringeagent-worker.js");
   assert.equal(avbrytLyd(Buffer.alloc(160, 0xff).toString("base64")).tale, false, "stillhet");
