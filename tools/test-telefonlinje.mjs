@@ -623,6 +623,11 @@ await test("firmaScore: «Nord Frakt» treffer ikke et annet firma, og stemmebyt
   assert.ok(!BE_OM_STEMME.Petter.test("Jeg heter Ola Nordmann, han som ringte i går"));
   assert.ok(BE_OM_STEMME.Petter.test("Kan jeg få en mannlig sekretær?"));
   assert.ok(BE_OM_STEMME.Eva.test("Kvinnelig, takk."));
+  const { samleStaving, lytteOppsett } = await import("../worker/ringeagent-worker.js");
+  assert.equal(samleStaving("N O R D F R A K T"), "NORDFRAKT");
+  assert.equal(samleStaving("N-O-R-D frakt"), "NORD frakt");
+  assert.equal(samleStaving("Rørlegger Jensen"), "Rørlegger Jensen");
+  assert.match(lytteOppsett({}, {}, "Hva heter firmaet ditt?").audio.input.transcription.prompt, /spurte nettopp: «Hva heter firmaet ditt\?»/);
 });
 await test("Brønnøysund-treff sorteres etter likhet («nord frakt» gir Nordfrakt, ikke Bang Frakt)", async () => {
   const { rangerFirmatreff } = await import("../worker/sekretar-worker.js");
