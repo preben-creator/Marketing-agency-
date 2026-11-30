@@ -530,6 +530,7 @@ await test("Demo (Gemini): «nei» stopper Petter med en gang, adressen gjentas,
     const petter = geminiWs[0];
     const tekst = petter.ut[0].setup.systemInstruction.parts[0].text;
     assert.match(tekst, /gjenta hele adressen/, "gjentar adressen");
+    assert.match(tekst, /én ting om gangen.*Først navnet\. Så adressen.*nummeret de ringer fra/, "navn, så adresse, så bekreft nummeret");
     assert.match(tekst, /Er det noe annet jeg kan hjelpe deg med\?/, "spør om noe annet");
     assert.match(tekst, /«nei», «vent», «stopp».*stopp med en gang/, "stopper når kunden sier nei");
     petter.emit({ setupComplete: {} });
