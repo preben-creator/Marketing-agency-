@@ -379,13 +379,15 @@ ${nrTekst(k.til) ? `Innringeren ringer fra ${nrTekst(k.til)}. Når du (eller sek
 - Ta imot navn og telefonnummer, les nummeret tilbake to og to siffer, og si at firmaet ringer tilbake. Tilby befaring der det passer.
 - Forstår du ikke et ord, spør hva de mener i stedet for å gjette.
 - Folk snakker mange dialekter. Gjenta alltid det viktigste du har hørt og la kunden bekrefte: navn, adresse, telefonnummer, dag og klokkeslett. Er du usikker på et navn eller en adresse, be dem stave det. Bruk aldri en opplysning du ikke har fått bekreftet.
-- Til slutt: oppsummer kort hva du har notert («Da har jeg notert … stemmer det?») før du avslutter.
+- Til slutt: oppsummer kort hva du har notert («Da har jeg notert … stemmer det?») før du avslutter. Spør så «Er det noe annet jeg kan hjelpe deg med?» og vent på svaret før du sier ha det.
 
 # Fagkunnskap (vanlige oppdrag)
 ${FAG_KUNNSKAP}
 Hvis noen bare vil vite hva Orvelo er: forklar kort, tilby et møte med Preben (send_bookinglenke).
 Før du avslutter: bruk noter_for_preben med et kort sammendrag, si ha det og bruk legg_paa.`;
 }
+
+export const SPURT_OM_MER = /noe (annet|mer)|var det alt|var det noe/i;
 
 export const BYTT_STEMME = {
   type: "function",
@@ -483,9 +485,11 @@ export const SPRAK_REGEL = `# Språk og uttale (gjelder hele samtalen)
 - Si aldri forkortelsen «KI» høyt (den blir uttalt feil). Si «digital sekretær» eller «sekretær med kunstig intelligens» i stedet for KI-sekretær, og «kunstig intelligens» i stedet for KI. Si «ha det» når dere avslutter.
 - Les tall, priser, klokkeslett, datoer og adresser på norsk. Telefonnummer leser du to og to siffer på norsk, for eksempel «fire-en, to-tre, to-fem, fem-sju».
 - Snakker kunden bare engelsk, kan du svare på engelsk. Ellers svarer du alltid på norsk, også om kunden bruker et engelsk ord.
-- Snakk i et naturlig, jevnt tempo med god flyt, som i en vanlig telefonsamtale. Ikke lag lange pauser mellom setningene eller midt i dem.
 - Retter innringeren noe du har sagt eller notert (navn, firmanavn, adresse, telefonnummer, dag, klokkeslett eller hva jobben gjelder): si «Takk, da retter jeg det» og gjenta den riktige opplysningen. Bruk bare den rettede opplysningen resten av samtalen og i oppsummeringen, aldri den gamle. Har du allerede sendt eller lagret noe med feil opplysning (en bestilling, en beskjed eller et notat), send det på nytt med riktige opplysninger og skriv at det erstatter det forrige.
-- Snakk i et raskt og livlig tempo, som en travel og effektiv norsk sekretær på telefon. Ikke dra ut ordene, og ikke ta pauser midt i setninger. Hold svarene korte: én til to setninger.
+- Snakk i et litt raskt tempo med god flyt, men med varm, rolig og vennlig stemme, som en hyggelig norsk sekretær på telefon. Ikke dra ut ordene, og ikke ta pauser midt i setninger. Hold svarene korte: én til to setninger.
+- Sier innringeren «nei», «vent», «stopp» eller begynner å snakke mens du snakker: stopp med en gang og lytt. Ikke fortsett det du holdt på med; svar på det de sa.
+- Når innringeren har sagt en adresse: gjenta hele adressen (gate, husnummer og sted) og spør «Stemmer det?» før du går videre.
+- Før du sier ha det og legger på: spør alltid «Er det noe annet jeg kan hjelpe deg med?» og vent på svaret. Legg aldri på rett etter at du har fått en opplysning, og legg bare på når innringeren sier nei, takk eller ha det.
 - Navnet skrives Orvelo, men uttales «Orvello»: rolig og jevnt, uten ekstra trykk på verken første eller siste o.`;
 
 // Øktoppsettet for OpenAI Realtime. Telefonlyden (μ-law 8 kHz) går rett inn og ut, uten omregning.
@@ -536,6 +540,15 @@ function tilB64(u8) {
 }
 
 // μ-law 8 kHz (base64) -> PCM 16 kHz (base64). forrige = siste sample fra forrige bit, for jevn overgang.
+// Er det tydelig tale i denne lydbiten (PCMU base64)? Brukes til å avbryte Petter lokalt.
+export function avbrytLyd(b64, niva = 900) {
+  const b = atob(b64);
+  if (!b.length) return { tale: false, ms: 0 };
+  let sum = 0;
+  for (let i = 0; i < b.length; i++) { const v = ULAW_TIL_LIN[b.charCodeAt(i)]; sum += v * v; }
+  return { tale: Math.sqrt(sum / b.length) > niva, ms: b.length / 8 };
+}
+
 export function ulawTilPcm16k(b64, st = { forrige: 0 }) {
   const u = fraB64(b64), ut = new Int16Array(u.length * 2);
   let f = st.forrige;
@@ -710,6 +723,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
   let sisteAktivitet = Date.now(); // sist noen snakket
   let spurtOmTilstede = false;
   let avslutter = false;
+  let spurtOmMer = false;
 
   // Det innringeren sa sist (Gemini: teksten som ikke er logget ennå, ellers siste «Kunde:»-linje).
   let uloggetKunde = "";
@@ -732,6 +746,24 @@ export async function koblSamtale(env, tlfWs, urlParam) {
   const stoppLyd = () => {
     lydSlutt = Date.now();
     if (erTelnyx) tilTlf({ event: "clear" }); else if (streamSid) tilTlf({ event: "clear", streamSid });
+  };
+  // Lokal avbryting. Gemini lager svaret raskere enn det spilles av, så hele replikken ligger ofte i kø hos Twilio
+  // før kunden sier «nei». Da sender Gemini ingen «interrupted», og kunden må høre ferdig. Hører vi tydelig tale
+  // fra kunden mens Petter snakker, tømmer vi køen selv med en gang.
+  const avbrytNiva = Number(env.AVBRYT_NIVA) || 900;
+  const avbrytMs = Number(env.AVBRYT_MS) || 160;
+  let taleMs = 0;
+  let lokalStopp = false; // vi stoppet lyden selv: dropp resten av dette svaret
+  const sjekkAvbryt = (payload) => {
+    if (avslutter || Date.now() >= lydSlutt) { taleMs = 0; return; }
+    const ms = avbrytLyd(payload, avbrytNiva);
+    taleMs = ms.tale ? taleMs + ms.ms : Math.max(0, taleMs - ms.ms);
+    if (taleMs >= avbrytMs) {
+      taleMs = 0;
+      lokalStopp = true;
+      avbrutt = true;
+      stoppLyd();
+    }
   };
   const tilXai = (obj) => { if (xai && xai.readyState === 1) xai.send(JSON.stringify(obj)); };
   // Gemini: xai er da WebSocket-en til Gemini, og geminiKlar blir satt når oppsettet er godtatt.
@@ -876,6 +908,11 @@ export async function koblSamtale(env, tlfWs, urlParam) {
       return { ok: true };
     }
     if (navn === "legg_paa") {
+      // Innringing: legg aldri på før sekretæren har spurt om det er noe mer (Preben 30.11).
+      if ((kunde.inn || kunde.linje) && !spurtOmMer && !SPURT_OM_MER.test(logg.join(" "))) {
+        spurtOmMer = true;
+        return { ok: false, info: "Ikke legg på ennå. Spør først «Er det noe annet jeg kan hjelpe deg med?» og vent på svar. Legg på først når innringeren sier nei eller ha det." };
+      }
       leggPaa(800);
       return { ok: true };
     }
@@ -1021,7 +1058,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
         const res = await kjorVerktoy(navn, args);
         if (res && res.byttet) return; // ny økt med ny stemme har tatt over
         tilXai({ type: "conversation.item.create", item: { type: "function_call_output", call_id: e.call_id, output: JSON.stringify(res) } });
-        if (navn !== "legg_paa") tilXai({ type: "response.create" });
+        if (navn !== "legg_paa" || !res.ok) tilXai({ type: "response.create" });
         return;
       }
       if (t === "error") console.log(`${motor}-feil`, JSON.stringify(e).slice(0, 300));
@@ -1080,6 +1117,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
         }
         if (sc.interrupted) {
           // Kunden begynte å snakke: stopp det som spilles. Gemini sender ikke mer av det avbrutte svaret.
+          lokalStopp = false;
           sisteAktivitet = Date.now();
           spurtOmTilstede = false;
           if (Date.now() < lydSlutt) avbrutt = true;
@@ -1092,13 +1130,14 @@ export async function koblSamtale(env, tlfWs, urlParam) {
           for (const p of sc.modelTurn.parts) {
             if (p.inlineData && p.inlineData.data) {
               venterSvarFra = 0;
+              if (lokalStopp) continue; // kunden avbrøt dette svaret
               const ut = pcm24kTilUlaw(p.inlineData.data, utSt);
               if (ut) sendLyd(ut);
             }
           }
         }
         if (sc.outputTranscription && sc.outputTranscription.text) utTekst += sc.outputTranscription.text;
-        if (sc.turnComplete) { if (await sjekkStemmevalg()) return; loggKunde(); loggAda(); }
+        if (sc.turnComplete) { lokalStopp = false; if (await sjekkStemmevalg()) return; loggKunde(); loggAda(); }
         return;
       }
       if (e.toolCall && e.toolCall.functionCalls) {
@@ -1108,10 +1147,10 @@ export async function koblSamtale(env, tlfWs, urlParam) {
         for (const f of e.toolCall.functionCalls) {
           const res = await kjorVerktoy(f.name, f.args || {});
           if (res && res.byttet) return; // ny økt med ny stemme har tatt over
-          svar.push({ id: f.id, name: f.name, response: f.name === "legg_paa" ? { ok: true, info: "Samtalen avsluttes. Ikke si mer." } : res });
+          svar.push({ id: f.id, name: f.name, response: f.name === "legg_paa" && res.ok ? { ok: true, info: "Samtalen avsluttes. Ikke si mer." } : res });
         }
         tilXai({ toolResponse: { functionResponses: svar } });
-        if (!svar.some((x) => x.name === "legg_paa")) { venterSvarFra = Date.now(); dyttet = false; }
+        if (!svar.some((x) => x.name === "legg_paa" && x.response.ok)) { venterSvarFra = Date.now(); dyttet = false; }
         return;
       }
       if (e.error) console.log("Gemini-feil", JSON.stringify(e).slice(0, 300));
@@ -1128,6 +1167,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
     try { e = JSON.parse(m.data); } catch { return; }
     if (e.event === "media") {
       if (e.media.track && e.media.track !== "inbound") return;
+      if (env.AVBRYT !== "av") sjekkAvbryt(e.media.payload);
       if (motorKlar()) sendInnLyd(e.media.payload);
       else if (ventende.length < 250) ventende.push(e.media.payload);
       return;

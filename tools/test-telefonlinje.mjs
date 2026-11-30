@@ -518,6 +518,49 @@ await test("Uten linje er nummeret Orvelos demonummer som før", async () => {
   assert.ok(okt.tools.some((t) => t.name === "finn_firma"));
   serverWs.close();
 });
+await test("Demo (Gemini): «nei» stopper Petter med en gang, adressen gjentas, og han spør om noe annet før han legger på", async () => {
+  ringEnv.GEMINI_API_KEY = "g";
+  try {
+    const r = await twilioInn({ CallSid: "CAnei", From: "+4798765401", To: "+4755608323" });
+    geminiWs.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAnei", streamSid: "MZ9", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const petter = geminiWs[0];
+    const tekst = petter.ut[0].setup.systemInstruction.parts[0].text;
+    assert.match(tekst, /gjenta hele adressen/, "gjentar adressen");
+    assert.match(tekst, /Er det noe annet jeg kan hjelpe deg med\?/, "spør om noe annet");
+    assert.match(tekst, /«nei», «vent», «stopp».*stopp med en gang/, "stopper når kunden sier nei");
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    // Gemini lager hele svaret (3 s lyd) på en gang og er ferdig før det er spilt av.
+    petter.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.alloc(144000).toString("base64") } }] } } });
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(10);
+    assert.ok(!tlf.ut.some((m) => m.event === "clear"), "stille linje stopper ikke Petter");
+    // Kunden sier «nei» (tydelig lyd i 200 ms) mens lyden fortsatt spilles.
+    const hoyt = Buffer.alloc(160, 0x10).toString("base64");
+    for (let i = 0; i < 10; i++) tlf.emit({ event: "media", media: { track: "inbound", payload: hoyt } });
+    await vent(10);
+    assert.ok(tlf.ut.some((m) => m.event === "clear" && m.streamSid === "MZ9"), "lyden stoppes lokalt");
+    // Legger ikke på før han har spurt om det er noe annet.
+    petter.emit({ toolCall: { functionCalls: [{ id: "l1", name: "legg_paa", args: {} }] } });
+    await vent(10);
+    const svar1 = petter.ut.find((m) => m.toolResponse)?.toolResponse.functionResponses[0].response;
+    assert.equal(svar1.ok, false, "første legg_paa uten spørsmål blir stoppet");
+    assert.match(svar1.info, /noe annet/);
+    tlf.close();
+  } finally { delete ringEnv.GEMINI_API_KEY; }
+});
+await test("avbrytLyd og SPURT_OM_MER", async () => {
+  const { avbrytLyd, SPURT_OM_MER } = await import("../worker/ringeagent-worker.js");
+  assert.equal(avbrytLyd(Buffer.alloc(160, 0xff).toString("base64")).tale, false, "stillhet");
+  assert.equal(avbrytLyd(Buffer.alloc(160, 0x10).toString("base64")).tale, true, "tydelig tale");
+  assert.equal(avbrytLyd(Buffer.alloc(160, 0xff).toString("base64")).ms, 20);
+  assert.ok(SPURT_OM_MER.test("Er det noe annet jeg kan hjelpe deg med?"));
+  assert.ok(!SPURT_OM_MER.test("Da har jeg notert Storgata 5."));
+});
 await test("Fikk ikke hentet sekretæren: kort beskjed og legg på", async () => {
   await KV.put("linje:+4755000000", "finnes-ikke");
   kall.length = 0;
