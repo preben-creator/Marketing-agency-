@@ -244,6 +244,10 @@ export function likhet(a, b) {
 // Hvor likt et sagt firmanavn er en sekretær vi har. 0.5 ga feil firma (Preben 30.11: «Nord Frakt» ga et annet
 // firma flere ganger), så nå må navnet være nesten likt, eller starte med hele det sagte navnet (hele ord).
 export const FIRMA_GRENSE = 0.88;
+// «N O R D F R A K T» eller «N-O-R-D frakt» (stavet) blir «NORDFRAKT» / «NORD frakt».
+export function samleStaving(navn) {
+  return String(navn || "").replace(/(?:\b[\p{L}]\b[\s.,-]*){3,}/gu, (m) => m.replace(/[\s.,-]+/g, "") + " ").replace(/\s+/g, " ").trim();
+}
 export function firmaScore(sagt, base) {
   if (base === sagt) return 1;
   if (sagt.length >= 4 && (base.startsWith(sagt + "-") || sagt.startsWith(base + "-"))) return 0.9;
@@ -680,8 +684,11 @@ export function geminiOppsett(env, kunde) {
 }
 
 // Norsk lytting: OpenAI-transkripsjon av telefonlyden (μ-law 8 kHz). Navnene hjelper den å skrive firmanavn riktig.
-export function lytteOppsett(env, kunde = {}) {
+export function lytteOppsett(env, kunde = {}, sporsmal = "") {
   const navn = [kunde.firma, kunde.oppsett && kunde.oppsett.firma, "Orvelo", "Petter", "Eva"].filter(Boolean).join(", ");
+  // Det sekretæren nettopp spurte om, hjelper talegjenkjenningen å gjette riktig ord (30.11: «kvinnelig» ble
+  // «Det gjør jeg du», «Nordfrakt» ble «God frakt»).
+  const spurt = sporsmal ? ` Sekretæren spurte nettopp: «${String(sporsmal).slice(-200)}»` : "";
   return {
     type: "transcription",
     audio: {
@@ -691,7 +698,7 @@ export function lytteOppsett(env, kunde = {}) {
         transcription: {
           model: env.LYTTE_MODELL || "gpt-4o-transcribe",
           language: "no",
-          prompt: `Telefonsamtale på norsk (mange dialekter) med en sekretær. Første svar er ofte «mannlig» eller «kvinnelig». Innringeren sier firmanavn som «Rørlegger Jensen» eller «Murmester Hilleren», adresser, telefonnumre, dager og klokkeslett. Navn: ${navn}.`,
+          prompt: `Telefonsamtale på norsk (mange dialekter) med en sekretær. Første svar er ofte «mannlig» eller «kvinnelig». Innringeren sier firmanavn (ofte med ord som Nord, Sør, Vest, Øst, Bygg, Rør, Rørlegger, Elektro, Maler, Snekker, Murmester, Tak, Frakt, Transport, Service, AS), kan stave navn bokstav for bokstav, og sier adresser, telefonnumre, dager og klokkeslett. Navn: ${navn}.${spurt}`,
         },
         turn_detection: {
           type: "server_vad",
@@ -910,6 +917,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
       }
     }
     if (navn === "finn_firma") {
+      args.navn = samleStaving(args.navn);
       const r = await finnFirma(env, args.navn);
       if (r.funnet) return spillSekretaer(r.profil, `Fant sekretæren til ${r.profil.navn} (${r.profil.id})`);
       demoHendelser.push(`Søkte etter «${String(args.navn || "").slice(0, 60)}»: ${r.flere ? "flere treff" : "ingen treff"}`);
@@ -994,7 +1002,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
       if (!r.webSocket) throw new Error(`status ${r.status}`);
       lytter = r.webSocket;
       lytter.accept();
-      lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde) }));
+      lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde, forsteReplikk(kunde)) }));
       lytter.addEventListener("message", (m) => {
         let e;
         try { e = JSON.parse(m.data); } catch { return; }
@@ -1191,7 +1199,10 @@ export async function koblSamtale(env, tlfWs, urlParam) {
       return await byttStemme("Eva");
     };
     const loggAda = () => {
-      if (/[\p{L}\d]/u.test(utTekst)) logg.push(`[${tid()}] ${kunde.agent || "Petter"}: ${utTekst.trim()}${avbrutt ? " (avbrutt)" : ""}`);
+      if (/[\p{L}\d]/u.test(utTekst)) {
+        logg.push(`[${tid()}] ${kunde.agent || "Petter"}: ${utTekst.trim()}${avbrutt ? " (avbrutt)" : ""}`);
+        if (lytterKlar) { try { lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde, utTekst.trim()) })); } catch {} }
+      }
       utTekst = ""; avbrutt = false;
     };
     // Norsk lytting: teksten fra lytteren blir innringerens replikk.
