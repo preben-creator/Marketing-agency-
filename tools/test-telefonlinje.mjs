@@ -568,6 +568,8 @@ await test("Demo (Gemini) med norsk lytting: OpenAI skriver ned talen, Gemini f√
     const okt = lytter.ut[0].session;
     assert.equal(okt.type, "transcription");
     assert.equal(okt.audio.input.transcription.language, "no");
+    const petterOppsett = () => geminiWs[0].ut[0].setup;
+    assert.equal(petterOppsett().generationConfig.speechConfig.languageCode, "nb-NO", "stemmen l√•ses til norsk");
     assert.equal(okt.audio.input.format.type, "audio/pcmu");
     const petter = geminiWs[0];
     petter.emit({ setupComplete: {} });

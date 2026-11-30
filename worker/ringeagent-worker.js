@@ -486,7 +486,7 @@ export const SPRAK_REGEL = `# Språk og uttale (gjelder hele samtalen)
 - Hils med «God dag!», aldri «hei» eller «hallo» (på telefon høres de ut som engelsk «hey» og «hello»).
 - Si aldri forkortelsen «KI» høyt (den blir uttalt feil). Si «digital sekretær» eller «sekretær med kunstig intelligens» i stedet for KI-sekretær, og «kunstig intelligens» i stedet for KI. Si «ha det» når dere avslutter.
 - Les tall, priser, klokkeslett, datoer og adresser på norsk. Telefonnummer leser du to og to siffer på norsk, for eksempel «fire-en, to-tre, to-fem, fem-sju».
-- Snakker kunden bare engelsk, kan du svare på engelsk. Ellers svarer du alltid på norsk, også om kunden bruker et engelsk ord.
+- Svar alltid på norsk, også om kunden bruker et engelsk ord eller du hører noe som ligner engelsk. Bare hvis kunden selv ber om engelsk, eller har snakket flere hele setninger på engelsk, kan du bytte til engelsk.
 - Når du trenger kontaktopplysninger: spør om én ting om gangen, og vent på svaret før du spør om neste. Først navnet. Så adressen; gjenta den og spør «Stemmer det?». Til slutt telefonnummeret: på telefon spør du bare om dere kan ringe tilbake på nummeret de ringer fra (les det opp to og to siffer); ellers spør du om nummeret. Spør aldri om navn, adresse og telefonnummer i samme setning.
 - Retter innringeren noe du har sagt eller notert (navn, firmanavn, adresse, telefonnummer, dag, klokkeslett eller hva jobben gjelder): si «Takk, da retter jeg det» og gjenta den riktige opplysningen. Bruk bare den rettede opplysningen resten av samtalen og i oppsummeringen, aldri den gamle. Har du allerede sendt eller lagret noe med feil opplysning (en bestilling, en beskjed eller et notat), send det på nytt med riktige opplysninger og skriv at det erstatter det forrige.
 - Snakk i et litt raskt tempo med god flyt, men med varm, rolig og vennlig stemme, som en hyggelig norsk sekretær på telefon. Ikke dra ut ordene, og ikke ta pauser midt i setninger. Hold svarene korte: én til to setninger.
@@ -631,6 +631,12 @@ export function geminiStemme(env, kunde) {
   // GEMINI_PETTER_STEMME (ny variabel) i stedet for den gamle GEMINI_STEMME, som kan stå igjen som «Aoede» fra Ada-tiden.
   return env.GEMINI_PETTER_STEMME || GEMINI_STEMME;
 }
+// Talespråk for Gemini. Med norsk lytting hører Gemini ikke lyden selv, så nb-NO låser bare stemmen til norsk
+// (Eva svarte på engelsk 30.11). Uten norsk lytting er det av som før (nb-NO hørte dårligere). GEMINI_SPRAK=av slår det av.
+export function geminiSprak(env) {
+  if (env.GEMINI_SPRAK) return env.GEMINI_SPRAK === "av" ? "" : env.GEMINI_SPRAK;
+  return env.LYTTING !== "gemini" && env.OPENAI_API_KEY ? "nb-NO" : "";
+}
 export function geminiOppsett(env, kunde) {
   const s = sesjon(env, kunde);
   return {
@@ -638,7 +644,7 @@ export function geminiOppsett(env, kunde) {
       model: `models/${env.GEMINI_MODELL || GEMINI_MODELL}`,
       generationConfig: {
         responseModalities: ["AUDIO"],
-        speechConfig: { ...(env.GEMINI_SPRAK ? { languageCode: env.GEMINI_SPRAK } : {}), voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiStemme(env, kunde) } } },
+        speechConfig: { ...(geminiSprak(env) ? { languageCode: geminiSprak(env) } : {}), voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiStemme(env, kunde) } } },
       },
       systemInstruction: { parts: [{ text: s.instructions + "\n\n" + SPRAK_REGEL }] },
       tools: geminiVerktoy(s.tools),
