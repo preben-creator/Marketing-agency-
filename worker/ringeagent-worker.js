@@ -388,6 +388,8 @@ Før du avslutter: bruk noter_for_preben med et kort sammendrag, si ha det og br
 }
 
 export const SPURT_OM_MER = /noe (annet|mer)|var det alt|var det noe/i;
+// Innringeren har selv sagt at de er ferdige: da kan sekretæren legge på uten å spørre om noe mer.
+export const KUNDE_FERDIG = /ha det|det var alt|det var det|nei,? takk|takk for (hjelpen|nå)/i;
 
 export const BYTT_STEMME = {
   type: "function",
@@ -652,6 +654,31 @@ export function geminiOppsett(env, kunde) {
   };
 }
 
+// Norsk lytting: OpenAI-transkripsjon av telefonlyden (μ-law 8 kHz). Navnene hjelper den å skrive firmanavn riktig.
+export function lytteOppsett(env, kunde = {}) {
+  const navn = [kunde.firma, kunde.oppsett && kunde.oppsett.firma, "Orvelo", "Petter", "Eva"].filter(Boolean).join(", ");
+  return {
+    type: "transcription",
+    audio: {
+      input: {
+        format: { type: "audio/pcmu" },
+        noise_reduction: { type: "near_field" },
+        transcription: {
+          model: env.LYTTE_MODELL || "gpt-4o-transcribe",
+          language: "no",
+          prompt: `Telefonsamtale på norsk (mange dialekter) med en sekretær. Første svar er ofte «mannlig» eller «kvinnelig». Innringeren sier firmanavn som «Rørlegger Jensen» eller «Murmester Hilleren», adresser, telefonnumre, dager og klokkeslett. Navn: ${navn}.`,
+        },
+        turn_detection: {
+          type: "server_vad",
+          threshold: Number(env.LYTTE_TERSKEL) || 0.5,
+          prefix_padding_ms: 300,
+          silence_duration_ms: Number(env.LYTTE_STILLE_MS) || 600, // kortere deler «Ja. Det stemmer.» i to replikker
+        },
+      },
+    },
+  };
+}
+
 // Første replikk: Gemini har ikke «si nøyaktig dette», så vi ber om det.
 export const geminiStart = (forste) => ({
   clientContent: {
@@ -771,8 +798,20 @@ export async function koblSamtale(env, tlfWs, urlParam) {
   const gemini = motor === "gemini", openai = motor === "openai";
   const funksjonsnavn = {}; // OpenAI: call_id -> verktøynavn
   let geminiKlar = false;
+  // Norsk lytting (Preben 30.11): Gemini hører norsk telefonlyd dårlig. OpenAI gpt-4o-transcribe gjør talen om til
+  // tekst, og Gemini får teksten og svarer med samme stemme. LYTTING=gemini gir den gamle måten (Gemini hører selv).
+  const norskLytting = gemini && env.LYTTING !== "gemini" && !!env.OPENAI_API_KEY;
+  let lytter = null, lytterKlar = false, lytterFeil = false;
+  const lytterVent = []; // lyd før lytteren er klar
+  const tekstVent = []; // tekst fra innringeren mens Gemini-økten kobler til (stemmebytte)
+  let geminiTekst = null; // gir teksten til den aktive Gemini-økten
+  const tilLytter = (pcmu) => {
+    if (lytterKlar) { try { lytter.send(JSON.stringify({ type: "input_audio_buffer.append", audio: pcmu })); } catch {} }
+    else if (lytterVent.length < 500) lytterVent.push(pcmu);
+  };
   const innSt = { forrige: 0 }, utSt = {};
   const sendInnLyd = (pcmu) => {
+    if (norskLytting && !lytterFeil) return tilLytter(pcmu);
     if (gemini) tilXai({ realtimeInput: { audio: { data: ulawTilPcm16k(pcmu, innSt), mimeType: "audio/pcm;rate=16000" } } });
     else tilXai({ type: "input_audio_buffer.append", audio: pcmu });
   };
@@ -815,6 +854,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
     else if (callSid) await twilio(env, `Calls/${callSid}.json`, { Status: "completed" });
     try { tlfWs.close(1000, "ferdig"); } catch {}
     try { xai && xai.close(1000, "ferdig"); } catch {}
+    try { lytter && lytter.close(1000, "ferdig"); } catch {}
   }
 
   // Gi Petter rollen som firmaets sekretær (funnet eller nylig laget).
@@ -909,7 +949,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
     }
     if (navn === "legg_paa") {
       // Innringing: legg aldri på før sekretæren har spurt om det er noe mer (Preben 30.11).
-      if ((kunde.inn || kunde.linje) && !spurtOmMer && !SPURT_OM_MER.test(logg.join(" "))) {
+      if ((kunde.inn || kunde.linje) && !spurtOmMer && !SPURT_OM_MER.test(logg.join(" ")) && !KUNDE_FERDIG.test(sisteKundeTekst())) {
         spurtOmMer = true;
         return { ok: false, info: "Ikke legg på ennå. Spør først «Er det noe annet jeg kan hjelpe deg med?» og vent på svar. Legg på først når innringeren sier nei eller ha det." };
       }
@@ -919,7 +959,47 @@ export async function koblSamtale(env, tlfWs, urlParam) {
     return { ok: false, melding: "Ukjent verktøy" };
   }
 
+  async function startLytting() {
+    try {
+      const r = await fetch("https://api.openai.com/v1/realtime?intent=transcription", {
+        headers: { Upgrade: "websocket", Authorization: `Bearer ${env.OPENAI_API_KEY}` },
+      });
+      if (!r.webSocket) throw new Error(`status ${r.status}`);
+      lytter = r.webSocket;
+      lytter.accept();
+      lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde) }));
+      lytter.addEventListener("message", (m) => {
+        let e;
+        try { e = JSON.parse(m.data); } catch { return; }
+        if (e.type === "input_audio_buffer.speech_started") {
+          // Innringeren begynner å snakke: stopp Petter med en gang (resten av svaret droppes).
+          sisteAktivitet = Date.now();
+          spurtOmTilstede = false;
+          if (env.AVBRYT !== "av" && Date.now() < lydSlutt) { lokalStopp = true; avbrutt = true; stoppLyd(); }
+          return;
+        }
+        if (e.type === "conversation.item.input_audio_transcription.completed") {
+          const t = (e.transcript || "").trim();
+          if (!/[\p{L}\d]/u.test(t)) return;
+          if (geminiTekst && geminiKlar) geminiTekst(t); else tekstVent.push(t);
+          return;
+        }
+        if (e.type === "error") console.log("Lytter-feil", JSON.stringify(e).slice(0, 300));
+      });
+      lytter.addEventListener("close", () => { lytterKlar = false; });
+      lytterKlar = true;
+      while (lytterVent.length) tilLytter(lytterVent.shift());
+    } catch (e) {
+      // Uten lytter hører Gemini selv, som før.
+      console.log("Norsk lytting feilet, Gemini hører selv", e && e.message);
+      lytterFeil = true;
+      while (lytterVent.length) ventende.push(lytterVent.shift());
+      if (motorKlar()) while (ventende.length) sendInnLyd(ventende.shift());
+    }
+  }
+
   async function startGrok() {
+    if (norskLytting) startLytting();
     // Telefonlinje: hent sekretærens oppsett samtidig som vi kobler til Grok, så det ikke tar lenger før han svarer.
     const oppsett = kunde.linje && !kunde.oppsett
       ? tilSekretar(env, "/telefon/oppsett", { kunde: kunde.linje, fra: kunde.til }).catch((e) => { console.log("telefon-oppsett feilet", e && e.message); return null; })
@@ -1087,6 +1167,20 @@ export async function koblSamtale(env, tlfWs, urlParam) {
       if (/[\p{L}\d]/u.test(utTekst)) logg.push(`[${tid()}] ${kunde.agent || "Petter"}: ${utTekst.trim()}${avbrutt ? " (avbrutt)" : ""}`);
       utTekst = ""; avbrutt = false;
     };
+    // Norsk lytting: teksten fra lytteren blir innringerens replikk.
+    const tekstInn = async (tekst) => {
+      if (ws !== xai) return;
+      innTekst += (innTekst ? " " : "") + tekst;
+      uloggetKunde = innTekst;
+      venterSvarFra = Date.now(); dyttet = false;
+      sisteAktivitet = Date.now();
+      spurtOmTilstede = false;
+      if (await sjekkStemmevalg()) return; // Eva tar over og hilser selv
+      loggAda();
+      loggKunde();
+      tilXai({ clientContent: { turns: [{ role: "user", parts: [{ text: tekst }] }], turnComplete: true } });
+    };
+    geminiTekst = tekstInn;
     const dek = new TextDecoder();
     // Gemini sender JSON som binære rammer. Med vår compatibility_date kommer de som Blob i Workers (ikke ArrayBuffer),
     // og Blob må leses asynkront. Køen holder rekkefølgen på lydbitene.
@@ -1104,6 +1198,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
         geminiKlar = true;
         tilXai(geminiStart(forste));
         while (ventende.length) sendInnLyd(ventende.shift());
+        while (tekstVent.length) await tekstInn(tekstVent.shift());
         return;
       }
       const sc = e.serverContent;
@@ -1168,6 +1263,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
     if (e.event === "media") {
       if (e.media.track && e.media.track !== "inbound") return;
       if (env.AVBRYT !== "av") sjekkAvbryt(e.media.payload);
+      if (norskLytting && !lytterFeil) { tilLytter(e.media.payload); return; }
       if (motorKlar()) sendInnLyd(e.media.payload);
       else if (ventende.length < 250) ventende.push(e.media.payload);
       return;
@@ -1210,6 +1306,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
   tlfWs.addEventListener("close", async () => {
     clearInterval(stilleSjekk);
     try { xai && xai.close(1000, "lagt på"); } catch {}
+    try { lytter && lytter.close(1000, "lagt på"); } catch {}
     await sendRapport();
   });
 
