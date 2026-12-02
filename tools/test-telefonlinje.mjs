@@ -794,6 +794,37 @@ await test("ElevenLabs flash (standard, WebSocket): teksten strømmes, lyden spi
   } finally { elFeil = false; delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; }
 });
 
+await test("ElevenLabs svarer aldri: Gemini-lyden spilles etter ventetiden, og grunnen havner i loggen", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.ELEVENLABS_API_KEY = "e"; ringEnv.ELEVENLABS_VENT_MS = "40"; ringEnv.ELEVENLABS_MAKS_MS = "40";
+  try {
+    const r = await twilioInn({ CallSid: "CAel4", From: "+4798765412", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; elSok.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAel4", streamSid: "MZH", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const petter = geminiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    const gLyd = Buffer.alloc(9600).toString("base64");
+    petter.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: gLyd } }] } } });
+    petter.emit({ serverContent: { outputTranscription: { text: "God dag!" } } });
+    await vent(10);
+    assert.equal(elSok.length, 1);
+    assert.ok(!tlf.ut.some((m) => m.event === "media"), "venter først på ElevenLabs");
+    await vent(80);
+    const n = tlf.ut.filter((m) => m.event === "media").length;
+    assert.ok(n > 0, "Gemini-lyden spilles når ElevenLabs er stille");
+    elSok[0].emit({ audio: "SENT" });
+    await vent(5);
+    assert.ok(!tlf.ut.some((m) => m.event === "media" && m.media.payload === "SENT"), "sen ElevenLabs-lyd spilles ikke oppå");
+    tlf.close();
+    await vent(30);
+    const epost = kall.filter((k) => /varsel|formsubmit|resend/.test(k.url)).map((k) => String(k.body)).join("\n");
+    assert.ok(/ElevenLabs virket ikke/.test(epost), "grunnen står i samtaleloggen");
+  } finally { delete ringEnv.ELEVENLABS_VENT_MS; delete ringEnv.ELEVENLABS_MAKS_MS; delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; }
+});
+
 console.log(`\n${feil ? feil + " feil" : "Alt OK"}`);
 process.exit(feil ? 1 : 0);
 
