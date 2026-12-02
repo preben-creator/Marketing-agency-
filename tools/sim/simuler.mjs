@@ -445,7 +445,12 @@ async function rapport(ut) {
 }
 
 if (kommando === "lag") await lag();
-else if (kommando === "en") await enSamtale(arg[0], arg[1], arg[2]);
+else if (kommando === "en") {
+  // Et ubehandlet tidsavbrudd krasjet av og til en samtale uten spor (2.12). Skriv hele stakken til mappa, så vi ser om det er Petter eller testen.
+  const krasj = (e) => { try { fs.mkdirSync(arg[2], { recursive: true }); fs.writeFileSync(path.join(arg[2], "krasj.txt"), String((e && e.stack) || e)); } catch {} console.error("KRASJ", e); process.exit(1); };
+  process.on("unhandledRejection", krasj); process.on("uncaughtException", krasj);
+  await enSamtale(arg[0], arg[1], arg[2]);
+}
 else if (kommando === "kjor") await kjor(arg[0]);
 else if (kommando === "rapport") await rapport(arg[0]);
 else console.log("Bruk: lag | kjor <utmappe> [stemme=el,gemini] [parallelt=5] [bare=id] | rapport <utmappe>");
