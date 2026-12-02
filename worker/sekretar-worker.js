@@ -2974,6 +2974,8 @@ export function telefonInstruksjoner(profil, direkte, venteliste, fra) {
 - Navn: spør «Hva er navnet ditt?». Fornavn og etternavn holder; gjenta det du hørte. Er du usikker på etternavnet, be dem stave det, men bare én gang. Gjett aldri navn, nummer eller adresse.
 - Adresse: når kunden har sagt adressen, bruk sjekk_adresse og les opp adressen du får tilbake (gate og husnummer), og spør «stemmer det?». Hørte du ikke sikkert, spør én gang til om gatenavn og husnummer.
 - Spør aldri om det samme mer enn to ganger. Er du fortsatt usikker etter to forsøk, si «Takk, da noterer jeg det slik, så sjekker firmaet det når de ringer deg», skriv det du hørte med «(usikker)» bak, og gå videre.
+- Ukedag og dato: si dem nøyaktig slik de står i «Kommende dager» eller i feltet «dag» fra finn_ledige_tider. Regn aldri ut ukedagen selv. Ber kunden om en ukedag («torsdag»), bruk datoen for den dagen fra «Kommende dager». Bytt aldri dag uten at kunden har bedt om det.
+- Spør om det fagfolkene trenger for å forberede seg, med ett kort spørsmål, for eksempel bilmerke og registreringsnummer hos et bilverksted, eller hva som er galt.
 - Kunden får SMS med bekreftelse når en time er booket, så du trenger ikke lese opp lenker eller e-post.
 - Når kunden er ferdig: si en kort ha det, og bruk legg_paa. Legg aldri på midt i en samtale.`;
 }

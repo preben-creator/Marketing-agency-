@@ -616,6 +616,20 @@ export async function scribeSkrivNed(env, wav) {
   if (!r.ok) throw new Error(`Scribe ${r.status}`);
   return String((await r.json()).text || "").trim();
 }
+// Fjerner merker i <…> og {…} fra Geminis tekst, også når et merke er delt over flere biter (husker om vi er inne i ett).
+export function lagMerkefilter() {
+  let inne = "";
+  return (tekst) => {
+    let ut = "";
+    for (const c of String(tekst || "")) {
+      if (inne) { if (c === inne) inne = ""; continue; }
+      if (c === "<") { inne = ">"; continue; }
+      if (c === "{") { inne = "}"; continue; }
+      ut += c;
+    }
+    return ut;
+  };
+}
 export function avbrytLyd(b64, niva = 900) {
   const b = atob(b64);
   if (!b.length) return { tale: false, ms: 0 };
@@ -756,7 +770,9 @@ export function lytteOppsett(env, kunde = {}, sporsmal = "") {
           type: "server_vad",
           threshold: Number(env.LYTTE_TERSKEL) || 0.5,
           prefix_padding_ms: 300,
-          silence_duration_ms: Number(env.LYTTE_STILLE_MS) || 600, // kortere deler «Ja. Det stemmer.» i to replikker
+          // Kortere deler «Ja. Det stemmer.» i to replikker. Etter spørsmål om navn, adresse eller nummer venter vi lenger:
+          // folk tar pauser midt i en adresse eller et nummer, og i simuleringen 2.12 svarte Petter da før de var ferdige (40 avbrudd).
+          silence_duration_ms: SPURT_KONTAKT.test(String(sporsmal)) ? (Number(env.LYTTE_STILLE_KONTAKT_MS) || 1000) : (Number(env.LYTTE_STILLE_MS) || 600),
         },
       },
     },
@@ -900,6 +916,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   const lydBiter = []; let lydForste = 0, taleStart = -1, sistSpurt = "";
   const svarLyd = new Map(); // item_id -> lydbitene for det svaret
   let tekstKo = Promise.resolve();
+  const fjernMerker = lagMerkefilter();
   const lytterVent = []; // lyd før lytteren er klar
   const tekstVent = []; // tekst fra innringeren mens Gemini-økten kobler til (stemmebytte)
   let geminiTekst = null; // gir teksten til den aktive Gemini-økten
@@ -1548,8 +1565,10 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           }
         }
         if (sc.outputTranscription && sc.outputTranscription.text) {
-          utTekst += sc.outputTranscription.text;
-          if (!lokalStopp && nyTur()) tur.tekst(sc.outputTranscription.text);
+          // Gemini skriver av og til merker som «<no speech>{pause}» (10 av 100 simulerte samtaler 2.12). Slike skal aldri leses opp.
+          const bit = fjernMerker(sc.outputTranscription.text);
+          utTekst += bit;
+          if (bit && !lokalStopp && nyTur()) tur.tekst(bit);
         }
         if (sc.turnComplete) {
           forsteTurFerdig = true;

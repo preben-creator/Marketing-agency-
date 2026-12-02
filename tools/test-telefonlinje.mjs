@@ -739,6 +739,15 @@ await test("firmaScore: «Nord Frakt» treffer ikke et annet firma, og stemmebyt
   assert.equal(samleStaving("Rørlegger Jensen"), "Rørlegger Jensen");
   assert.match(lytteOppsett({}, {}, "Hva heter firmaet ditt?").audio.input.transcription.prompt, /spurte nettopp: «Hva heter firmaet ditt\?»/);
 });
+await test("Etter spørsmål om adresse venter lytteren lenger på pauser; merker som <no speech> leses ikke opp", async () => {
+  const { lytteOppsett, lagMerkefilter } = await import("../worker/ringeagent-worker.js");
+  const stille = (spm) => lytteOppsett({}, {}, spm).audio.input.turn_detection.silence_duration_ms;
+  assert.equal(stille("Hvilken dag passer?"), 600);
+  assert.equal(stille("Hva er adressen?"), 1000);
+  const f = lagMerkefilter();
+  assert.equal(f("Ha det! <no") + f(" speech>{pa") + f("use}"), "Ha det! ");
+  assert.equal(f("Klokka 12."), "Klokka 12.");
+});
 await test("Brønnøysund-treff sorteres etter likhet («nord frakt» gir Nordfrakt, ikke Bang Frakt)", async () => {
   const { rangerFirmatreff } = await import("../worker/sekretar-worker.js");
   const e = (navn, o) => ({ organisasjonsnummer: o, navn });
