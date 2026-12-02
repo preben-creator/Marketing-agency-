@@ -764,10 +764,34 @@ await test("Sikkerhetsnett: ville kunden noe og ingenting ble sendt, får firmae
     assert.equal(inn[0].mobil, "+4794827653");
     // Ble noe sendt, eller fikk kunden svar, kommer ingen ekstra beskjed.
     await signert("/telefon/slutt", { kunde: "lia-frisor", fra: "+4794827653", start: new Date().toISOString(), sek: 40, utskrift, bookinger: [{ id: "x" }], beskjeder: [] });
-    svar = { ...svar, oppfolging: false };
+    svar = { ...svar, oppfolging: false, kategori: "pris" };
     await signert("/telefon/slutt", { kunde: "lia-frisor", fra: "+4794827653", start: new Date().toISOString(), sek: 40, utskrift, bookinger: [], beskjeder: [] });
     assert.equal(await telle(), for_ + 1);
+    // Ville kunden ha time, får firmaet beskjed selv om modellen svarer «ingen oppfølging» (kunden sa «nei» til «noe annet?»).
+    svar = { ...svar, oppfolging: false, kategori: "booking" };
+    await signert("/telefon/slutt", { kunde: "lia-frisor", fra: "+4794827653", start: new Date().toISOString(), sek: 40, utskrift, bookinger: [], beskjeder: [] });
+    assert.equal(await telle(), for_ + 2);
   } finally { globalThis.fetch = gammel; await admin("lia-frisor", { kalender: { pa: true }, telefon: { nummer: "" } }); }
+});
+await test("Adressesjekk: bare samme gate teller, og utenfor kommunen bare samme fylke", async () => {
+  const { finnAdresse } = await import("../worker/sekretar-worker.js");
+  const gammel = globalThis.fetch;
+  const rad = (navn, nr, kommune, knr, sted) => ({ adressenavn: navn, adressetekst: `${navn} ${nr}`, nummer: String(nr), bokstav: "", postnummer: "5000", poststed: sted, kommunenavn: kommune, kommunenummer: knr });
+  globalThis.fetch = async (url) => {
+    const q = new URL(String(url)).searchParams;
+    if (q.get("sok") && q.get("kommunenavn") === "Bergen") return OrigResponse.json({ adresser: [rad("Damsgårdsveien", 1, "BERGEN", "4601", "BERGEN")] });
+    if (q.get("sok") && q.get("sok").startsWith("Jord")) return OrigResponse.json({ adresser: [rad("Nordvågveien", 12, "NORDKAPP", "5603", "HONNINGSVÅG"), rad("Florvågvegen", 12, "ASKØY", "4627", "FLORVÅG")] });
+    if (q.get("adressenavn") === "Damsgårdsveien") return OrigResponse.json({ adresser: [rad("Lille Damsgårdsveien", 44, "BERGEN", "4601", "BERGEN")] });
+    if (q.get("adressenavn") === "Florvågvegen") return OrigResponse.json({ adresser: [rad("Florvågvegen", 12, "ASKØY", "4627", "FLORVÅG")] });
+    return OrigResponse.json({ adresser: [] });
+  };
+  try {
+    const a = await finnAdresse("Damsgårdsveien 44, Laksevåg", "Bergen");
+    assert.equal(a.treff[0].adresse, "Damsgårdsveien 44, Bergen");
+    assert.equal(a.treff[0].finnesNummer, false);
+    const b = await finnAdresse("Jordvågvegen 12", "Bergen");
+    assert.deepEqual(b.treff.map((t) => t.adresse), ["Florvågvegen 12, 5000 Florvåg"]);
+  } finally { globalThis.fetch = gammel; }
 });
 await test("Etter spørsmål om adresse venter lytteren lenger på pauser; merker som <no speech> leses ikke opp", async () => {
   const { lytteOppsett, lagMerkefilter } = await import("../worker/ringeagent-worker.js");

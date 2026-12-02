@@ -183,7 +183,7 @@ async function enSamtale(personId, oppsett, ut) {
       ws.accept = () => {};
       return { webSocket: ws, status: 101 };
     }
-    if (/api\.openai\.com|generativelanguage|api\.elevenlabs\.io/.test(String(url))) return ekteFetch(url, opt);
+    if (/api\.openai\.com|generativelanguage|api\.elevenlabs\.io|ws\.geonorge\.no/.test(String(url))) return ekteFetch(url, opt); // Kartverket: ekte adresseoppslag (sim50h hadde det stengt)
     stoppet.push(String(url).slice(0, 90));
     return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
   };
@@ -341,7 +341,10 @@ async function enSamtale(personId, oppsett, ut) {
   // sendt, telles den som et verktøykall, slik firmaet ser den.
   for (let i = 0; i < 20 && !slutt; i++) await vent(250);
   await Promise.allSettled(sekJobber.splice(0));
-  if (sekEnv._maal.sikkerhetsnett) verktoy.push({ navn: "legg_igjen_beskjed", args: { mobil: "+47" + person.mobil + " (nummeret de ringer fra)", beskjed: `Automatisk etter samtalen (sikkerhetsnett): kunden ville ${sekEnv._maal.sikkerhetsnett.tema}. Ring kunden tilbake.` }, res: { ok: true }, sikkerhetsnett: true });
+  // Sekretæren lager sin egen måler per forespørsel (Object.create(env)), så sekEnv._maal ser ikke sikkerhetsnettet.
+  // Les heller innboksen: beskjeden står der slik firmaet ser den.
+  const nett = ((await kv.get("chatinnboks:" + kid, "json")) || []).find((x) => /^Automatisk etter telefonsamtale/.test(x.beskjed || x.tekst || ""));
+  if (nett) verktoy.push({ navn: "legg_igjen_beskjed", args: { navn: nett.navn, mobil: "+47" + person.mobil + " (nummeret de ringer fra)", beskjed: String(nett.beskjed || nett.tekst).split("\n\n")[0] }, res: { ok: true }, sikkerhetsnett: true });
   const samtaleLogg = slutt && Array.isArray(slutt.utskrift) && slutt.utskrift.length
     ? slutt.utskrift.map((x) => `${x[0] === "kunde" ? "Kunde" : "Sekretær"}: ${x[1]}`)
     : logg.filter((l) => /^\[\d+:\d\d\] /.test(l) || / (Kunde|Petter|Eva): /.test(l));

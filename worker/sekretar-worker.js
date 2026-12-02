@@ -2545,7 +2545,7 @@ export function delAdresse(tekst) {
 }
 async function adrSok(params) {
   const u = new URL(ADR_URL);
-  for (const [k, v] of Object.entries({ treffPerSide: 40, filtrer: "adresser.adressenavn,adresser.adressetekst,adresser.nummer,adresser.bokstav,adresser.postnummer,adresser.poststed,adresser.kommunenavn", ...params }))
+  for (const [k, v] of Object.entries({ treffPerSide: 40, filtrer: "adresser.adressenavn,adresser.adressetekst,adresser.nummer,adresser.bokstav,adresser.postnummer,adresser.poststed,adresser.kommunenavn,adresser.kommunenummer", ...params }))
     if (v !== undefined && v !== "") u.searchParams.set(k, String(v));
   const r = await fetch(u, { signal: AbortSignal.timeout(2500) });
   if (!r.ok) throw new Error(`Kartverket ${r.status}`);
@@ -2557,10 +2557,17 @@ export async function finnAdresse(tekst, kommune) {
   if (!gate || gate.length < 3) return { treff: [] };
   const sok = gate; // bare gatenavnet: med husnummeret i et OR-søk kommer alle adresser med det nummeret
   const gater = new Map();
+  let fylke = ""; // de to første sifrene i kommunenummeret: utenfor firmaets kommune leter vi bare i samme fylke
   for (const k of [kommune, ""]) {
     let rader = [];
     try { rader = await adrSok({ sok, fuzzy: true, sokemodus: "OR", kommunenavn: k || undefined }); } catch { rader = []; }
+    if (k) {
+      let rad = rader.find((a) => a.kommunenummer);
+      if (!rad) try { rad = (await adrSok({ kommunenavn: k, treffPerSide: 1 }))[0]; } catch {}
+      fylke = String((rad && rad.kommunenummer) || "").slice(0, 2);
+    }
     for (const a of rader) {
+      if (!k && fylke && String(a.kommunenummer || "").slice(0, 2) !== fylke) continue;
       const nokkel = `${a.adressenavn}|${a.kommunenavn}`;
       if (!gater.has(nokkel)) gater.set(nokkel, { navn: a.adressenavn, kommune: a.kommunenavn, poeng: likhet(gate, a.adressenavn) + (rest && likhet(rest, a.poststed) > 0.7 ? 0.1 : 0) });
     }
@@ -2571,9 +2578,11 @@ export async function finnAdresse(tekst, kommune) {
   for (const g of beste) {
     let husnr = [];
     try { husnr = await adrSok({ adressenavn: g.navn, kommunenavn: g.kommune, ...(nummer ? { nummer } : {}), treffPerSide: 10 }); } catch { husnr = []; }
+    // Kartverket gir også gater som inneholder navnet («Lille Damsgårdsveien» for «Damsgårdsveien»): bare samme gate teller.
+    husnr = husnr.filter((x) => adrNorm(x.adressenavn) === adrNorm(g.navn));
     const a = husnr.find((x) => !bokstav || String(x.bokstav || "").toUpperCase() === bokstav) || husnr[0];
     if (a) treff.push({ adresse: `${a.adressetekst}, ${a.postnummer} ${titel(a.poststed)}`, finnesNummer: !!nummer && String(a.nummer) === nummer, likhet: +g.poeng.toFixed(2) });
-    else if (!nummer) treff.push({ adresse: `${g.navn}, ${titel(g.kommune)}`, finnesNummer: false, likhet: +g.poeng.toFixed(2) });
+    else treff.push({ adresse: `${g.navn}${nummer ? " " + nummer + bokstav : ""}, ${titel(g.kommune)}`, finnesNummer: false, likhet: +g.poeng.toFixed(2) });
   }
   return { hort: tekst, treff };
 }
@@ -3075,7 +3084,10 @@ async function telefonRute(request, env, ctx, url) {
       // Sikkerhetsnett: ville kunden noe som ikke ble sendt (ingen booking og ingen beskjed), får firmaet likevel en beskjed
       // om å ringe tilbake. I simuleringen 2.12 endte 16 av 31 mislykkede samtaler uten at noe ble sendt.
       const fraNr = mobilnr(b.fra);
-      if (fraNr && sam.oppfolging && !(b.bookinger || []).length && !(b.beskjeder || []).length) {
+      // Modellen svarer ofte «ingen oppfølging» når kunden sa «nei» til «noe annet?», selv om saken ikke ble ordnet
+      // (sim 2.12: 0 av 9). Derfor gjelder det også når kunden ringte om time, flytting, akutt sak eller klage.
+      const maaFolges = sam.oppfolging || ["booking", "flytte", "akutt", "klage"].includes(sam.kategori);
+      if (fraNr && maaFolges && !(b.bookinger || []).length && !(b.beskjeder || []).length) {
         const kx = { env, id, profil, chat: rensChat(chatRaw || {}), prov: false, cfg, direkte: cfg.kalender.pa, ctx, url, kilde: "telefon",
           varsler: [], handlinger: [], bookinger: [], beskjeder: [] };
         const siste = utskrift.slice(-10).map(([h, t]) => (h === "kunde" ? "Kunde: " : "Sekretær: ") + t).join("\n");
