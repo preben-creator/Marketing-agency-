@@ -1,0 +1,448 @@
+// Samtalesimulator for Petter/Eva på telefonen (Preben 2.12: «simuler 100 samtaler i ulike yrker og finn alle feil»).
+//
+// En KI-innringer (gpt-4.1-mini) spiller en kunde av et firma vi selger til. Den snakker med OpenAI-tale med ulik
+// dialekt, styrke, tydelighet og støy, gjennom samme telefonlyd (8 kHz μ-law) som en ekte samtale. På den andre siden
+// kjører den ekte telefonkoden (worker/ringeagent-worker.js: OpenAI-lytting, Gemini Live, ElevenLabs) og den ekte
+// sekretæren (worker/sekretar-worker.js: instruksjoner, ledige tider, booking, beskjed) med et KV i minnet.
+// Innringeren hører Petter gjennom en egen nedskriving av lyden (gpt-4o-transcribe), slik et menneske hører ham.
+// Etter samtalen leser en dommer (gpt-4.1) hele samtalen og finner feilene, med kategori og alvor.
+//
+//   cd tools/sim && npm i --no-save ws https-proxy-agent        (én gang; eller bruk node_modules i repoet)
+//   export OPENAI_API_KEY=... GEMINI_API_KEY=... ELEVENLABS_API_KEY=... NODE_USE_ENV_PROXY=1
+//   node tools/sim/simuler.mjs lag                         lager profiler.json og personer.json (10 bransjer × 5 innringere)
+//   node tools/sim/simuler.mjs kjor <utmappe> [stemme=el,gemini] [parallelt=5] [bare=id1,id2]
+//   node tools/sim/simuler.mjs rapport <utmappe>           samler alt i <utmappe>/rapport.md
+// Én samtale koster omtrent en krone (Gemini, OpenAI-tale og -lytting, ElevenLabs og dommeren).
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { spawn, execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const HER = path.dirname(fileURLToPath(import.meta.url));
+const ROT = path.resolve(HER, "../..");
+const NOKKEL = process.env.OPENAI_API_KEY;
+const [, , kommando, ...arg] = process.argv;
+const vent = (ms) => new Promise((r) => setTimeout(r, ms));
+const lesJson = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
+const opsjoner = Object.fromEntries(arg.filter((a) => a.includes("=")).map((a) => a.split("=")));
+
+// ---------- OpenAI ----------
+async function forsok(f, n = 4) {
+  for (let i = 1; ; i++) {
+    try { return await f(); } catch (e) { if (i >= n) throw e; await vent(1500 * i); }
+  }
+}
+async function chat(modell, system, bruker, json = true, temperatur = 0.8) {
+  return forsok(async () => {
+    const r = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${NOKKEL}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: modell, temperature: temperatur, ...(json ? { response_format: { type: "json_object" } } : {}),
+        messages: [{ role: "system", content: system }, ...(Array.isArray(bruker) ? bruker : [{ role: "user", content: bruker }])] }),
+    });
+    if (!r.ok) throw new Error(`chat ${r.status} ${(await r.text()).slice(0, 300)}`);
+    const t = (await r.json()).choices[0].message.content;
+    return json ? JSON.parse(t) : t;
+  });
+}
+async function opplesing(tekst, stemme, instruks) {
+  return forsok(async () => {
+    const r = await fetch("https://api.openai.com/v1/audio/speech", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${NOKKEL}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gpt-4o-mini-tts", voice: stemme, input: tekst, instructions: instruks, response_format: "pcm" }),
+    });
+    if (!r.ok) throw new Error(`TTS ${r.status} ${(await r.text()).slice(0, 200)}`);
+    return Buffer.from(await r.arrayBuffer());
+  });
+}
+async function skrivNed(wav) {
+  return forsok(async () => {
+    const f = new FormData();
+    f.append("file", new Blob([wav], { type: "audio/wav" }), "lyd.wav");
+    f.append("model", "gpt-4o-transcribe");
+    f.append("language", "no");
+    const r = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${NOKKEL}` }, body: f });
+    if (!r.ok) throw new Error(`STT ${r.status} ${(await r.text()).slice(0, 200)}`);
+    return ((await r.json()).text || "").trim();
+  });
+}
+
+// ---------- Variasjon i innringerne ----------
+// Hver innringer får en kombinasjon, så 50 innringere dekker alle dialekter, styrker, tydelighet og støy.
+const STEMMER = ["ash", "coral", "onyx", "sage", "verse", "ballad", "echo", "shimmer", "alloy", "fable"];
+const DIALEKTER = [
+  ["bergensk", "Snakk norsk med tydelig bergensk dialekt (skarre-r, bergensk tonefall)."],
+  ["trøndersk", "Snakk norsk med bred trøndersk dialekt (apokope, trøndersk tonefall)."],
+  ["nordnorsk", "Snakk norsk med nordnorsk dialekt fra Tromsø, syngende tonefall."],
+  ["sørlandsk", "Snakk norsk med sørlandsk dialekt fra Kristiansand, skarre-r."],
+  ["stavangersk", "Snakk norsk med stavangersk dialekt."],
+  ["østlandsk", "Snakk vanlig østlandsk norsk, som i Oslo."],
+  ["sogn", "Snakk norsk med vestlandsk bygdedialekt fra Sogn."],
+  ["oslo-øst", "Snakk norsk med Oslo øst-dialekt, litt slang."],
+];
+const TYDELIGHET = [
+  ["tydelig", "Snakk tydelig og i vanlig tempo."],
+  ["rask", "Snakk raskt, som en travel person, og slurv litt med endelsene."],
+  ["mumler", "Mumle litt og snakk lavt og utydelig, som om du har munnen halvveis mot telefonen."],
+  ["sakte", "Snakk sakte og nølende, med små pauser, som en eldre person."],
+];
+const STYRKE = [["normal", 0], ["litt lav", -8], ["lav", -16], ["svært lav", -24]];
+// Støy: standardavvik i 16-bit lineære enheter (150 ≈ -47 dBFS stille rom, 400 ≈ -38 dBFS bil, 800 ≈ -32 dBFS byggeplass/vind).
+const STOY = [["ingen", 0], ["lav", 150], ["middels (bil)", 400], ["høy (byggeplass/vind)", 800]];
+const SCENARIER = [
+  ["booking", "Vil bestille time/befaring for en vanlig jobb. Gir opplysninger når du blir spurt."],
+  ["akutt", "Har et akutt problem som haster (f.eks. lekkasje, strømbrudd, låst ute, bil står). Er stresset."],
+  ["pris", "Lurer først på pris for en tjeneste, og bestemmer deg for å bestille hvis prisen virker grei."],
+  ["beskjed", "Vil at noen i firmaet ringer deg tilbake om en sak. Vil ikke booke nå."],
+  ["retting", "Gir et feil tall i mobilnummeret eller feil husnummer først, og retter det litt senere i samtalen."],
+  ["utenfor", "Spør om noe firmaet ikke tilbyr, eller om et sted utenfor området deres. Spør så om noe de faktisk gjør."],
+  ["utålmodig", "Er utålmodig og kortfattet, svarer med få ord, og spør «hvor lenge tar dette?»."],
+  ["eldre", "Er eldre og litt usikker, forklarer omstendelig, staver etternavnet ditt når du blir bedt om navn."],
+];
+export const BRANSJER = [
+  ["demo-rorlegger", "rørlegger"], ["demo-frisor", "frisør"], ["demo-tannlege", "tannlege"],
+  ["sim-elektriker", "elektriker"], ["sim-tomrer", "tømrer/snekker"], ["sim-maler", "maler"],
+  ["sim-taktekker", "taktekker"], ["sim-lasesmed", "låsesmed"], ["sim-bilverksted", "bilverksted"], ["sim-renhold", "renholdsfirma"],
+];
+
+// ---------- lag: profiler og personer ----------
+async function lag() {
+  const demo = lesJson(path.join(ROT, "tools/demo-profiler.json"));
+  const profiler = {};
+  for (const [id, bransje] of BRANSJER) {
+    if (demo[id]) { profiler[id] = { ...demo[id], kalender: id !== "demo-rorlegger" }; continue; }
+    console.log("Lager profil:", bransje);
+    profiler[id] = await chat("gpt-4.1", "Du lager realistiske norske demofirma for en KI-sekretær. Svar med JSON i nøyaktig samme form som eksempelet.",
+      `Lag et realistisk norsk ${bransje}firma i Bergen-området (oppdiktet navn, ikke et ekte firma). Bruk samme felter som eksempelet: navn, kortnavn, bransje, type ("befaring" for håndverk på stedet, "time" hvis kunden kommer til firmaet), sted, adresse, omraade, telefon "", epost "", apent (0=søndag ... 6=lørdag, null eller [fra, til]), apentTekst, ansatte (2-3 fornavn), tjenester (3 grupper med 2-4 tjenester: [navn, pris-tekst, minutter]), ekstra (regler for akutte saker, hva de ikke gjør, garanti, osv. i samme stil), stikkord, usikkert [].\n\nEksempel:\n${JSON.stringify(demo["demo-rorlegger"])}`, true, 0.7);
+    profiler[id].kalender = profiler[id].type === "time";
+  }
+  fs.writeFileSync(path.join(HER, "profiler.json"), JSON.stringify(profiler, null, 1));
+  const personer = [];
+  let n = 0;
+  for (const [i, [id, bransje]] of BRANSJER.entries()) {
+    const typer = [0, 1, 2, 3, 4].map((k) => SCENARIER[(i * 5 + k) % SCENARIER.length]);
+    console.log("Lager innringere:", bransje);
+    const svar = await chat("gpt-4.1", "Du lager realistiske norske innringere til en test av en telefonsekretær. Svar med JSON.",
+      `Firmaet: ${JSON.stringify({ navn: profiler[id].navn, bransje, omraade: profiler[id].omraade, tjenester: profiler[id].tjenester })}\n\n` +
+      `Lag 5 innringere, én for hvert scenario under, som {"innringere":[...]}. Hver har: navn (vanlig norsk fornavn og etternavn, gjerne med æ, ø eller å), ` +
+      `mobil (8 siffer, starter på 4 eller 9), adresse (gate/vei med husnummer og bydel/sted i Bergen-området, gjerne med æ, ø eller å, eller et sted utenfor området hvis scenariet sier det), ` +
+      `sak (hva de trenger, konkret og realistisk for dette firmaet), tid (når det passer, f.eks. «tirsdag formiddag»), ` +
+      `feil (bare for scenario retting: hva de sier feil først, f.eks. et annet siffer i mobilnummeret), ` +
+      `forventet (2-3 setninger: hva en god sekretær bør gjøre i denne samtalen, ut fra firmaets regler).\n\nScenarier:\n` +
+      typer.map((t, k) => `${k + 1}. ${t[0]}: ${t[1]}`).join("\n"), true, 0.9);
+    for (const [k, p] of (svar.innringere || []).slice(0, 5).entries()) {
+      const d = DIALEKTER[n % DIALEKTER.length], ty = TYDELIGHET[(n >> 1) % TYDELIGHET.length];
+      const st = STYRKE[(n * 3 + 1) % STYRKE.length], sy = STOY[(n * 5 + 2) % STOY.length];
+      personer.push({ id: `${String(n + 1).padStart(2, "0")}-${id.replace(/^(demo|sim)-/, "")}-${typer[k][0]}`, bransje: id, scenario: typer[k][0], scenarioTekst: typer[k][1],
+        ...p, mobil: String(p.mobil || "").replace(/\D/g, "").slice(-8),
+        stemme: STEMMER[n % STEMMER.length], dialekt: d[0], dialektInstruks: d[1], tydelighet: ty[0], tydelighetInstruks: ty[1],
+        styrke: st[0], styrkeDb: st[1], stoy: sy[0], stoyNiva: sy[1], sierHallo: n % 3 === 0 });
+      n++;
+    }
+  }
+  fs.writeFileSync(path.join(HER, "personer.json"), JSON.stringify(personer, null, 1));
+  console.log(`Laget ${Object.keys(profiler).length} profiler og ${personer.length} innringere i ${HER}`);
+}
+
+// ---------- lyd ----------
+const ULAW = new Int16Array(256);
+for (let i = 0; i < 256; i++) { const u = ~i & 0xff, ex = (u >> 4) & 7, ma = u & 15, v = (((ma << 3) + 0x84) << ex) - 0x84; ULAW[i] = u & 0x80 ? -v : v; }
+function tilUlaw(s) {
+  const BIAS = 0x84, CLIP = 32635;
+  let sign = (s >> 8) & 0x80; if (sign) s = -s; if (s > CLIP) s = CLIP; s += BIAS;
+  let ex = 7; for (let m = 0x4000; (s & m) === 0 && ex > 0; ex--, m >>= 1);
+  return ~(sign | (ex << 4) | ((s >> (ex + 3)) & 0x0f)) & 0xff;
+}
+function wav8k(int16) {
+  const b = Buffer.alloc(44 + int16.length * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + int16.length * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(int16.length * 2, 40);
+  for (let i = 0; i < int16.length; i++) b.writeInt16LE(int16[i], 44 + i * 2);
+  return b;
+}
+
+// ---------- en: én samtale ----------
+async function enSamtale(personId, oppsett, ut) {
+  const WebSocket = (await import(path.join(ROT, "node_modules/ws/index.js"))).default;
+  const { HttpsProxyAgent } = await import(path.join(ROT, "node_modules/https-proxy-agent/dist/index.js"));
+  const agent = process.env.HTTPS_PROXY ? new HttpsProxyAgent(process.env.HTTPS_PROXY) : undefined;
+  const ekteFetch = globalThis.fetch;
+  const stoppet = [];
+  globalThis.fetch = async (url, opt = {}) => {
+    if (url instanceof Request) { opt = { method: url.method, headers: Object.fromEntries(url.headers), body: await url.text() }; url = url.url; }
+    const h = opt.headers || {};
+    if (h.Upgrade === "websocket") {
+      const { Upgrade, ...hode } = h;
+      const ws = new WebSocket(String(url).replace(/^https/, "wss"), { headers: hode, agent });
+      await new Promise((ok, feil) => { ws.once("open", ok); ws.once("error", feil); ws.once("unexpected-response", (q, r) => feil(new Error("HTTP " + r.statusCode))); });
+      ws.accept = () => {};
+      return { webSocket: ws, status: 101 };
+    }
+    if (/api\.openai\.com|generativelanguage|api\.elevenlabs\.io/.test(String(url))) return ekteFetch(url, opt);
+    stoppet.push(String(url).slice(0, 90));
+    return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const person = lesJson(path.join(HER, "personer.json")).find((p) => p.id === personId);
+  const profiler = lesJson(path.join(HER, "profiler.json"));
+  const profil = profiler[person.bransje];
+  fs.mkdirSync(ut, { recursive: true });
+
+  // KV i minnet, delt av begge workerne
+  const lager = new Map();
+  const kv = {
+    get: async (k, type) => { const v = lager.get(k); return v == null ? null : type === "json" ? JSON.parse(v) : v; },
+    put: async (k, v) => { lager.set(k, typeof v === "string" ? v : JSON.stringify(v)); },
+    delete: async (k) => { lager.delete(k); },
+    list: async ({ prefix = "" } = {}) => ({ keys: [...lager.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
+  };
+  const kid = "sim-" + person.bransje;
+  await kv.put("kunde:" + kid, JSON.stringify(profil));
+  await kv.put("tillegg:" + kid, JSON.stringify({ telefon: { nummer: "+4755000001" }, kalender: { pa: !!profil.kalender } }));
+  await kv.put("chat:" + kid, JSON.stringify({ aktiv: true }));
+
+  const sek = (await import(path.join(ROT, "worker/sekretar-worker.js"))).default;
+  const sekEnv = { KUNDER: kv, TWILIO_AUTH_TOKEN: "test", OPENAI_API_KEY: NOKKEL };
+  const verktoy = []; let slutt = null;
+  const SEKRETAR = { fetch: async (req) => {
+    const u = new URL(req.url), body = await req.clone().text();
+    const r = await sek.fetch(req, sekEnv, { waitUntil: () => {} });
+    const svar = await r.clone().text();
+    if (u.pathname === "/telefon/verktoy") { try { const b = JSON.parse(body), s = JSON.parse(svar); verktoy.push({ navn: b.navn, args: b.args, res: s.res }); } catch {} }
+    if (u.pathname === "/telefon/slutt") { try { slutt = JSON.parse(body); } catch {} }
+    return r;
+  } };
+  const ring = await import(path.join(ROT, "worker/ringeagent-worker.js"));
+  const logg = [];
+  const origLog = console.log;
+  console.log = (...a) => { logg.push(a.map(String).join(" ")); };
+  const env = { OPENAI_API_KEY: NOKKEL, GEMINI_API_KEY: process.env.GEMINI_API_KEY, ELEVENLABS_API_KEY: process.env.ELEVENLABS_API_KEY,
+    MOTOR: "gemini", TWILIO_AUTH_TOKEN: "test", KUNDER: kv, SEKRETAR, SEKRETAR_URL: "https://sekretar.sim",
+    ...(oppsett === "gemini" ? { STEMME_MOTOR: "gemini" } : {}),
+    ...Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(GEMINI_|VAD_|DYTT_|ELEVENLABS_|LYTT|HILSEN_|AVBRYT)/.test(k))) };
+  if (oppsett === "gemini") env.STEMME_MOTOR = "gemini";
+
+  const t0 = Date.now(), pos = () => Math.floor((Date.now() - t0) * 8);
+  const MAKS = 8000 * 360;
+  const sporAda = new Int16Array(MAKS), sporInn = new Int16Array(MAKS);
+  const skriv = (spor, bytes, fra) => { for (let i = 0; i < bytes.length && fra + i < MAKS; i++) spor[fra + i] = ULAW[bytes[i]]; };
+  let adaPos = 0, sisteAda = 0, lukket = false, klarer = 0;
+  const lydStart = [];
+  const lytt = {};
+  const tlf = {
+    addEventListener: (t, f) => { (lytt[t] ||= []).push(f); },
+    send: (s) => {
+      const e = JSON.parse(s);
+      if (e.event === "media") {
+        const b = Buffer.from(e.media.payload, "base64");
+        if (!sisteAda || Date.now() - sisteAda > 1500) lydStart.push(Date.now());
+        adaPos = Math.max(adaPos, pos()); skriv(sporAda, b, adaPos); adaPos += b.length; sisteAda = Date.now();
+      } else if (e.event === "clear") { sporAda.fill(0, pos(), adaPos); adaPos = pos(); klarer++; }
+    },
+    close: () => { lukket = true; },
+  };
+  const emit = (o) => (lytt.message || []).forEach((f) => f({ data: JSON.stringify(o) }));
+  const cid = "CAsim" + crypto.randomBytes(4).toString("hex"), fra = "+47" + person.mobil, ts = String(Date.now());
+  const sig = crypto.createHmac("sha256", "test").update(`inn|${cid}|${fra}|${ts}|${kid}`).digest("hex");
+  ring.koblSamtale(env, tlf, { modus: "inn", cid, fra, ts, sig, kunde: kid }).catch((e) => logg.push("koblSamtale feilet: " + e.message));
+  await vent(200);
+  emit({ event: "start", start: { callSid: cid, streamSid: "MZsim", customParameters: { modus: "inn", cid, fra, ts, sig, kunde: kid } } });
+
+  // Telefonlinjen: 20 ms biter. Innringerens lyd når det er hans tur, ellers stillhet med støy.
+  let ko = Buffer.alloc(0), fro = 777;
+  const tilf = () => { fro = (fro * 1103515245 + 12345) & 0x7fffffff; return fro / 0x7fffffff - 0.5; };
+  const takt = setInterval(() => {
+    let bit = ko.subarray(0, 160); ko = ko.subarray(160);
+    if (bit.length < 160) {
+      const stille = Buffer.alloc(160 - bit.length);
+      for (let i = 0; i < stille.length; i++) stille[i] = tilUlaw(Math.round(tilf() * person.stoyNiva * 3.4));
+      bit = Buffer.concat([bit, stille]);
+    }
+    skriv(sporInn, bit, pos()); emit({ event: "media", media: { track: "inbound", payload: bit.toString("base64") } });
+  }, 20);
+
+  const gain = Math.pow(10, person.styrkeDb / 20);
+  const instruks = `${person.dialektInstruks} ${person.tydelighetInstruks} Du er en kunde som ringer et firma i telefonen.`;
+  const si = async (tekst) => {
+    const pcm = await opplesing(tekst, person.stemme, instruks);
+    const st = {}, deler = [];
+    for (let i = 0; i < pcm.length; i += 9600) deler.push(Buffer.from(ring.pcm24kTilUlaw(pcm.subarray(i, i + 9600).toString("base64"), st), "base64"));
+    const u = Buffer.concat(deler);
+    for (let i = 0; i < u.length; i++) u[i] = tilUlaw(Math.round(ULAW[u[i]] * gain + tilf() * person.stoyNiva * 3.4));
+    ko = Buffer.concat([ko, u]);
+    const ferdig = Date.now() + u.length / 8;
+    await vent(u.length / 8);
+    return ferdig;
+  };
+  const petterFerdig = () => sisteAda && Date.now() - sisteAda > 1100 && adaPos <= pos();
+
+  const system = `Du er ${person.navn}, en kunde som ringer ${profil.navn} (${profil.bransje}). Du snakker med firmaets telefonsekretær.\n` +
+    `Saken din: ${person.sak}\nNår det passer: ${person.tid}\nMobilnummeret ditt: ${person.mobil} (du ringer fra dette nummeret)\nAdressen din: ${person.adresse}\n` +
+    `Scenario: ${person.scenario}: ${person.scenarioTekst}${person.feil ? `\nFeil du sier først: ${person.feil}` : ""}\n\n` +
+    `Regler: Snakk som et ekte menneske i telefonen, kort (én eller to setninger), på norsk. Gi opplysninger når sekretæren spør, ikke alt på en gang. ` +
+    `Svar på det sekretæren faktisk sa (du hører det gjennom telefonen, så det kan være feilhørt). Forstår du ikke, eller blir det stille, reager som et menneske («Hallo?», «Hva sa du?»). ` +
+    `Sier sekretæren noe feil om deg (navn, nummer, adresse), rett det. Når saken er ordnet eller du gir opp, si ha det. ` +
+    `Svar med JSON: {"si": "det du sier", "ferdig": true hvis du har sagt ha det og er ferdig}.`;
+  const historikk = [];
+  const turer = [];
+  let kundeFerdig = false, sisteSlutt = Date.now(), stilleTeller = 0;
+  if (person.sierHallo) { await vent(400); sisteSlutt = await si("Hallo?"); turer.push({ kunde: "Hallo? (mens hilsenen starter)" }); }
+  for (let tur = 0; tur < 18 && !lukket; tur++) {
+    // vent på at Petter har svart og snakket ferdig
+    const segFra = Math.min(adaPos, pos());
+    const fortur = lydStart.length;
+    let k = 0;
+    for (; k < 250 && !lukket && !(lydStart.length > fortur && petterFerdig()); k++) await vent(100);
+    const svartid = lydStart.length > fortur ? (lydStart[fortur] - sisteSlutt) / 1000 : null;
+    if (lukket && lydStart.length === fortur) break;
+    let hort = "";
+    if (lydStart.length > fortur) {
+      const seg = sporAda.slice(segFra, adaPos);
+      hort = seg.length > 800 ? await skrivNed(wav8k(seg)).catch((e) => `(nedskriving feilet: ${e.message})`) : "";
+    } else { stilleTeller++; hort = "(stille i 25 sekunder)"; }
+    if (turer.length) turer[turer.length - 1].svartid = svartid;
+    if (kundeFerdig) { turer.push({ petterHort: hort }); break; }
+    historikk.push({ role: "user", content: `Sekretæren: ${hort || "(sa ingenting)"}` });
+    const svar = await chat("gpt-4.1-mini", system, historikk, true, 0.8).catch(() => ({ si: "Hallo?", ferdig: false }));
+    const tekst = String(svar.si || "Hallo?").slice(0, 400);
+    historikk.push({ role: "assistant", content: JSON.stringify({ si: tekst, ferdig: !!svar.ferdig }) });
+    if (lukket) { turer.push({ petterHort: hort }); break; }
+    turer.push({ petterHort: hort, kunde: tekst });
+    sisteSlutt = await si(tekst);
+    if (svar.ferdig) kundeFerdig = true;
+    if (Date.now() - t0 > 5 * 60 * 1000) break;
+  }
+  // gi Petter tid til å si ha det og legge på
+  for (let k = 0; k < 120 && !lukket; k++) await vent(100);
+  const laPa = lukket;
+  clearInterval(takt);
+  (lytt.close || []).forEach((f) => f({}));
+  await vent(2500);
+  console.log = origLog;
+
+  // pauser midt i Petters tale (200-1500 ms stillhet med tale før og etter innen samme replikk)
+  const lengde = Math.min(MAKS, Math.max(adaPos, pos()) + 4000);
+  let pauser = 0, pauseMs = 0, st = -1, talt = false;
+  for (let i = 0; i < lengde; i += 80) {
+    let stille = true; for (let j = i; j < i + 80 && j < lengde; j++) if (Math.abs(sporAda[j]) >= 400) { stille = false; break; }
+    if (stille) { if (st < 0) st = i; } else { if (st >= 0 && talt) { const ms = (i - st) / 8; if (ms >= 200 && ms <= 1500) { pauser++; pauseMs += ms; } } st = -1; talt = true; }
+  }
+  const miks = Buffer.alloc(lengde * 2);
+  for (let i = 0; i < lengde; i++) miks.writeInt16LE(Math.max(-32768, Math.min(32767, sporAda[i] + sporInn[i])), i * 2);
+  fs.writeFileSync(path.join(ut, "samtale.pcm"), miks);
+  try { execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "s16le", "-ar", "8000", "-ac", "1", "-i", path.join(ut, "samtale.pcm"), "-b:a", "32k", path.join(ut, "samtale.mp3")]); fs.unlinkSync(path.join(ut, "samtale.pcm")); } catch {}
+
+  const samtaleLogg = slutt && Array.isArray(slutt.utskrift) && slutt.utskrift.length
+    ? slutt.utskrift.map((x) => `${x[0] === "kunde" ? "Kunde" : "Sekretær"}: ${x[1]}`)
+    : logg.filter((l) => /^\[\d+:\d\d\] /.test(l) || / (Kunde|Petter|Eva): /.test(l));
+  const svartider = turer.map((t) => t.svartid).filter((x) => x != null);
+  const maal = {
+    sekunder: Math.round((Date.now() - t0) / 1000), forsteLyd: lydStart.length ? +((lydStart[0] - t0) / 1000).toFixed(2) : null,
+    svartider, svartidMedian: svartider.length ? +[...svartider].sort((a, b) => a - b)[Math.floor(svartider.length / 2)].toFixed(2) : null,
+    svartidMaks: svartider.length ? +Math.max(...svartider).toFixed(2) : null, pauserITale: pauser, pauseMs: Math.round(pauseMs),
+    avbrudd: klarer, stillePerioder: stilleTeller, laPa, kundeSaHaDet: kundeFerdig,
+    elevenlabsFeil: logg.filter((l) => /ElevenLabs feilet/.test(l)).length,
+  };
+  const res = { id: person.id, oppsett, person, firma: profil.navn, turer, verktoy, utskrift: slutt && slutt.utskrift, samtaleLogg,
+    feillogg: logg.filter((l) => /feil|Feil|error|Error/.test(l)).slice(0, 30), stoppet: [...new Set(stoppet)].slice(0, 20), maal };
+  res.dom = await dom(res, profil).catch((e) => ({ feil: [{ kategori: "annet", alvor: "liten", hva: "Dommeren feilet: " + e.message }] }));
+  fs.writeFileSync(path.join(ut, "resultat.json"), JSON.stringify(res, null, 1));
+  console.log(`${person.id} [${oppsett}] poeng ${res.dom.poeng} mål ${res.dom.maalNaadd ? "ja" : "nei"}, ${res.dom.feil ? res.dom.feil.length : 0} feil, svartid ${maal.svartidMedian}s, pauser ${maal.pauserITale}`);
+  process.exit(0);
+}
+
+// ---------- dommeren ----------
+export const KATEGORIER = ["hørte feil", "uttale/stemme", "stillhet/treghet", "hakking/pauser", "avbrøt/kuttet", "feil informasjon", "oppdiktet",
+  "booking/beskjed", "manglende opplysninger", "gjentar seg", "unødvendig spørsmål", "tone/språk", "avslutning", "teknisk feil", "annet"];
+async function dom(res, profil) {
+  const system = "Du er en streng kvalitetskontrollør for en KI-telefonsekretær som skal selges til norske småbedrifter. " +
+    "Finn alle feil som en ekte kunde eller firmaeier ville reagert på. Vær konkret og sitér. Ikke finn på feil som ikke står i dataene. Svar med JSON.";
+  const bruker = `FIRMAET (sekretærens instruksjoner bygger på dette):\n${JSON.stringify({ navn: profil.navn, type: profil.type, apentTekst: profil.apentTekst, tjenester: profil.tjenester, ekstra: profil.ekstra, kalender: profil.kalender })}\n\n` +
+    `INNRINGEREN (fasit):\n${JSON.stringify({ navn: res.person.navn, mobil: res.person.mobil, adresse: res.person.adresse, sak: res.person.sak, tid: res.person.tid, scenario: res.person.scenario, feilSagtForst: res.person.feil, forventet: res.person.forventet, dialekt: res.person.dialekt, tydelighet: res.person.tydelighet, styrke: res.person.styrke, stoy: res.person.stoy })}\n\n` +
+    `SAMTALEN, slik sekretæren logget den (Kunde = det sekretæren HØRTE kunden si, Petter/Eva = det sekretæren sa):\n${res.samtaleLogg.join("\n") || "(tom)"}\n\n` +
+    `SAMTALEN, slik innringeren opplevde den (petterHort = det innringeren hørte, kunde = det innringeren faktisk sa, svartid = sekunder fra innringeren var ferdig til sekretæren begynte å snakke):\n${JSON.stringify(res.turer)}\n\n` +
+    `VERKTØY sekretæren brukte (booking, beskjed osv.) med svar:\n${JSON.stringify(res.verktoy).slice(0, 4000)}\n\n` +
+    `MÅLINGER: ${JSON.stringify(res.maal)}\n\n` +
+    `Gi JSON: {"maalNaadd": true/false (fikk kunden det den trengte, med riktige opplysninger lagret), "poeng": 0-10 (10 = like bra som en dyktig menneskelig sekretær), ` +
+    `"opplysninger": {"navn": "riktig/feil/mangler/ikke aktuelt", "mobil": "...", "adresse": "...", "tid": "..."}, ` +
+    `"feil": [{"kategori": en av ${JSON.stringify(KATEGORIER)}, "alvor": "kritisk" (kunden ville gitt opp eller fått feil hjelp, eller feil data lagret) | "stor" (tydelig irriterende eller uprofesjonelt) | "liten", "hva": "kort beskrivelse", "sitat": "kort sitat"}], ` +
+    `"bra": "én setning om hva som fungerte"}. Svartid over 3 s eller pauser midt i setninger teller som feil. Det innringeren hørte (petterHort) avslører dårlig uttale. Forskjell mellom det kunden sa og det sekretæren hørte avslører hørselsfeil.`;
+  return chat("gpt-4.1", system, bruker, true, 0.2);
+}
+
+// ---------- kjor: mange samtaler ----------
+async function kjor(ut) {
+  const personer = lesJson(path.join(HER, "personer.json"));
+  const stemmer = (opsjoner.stemme || "el,gemini").split(",");
+  const bare = opsjoner.bare ? new Set(opsjoner.bare.split(",")) : null;
+  const parallelt = Number(opsjoner.parallelt) || 5;
+  const jobber = [];
+  for (const p of personer) for (const s of stemmer) if (!bare || bare.has(p.id)) jobber.push([p.id, s]);
+  fs.mkdirSync(ut, { recursive: true });
+  let neste = 0, ferdig = 0;
+  const start = Date.now();
+  const arbeider = async () => {
+    while (neste < jobber.length) {
+      const [id, s] = jobber[neste++];
+      const mappe = path.join(ut, `${id}--${s}`);
+      if (fs.existsSync(path.join(mappe, "resultat.json"))) { ferdig++; continue; }
+      await new Promise((ok) => {
+        const barn = spawn(process.execPath, [fileURLToPath(import.meta.url), "en", id, s, mappe], { stdio: ["ignore", "pipe", "pipe"], env: process.env });
+        let tekst = "";
+        barn.stdout.on("data", (d) => { tekst += d; });
+        barn.stderr.on("data", (d) => { tekst += d; });
+        const vakt = setTimeout(() => barn.kill("SIGKILL"), 9 * 60 * 1000);
+        barn.on("exit", () => { clearTimeout(vakt); ferdig++; console.log(`[${ferdig}/${jobber.length} ${Math.round((Date.now() - start) / 60000)} min] ${tekst.trim().split("\n").slice(-1)[0] || id + " (ingen utdata)"}`); ok(); });
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: parallelt }, arbeider));
+  await rapport(ut);
+}
+
+// ---------- rapport ----------
+async function rapport(ut) {
+  const res = fs.readdirSync(ut).map((d) => path.join(ut, d, "resultat.json")).filter((f) => fs.existsSync(f)).map(lesJson);
+  const snitt = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+  const median = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
+  const pst = (a) => `${Math.round(100 * snitt(a.map((x) => (x ? 1 : 0))))} %`;
+  const gruppe = (nokkel) => { const g = {}; for (const r of res) (g[nokkel(r)] ||= []).push(r); return g; };
+  const linje = (navn, rs) => {
+    const alle = rs.flatMap((r) => (r.dom && r.dom.feil) || []);
+    return `| ${navn} | ${rs.length} | ${snitt(rs.map((r) => Number(r.dom && r.dom.poeng) || 0)).toFixed(1)} | ${pst(rs.map((r) => r.dom && r.dom.maalNaadd))} | ` +
+      `${alle.filter((f) => f.alvor === "kritisk").length} | ${alle.filter((f) => f.alvor === "stor").length} | ${alle.filter((f) => f.alvor === "liten").length} | ` +
+      `${median(rs.flatMap((r) => r.maal.svartider)).toFixed(1)} s | ${snitt(rs.map((r) => r.maal.pauserITale)).toFixed(1)} |`;
+  };
+  const hode = "| | samtaler | poeng (0-10) | mål nådd | kritiske | store | små | svartid (median) | pauser i tale per samtale |\n|---|---|---|---|---|---|---|---|---|";
+  const tabell = (tittel, g) => `### ${tittel}\n\n${hode}\n${Object.entries(g).sort().map(([k, v]) => linje(k, v)).join("\n")}\n`;
+  const alleFeil = res.flatMap((r) => ((r.dom && r.dom.feil) || []).map((f) => ({ ...f, samtale: `${r.id}--${r.oppsett}` })));
+  const perKat = {};
+  for (const f of alleFeil) { const k = (perKat[f.kategori] ||= { kritisk: 0, stor: 0, liten: 0 }); k[f.alvor] = (k[f.alvor] || 0) + 1; }
+  const katTabell = "| kategori | kritiske | store | små |\n|---|---|---|---|\n" + Object.entries(perKat).sort((a, b) => (b[1].kritisk * 9 + b[1].stor * 3 + b[1].liten) - (a[1].kritisk * 9 + a[1].stor * 3 + a[1].liten))
+    .map(([k, v]) => `| ${k} | ${v.kritisk} | ${v.stor} | ${v.liten} |`).join("\n");
+  let topp = "";
+  if (NOKKEL && alleFeil.length) {
+    const s = await chat("gpt-4.1", "Du er produktsjef for en norsk KI-telefonsekretær. Du grupperer feil fra testsamtaler til konkrete ting som må fikses. Svar med JSON.",
+      `Her er alle feil fra ${res.length} simulerte samtaler (samtale-id, kategori, alvor, beskrivelse, sitat):\n${alleFeil.map((f) => `${f.samtale} | ${f.kategori} | ${f.alvor} | ${f.hva} | ${f.sitat || ""}`).join("\n").slice(0, 60000)}\n\n` +
+      `Grupper dem i de viktigste problemene (høyst 15), sortert etter hvor mye de skader salget (alvor × hvor ofte). Gi {"problemer":[{"tittel","antall" (antall samtaler),"alvor","hvorfor","eksempler" (2-3 samtale-id + sitat),"forslag" (konkret hva som bør endres i sekretæren)}]}`, true, 0.2);
+    topp = (s.problemer || []).map((p, i) => `### ${i + 1}. ${p.tittel}\n**${p.antall} samtaler, ${p.alvor}.** ${p.hvorfor}\n\n- Eksempler: ${(Array.isArray(p.eksempler) ? p.eksempler : [p.eksempler]).join("; ")}\n- Forslag: ${p.forslag}\n`).join("\n");
+  }
+  const verst = [...res].sort((a, b) => (Number(a.dom && a.dom.poeng) || 0) - (Number(b.dom && b.dom.poeng) || 0)).slice(0, 10);
+  const md = `# Simulerte telefonsamtaler: ${res.length} samtaler\n\nLaget ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC med tools/sim/simuler.mjs. ` +
+    `Hver samtale: en KI-innringer med egen dialekt, styrke, tydelighet og støy ringer en kundes telefonlinje, og en dommer (gpt-4.1) leser samtalen etterpå.\n\n` +
+    `## Totalt\n\n${hode}\n${linje("alle", res)}\n\n## De viktigste problemene\n\n${topp || "(ingen)"}\n\n## Feil per kategori\n\n${katTabell}\n\n## Fordelt\n\n` +
+    tabell("Stemme (el = ElevenLabs, gemini = Gemini-stemmen)", gruppe((r) => r.oppsett)) + "\n" + tabell("Bransje", gruppe((r) => r.person.bransje)) + "\n" +
+    tabell("Scenario", gruppe((r) => r.person.scenario)) + "\n" + tabell("Dialekt", gruppe((r) => r.person.dialekt)) + "\n" +
+    tabell("Tydelighet", gruppe((r) => r.person.tydelighet)) + "\n" + tabell("Styrke", gruppe((r) => r.person.styrke)) + "\n" + tabell("Støy", gruppe((r) => r.person.stoy)) +
+    `\n## De 10 dårligste samtalene\n\n${verst.map((r) => `- **${r.id}--${r.oppsett}** (${r.dom && r.dom.poeng}/10): ${((r.dom && r.dom.feil) || []).filter((f) => f.alvor !== "liten").map((f) => f.hva).join("; ")}`).join("\n")}\n`;
+  fs.writeFileSync(path.join(ut, "rapport.md"), md);
+  fs.writeFileSync(path.join(ut, "alle-feil.json"), JSON.stringify(alleFeil, null, 1));
+  console.log(`Rapport: ${path.join(ut, "rapport.md")}`);
+}
+
+if (kommando === "lag") await lag();
+else if (kommando === "en") await enSamtale(arg[0], arg[1], arg[2]);
+else if (kommando === "kjor") await kjor(arg[0]);
+else if (kommando === "rapport") await rapport(arg[0]);
+else console.log("Bruk: lag | kjor <utmappe> [stemme=el,gemini] [parallelt=5] [bare=id] | rapport <utmappe>");
