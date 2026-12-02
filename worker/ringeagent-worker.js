@@ -21,6 +21,13 @@
 //   GEMINI_MODELL        (Text,   valgfri)  standard «gemini-3.8-live»
 //   GEMINI_PETTER_STEMME (Text,   valgfri)  Petters Gemini-stemme, standard «Puck» (valgt 2026-11-27). Eva = Aoede.
 //                                          (Den gamle GEMINI_STEMME brukes ikke lenger.)
+//   ELEVENLABS_API_KEY   (Secret, valgfri)  satt = ElevenLabs leser opp det Gemini sier (riktig uttale av æøå, valgt 2.12).
+//                                          Gemini-stemmen brukes som reserve hvis ElevenLabs svikter.
+//   ELEVENLABS_PETTER    (Text,   valgfri)  stemme-ID for Petter, standard George (JBFqnCBsd6RMkjVDRZzb)
+//   ELEVENLABS_EVA       (Text,   valgfri)  stemme-ID for Eva, standard Sarah (EXAVITQu4vr4xnSDxMaL)
+//   ELEVENLABS_MODELL    (Text,   valgfri)  standard «eleven_flash_v2_5» (rask). «eleven_v4_turbo» uttaler litt bedre, men svarer 1–1,5 s tregere
+//   ELEVENLABS_FART      (Text,   valgfri)  taletempo 0,7–1,2, standard 1.05
+//   STEMME_MOTOR         (Text,   valgfri)  «gemini» = slå av ElevenLabs uten ny deploy
 //   XAI_API_KEY          (Secret)           xAI-nøkkelen (Grok), påkrevd når Gemini ikke er satt opp
 //   TWILIO_ACCOUNT_SID   (Secret, påkrevd)  fra Twilio-forsiden
 //   TWILIO_AUTH_TOKEN    (Secret, påkrevd)  fra Twilio-forsiden
@@ -51,6 +58,12 @@ const MODEL = "grok-voice-latest";
 const GEMINI_MODELL = "gemini-3.8-live";
 const GEMINI_STEMME = "Puck"; // Petter. Eva = Aoede. Valgt av Preben 2026-11-27 etter tools/test-stemmer.mjs.
 // Stemmene i kundeprofilen (OpenAI-navn fra orvelo-sekretar) og Eva -> Gemini-stemme.
+// ElevenLabs som stemme (2.12: Gemini-stemmene uttalte å som a). Gemini tenker og lager teksten, ElevenLabs snakker.
+// Valgt av Preben 2026-12-02 fra stemmeprøvene i stemmeprover/aa-test-2026-12-02. ELEVENLABS_PETTER/EVA overstyrer.
+export const EL_STEMME = { Petter: "JBFqnCBsd6RMkjVDRZzb", Eva: "EXAVITQu4vr4xnSDxMaL" }; // George, Sarah
+// flash over WebSocket: like rask som før (≈2 s svartid). v4 turbo: litt bedre æøå (85 % mot 75 % i taletesten 2.12,
+// Gemini 50 %), men 1–1,5 s tregere fordi den må hentes setning for setning. Bytt med ELEVENLABS_MODELL.
+const EL_MODELL = "eleven_flash_v2_5";
 export const GEMINI_STEMME_FOR = { cedar: "Puck", marin: "Aoede", Petter: "Puck", Eva: "Aoede" };
 const OPENAI_MODELL = "gpt-realtime-2.1";
 const OPENAI_STEMME = "cedar";
@@ -808,7 +821,9 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     if (erTelnyx) tilTlf({ event: "media", media: { payload } });
     else if (streamSid) tilTlf({ event: "media", streamSid, media: { payload } });
   };
+  let elStopp = () => {}; // ElevenLabs: stopp svaret som lages (settes nedenfor)
   const stoppLyd = () => {
+    elStopp();
     lydSlutt = Date.now();
     if (erTelnyx) tilTlf({ event: "clear" }); else if (streamSid) tilTlf({ event: "clear", streamSid });
   };
@@ -887,7 +902,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     clearInterval(stilleSjekk);
     await new Promise((r) => setTimeout(r, etterMs));
     // Vent til ha det-replikken faktisk er spilt av (maks 12 sek), så den ikke kuttes midt i.
-    for (let i = 0; i < 40 && Date.now() < lydSlutt + 600; i++) await new Promise((r) => setTimeout(r, 300));
+    for (let i = 0; i < 40 && (Date.now() < lydSlutt + 600 || elOpptatt()); i++) await new Promise((r) => setTimeout(r, 300));
     if (callSid && erTelnyx) await telnyx(env, `calls/${encodeURIComponent(callSid)}/actions/hangup`, {});
     else if (callSid) await twilio(env, `Calls/${callSid}.json`, { Status: "completed" });
     try { tlfWs.close(1000, "ferdig"); } catch {}
@@ -1016,7 +1031,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           // Innringeren begynner å snakke: stopp Petter med en gang (resten av svaret droppes).
           sisteAktivitet = Date.now();
           spurtOmTilstede = false;
-          if (env.AVBRYT !== "av" && Date.now() < lydSlutt) { lokalStopp = true; avbrutt = true; stoppLyd(); }
+          if (env.AVBRYT !== "av" && (Date.now() < lydSlutt || elOpptatt())) { lokalStopp = true; avbrutt = true; stoppLyd(); }
           return;
         }
         if (e.type === "conversation.item.input_audio_transcription.completed") {
@@ -1188,11 +1203,129 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   }
 
   // ws = Gemini-økten, forste = det Petter/Eva sier først, ekstra = tekst lagt til instruksjonene (samtalen så langt ved stemmebytte).
+  // ---------- ElevenLabs som munn ----------
+  // Gemini lager fortsatt lyd, men vi bruker teksten (outputTranscription) og lar ElevenLabs lese den opp, rett i
+  // telefonformatet (μ-law 8 kHz), én setning om gangen. Får vi ikke lyd fra ElevenLabs, spilles
+  // Gemini-lyden for den replikken i stedet, så samtalen aldri blir stille. STEMME_MOTOR=gemini slår det av.
+  const elPaa = motor === "gemini" && !!env.ELEVENLABS_API_KEY && env.STEMME_MOTOR !== "gemini";
+  const elAktive = new Set();
+  elStopp = () => { for (const t of elAktive) t.stopp(); };
+  function elOpptatt() { for (const t of elAktive) if (!t.ferdig && !t.stoppet) return true; return false; }
+  function elStemme() {
+    const o = kunde.oppsett;
+    const a = (o && { cedar: "Petter", marin: "Eva", Petter: "Petter", Eva: "Eva" }[o.stemme]) || kunde.agent || "Petter";
+    return a === "Eva" ? (env.ELEVENLABS_EVA || EL_STEMME.Eva) : (env.ELEVENLABS_PETTER || EL_STEMME.Petter);
+  }
+  // Rask vei (standard): eleven_flash_v2_5 over WebSocket. Teksten sendes bit for bit, og ElevenLabs begynner å lese
+  // før setningen er ferdig. Like rask som Gemini-stemmen i testsamtalene (rundt 2 s svartid).
+  function elTurWs() {
+    const t = { geminiLyd: [], fikkLyd: false, feil: false, stoppet: false, ferdig: false, ws: null };
+    elAktive.add(t);
+    const slutt = () => { t.ferdig = true; elAktive.delete(t); };
+    const reserve = (grunn) => {
+      if (t.fikkLyd || t.feil || t.stoppet) return;
+      t.feil = true;
+      console.log("ElevenLabs feilet, bruker Gemini-stemmen:", grunn);
+      if (!t.stoppet) for (const u of t.geminiLyd) sendLyd(u);
+      t.geminiLyd = [];
+    };
+    t.stopp = () => { t.stoppet = true; t.geminiLyd = []; try { t.ws && t.ws.close(1000, "avbrutt"); } catch {} slutt(); };
+    const url = `https://api.elevenlabs.io/v1/text-to-speech/${elStemme()}/stream-input?model_id=${encodeURIComponent(elModell())}`
+      + "&output_format=ulaw_8000&language_code=no&auto_mode=true&inactivity_timeout=30";
+    t.klar = fetch(url, { headers: { Upgrade: "websocket", "xi-api-key": env.ELEVENLABS_API_KEY } }).then((r) => {
+      if (!r.webSocket) throw new Error(`status ${r.status}`);
+      const ws = r.webSocket;
+      ws.accept();
+      t.ws = ws;
+      if (t.stoppet) { try { ws.close(1000, "avbrutt"); } catch {} return null; }
+      ws.addEventListener("message", (m) => {
+        let e; try { e = JSON.parse(typeof m.data === "string" ? m.data : new TextDecoder().decode(m.data)); } catch { return; }
+        if (e.audio && !t.stoppet) { t.fikkLyd = true; t.geminiLyd = []; sendLyd(e.audio); }
+        if (e.isFinal) { reserve("ingen lyd"); slutt(); try { ws.close(1000, "ferdig"); } catch {} }
+        else if (e.error) reserve(e.error);
+      });
+      ws.addEventListener("close", () => { reserve("lukket"); slutt(); });
+      ws.addEventListener("error", () => { reserve("feil"); slutt(); });
+      ws.send(JSON.stringify({ text: " ", voice_settings: { stability: 0.5, similarity_boost: 0.8, speed: Number(env.ELEVENLABS_FART) || 1.05 } }));
+      return ws;
+    }).catch((e) => { reserve(e && e.message); slutt(); return null; });
+    t.ko = t.klar;
+    t.tekst = (x) => { t.ko = t.ko.then((ws) => { if (ws && !t.stoppet) { try { ws.send(JSON.stringify({ text: x })); } catch { reserve("send"); } } return ws; }); };
+    t.avslutt = () => { t.ko = t.ko.then((ws) => { if (ws && !t.stoppet) { try { ws.send(JSON.stringify({ text: "" })); } catch {} } return ws; }); };
+    t.gemini = (u) => { if (t.stoppet || t.fikkLyd) return; if (t.feil) sendLyd(u); else t.geminiLyd.push(u); };
+    return t;
+  }
+  const elModell = () => env.ELEVENLABS_MODELL || EL_MODELL;
+  // Modeller som ikke virker over WebSocket (eleven_v4_turbo) hentes setning for setning over HTTP.
+  const elTur = () => (/v4/.test(elModell()) ? elTurHttp() : elTurWs());
+
+  // Tregere vei: eleven_v4_turbo uttaler æøå litt bedre, men virker ikke over WebSocket, så den hentes per setning.
+  function elTurHttp() {
+    // Teksten deles i setninger. Hver setning hentes som en strøm (HTTP) med en gang den er ferdig, og spilles i rekkefølge.
+    const t = { geminiLyd: [], fikkLyd: false, feil: false, stoppet: false, ferdig: false, rest: "", deler: [], avsluttet: false, styring: [] };
+    elAktive.add(t);
+    const slutt = () => { t.ferdig = true; elAktive.delete(t); };
+    const reserve = (grunn) => {
+      if (t.fikkLyd || t.feil) { if (!t.feil) console.log("ElevenLabs feilet midt i en replikk:", grunn); return; }
+      t.feil = true;
+      console.log("ElevenLabs feilet, bruker Gemini-stemmen:", grunn);
+      if (!t.stoppet) for (const u of t.geminiLyd) sendLyd(u);
+      t.geminiLyd = [];
+    };
+    t.stopp = () => { t.stoppet = true; t.geminiLyd = []; for (const a of t.styring) { try { a.abort(); } catch {} } slutt(); };
+    const hent = (setning) => {
+      const a = new AbortController();
+      t.styring.push(a);
+      return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${elStemme()}/stream?output_format=ulaw_8000`, {
+        method: "POST",
+        signal: a.signal,
+        headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ text: setning, model_id: elModell(), language_code: "no",
+          voice_settings: { stability: 0.5, similarity_boost: 0.8, speed: Number(env.ELEVENLABS_FART) || 1.05 } }),
+      });
+    };
+    let venter = null; // vekker spill-løkka når en ny setning er klar
+    const vekk = () => { if (venter) { const v = venter; venter = null; v(); } };
+    t.legg = (setning) => { if (!t.stoppet && /[\p{L}\d]/u.test(setning)) { t.deler.push(hent(setning).catch((e) => e)); vekk(); } };
+    (async () => {
+      for (let i = 0; ; i++) {
+        while (i >= t.deler.length && !t.avsluttet && !t.stoppet) await new Promise((r) => { venter = r; });
+        if (t.stoppet || i >= t.deler.length) break;
+        const r = await t.deler[i];
+        if (t.stoppet) break;
+        if (!r || r instanceof Error || !r.ok || !r.body) { reserve(r instanceof Error ? r.message : `status ${r && r.status}`); if (!t.fikkLyd) break; continue; }
+        const les = r.body.getReader();
+        try {
+          for (;;) {
+            const { done, value } = await les.read();
+            if (done || t.stoppet) break;
+            if (value && value.length) { t.fikkLyd = true; t.geminiLyd = []; sendLyd(tilB64(value)); }
+          }
+        } catch (e) { reserve(e && e.message); }
+      }
+      if (!t.fikkLyd && !t.stoppet) reserve("ingen lyd");
+      slutt();
+    })();
+    // Tekst fra Gemini: send hele setninger videre så snart de er ferdige.
+    t.tekst = (x) => {
+      if (t.stoppet || t.feil) return;
+      t.rest += x;
+      const m = t.rest.match(/^([\s\S]*[.!?:])(\s+)/);
+      if (m) { t.legg(m[1].trim()); t.rest = t.rest.slice(m[0].length); }
+    };
+    t.avslutt = () => { if (!t.feil) t.legg(t.rest.trim()); t.rest = ""; t.avsluttet = true; vekk(); };
+    // Gemini-lyden for replikken: tas vare på til vi vet om ElevenLabs virker.
+    t.gemini = (u) => { if (t.stoppet || t.fikkLyd) return; if (t.feil) sendLyd(u); else t.geminiLyd.push(u); };
+    return t;
+  }
+
   function startGemini(ws, forste, ekstra = "") {
     const oppsett = geminiOppsett(env, kunde);
     if (ekstra) oppsett.setup.systemInstruction.parts[0].text += "\n\n" + ekstra;
     tilXai(oppsett);
     let innTekst = "", utTekst = "";
+    let tur = null; // ElevenLabs-replikken som lages nå
+    const nyTur = () => { if (elPaa && !tur && !lokalStopp) tur = elTur(); return tur; };
     const loggKunde = () => { if (innTekst.trim()) logg.push(`[${tid()}] Kunde: ${innTekst.trim()}`); innTekst = ""; uloggetKunde = ""; };
     // Demonummeret: svarer innringeren «kvinnelig» på første spørsmål, bytter vi til Eva selv, også om modellen glemmer verktøyet.
     const sjekkStemmevalg = async () => {
@@ -1222,6 +1355,9 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       if (await sjekkStemmevalg()) return; // Eva tar over og hilser selv
       loggAda();
       loggKunde();
+      // Et nytt svar kommer: det forrige er avbrutt eller ferdig, så lyden skal ikke lenger holdes tilbake.
+      // (Ellers ble hele neste svar droppet når innringeren avbrøt etter at Gemini var ferdig med replikken.)
+      lokalStopp = false; tur = null;
       tilXai({ clientContent: { turns: [{ role: "user", parts: [{ text: tekst }] }], turnComplete: true } });
     };
     geminiTekst = tekstInn;
@@ -1259,8 +1395,9 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           lokalStopp = false;
           sisteAktivitet = Date.now();
           spurtOmTilstede = false;
-          if (Date.now() < lydSlutt) avbrutt = true;
+          if (Date.now() < lydSlutt || elOpptatt()) avbrutt = true;
           stoppLyd();
+          tur = null;
           loggAda();
         }
         if (sc.modelTurn && sc.modelTurn.parts) {
@@ -1271,12 +1408,19 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
               venterSvarFra = 0;
               if (lokalStopp) continue; // kunden avbrøt dette svaret
               const ut = pcm24kTilUlaw(p.inlineData.data, utSt);
-              if (ut) sendLyd(ut);
+              if (!ut) continue;
+              if (nyTur()) tur.gemini(ut); else sendLyd(ut);
             }
           }
         }
-        if (sc.outputTranscription && sc.outputTranscription.text) utTekst += sc.outputTranscription.text;
-        if (sc.turnComplete) { lokalStopp = false; if (await sjekkStemmevalg()) return; loggKunde(); loggAda(); }
+        if (sc.outputTranscription && sc.outputTranscription.text) {
+          utTekst += sc.outputTranscription.text;
+          if (!lokalStopp && nyTur()) tur.tekst(sc.outputTranscription.text);
+        }
+        if (sc.turnComplete) {
+          if (tur) { tur.avslutt(); tur = null; }
+          lokalStopp = false; if (await sjekkStemmevalg()) return; loggKunde(); loggAda();
+        }
         return;
       }
       if (e.toolCall && e.toolCall.functionCalls) {

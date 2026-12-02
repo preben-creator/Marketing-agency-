@@ -3,7 +3,8 @@
 // Hørsel: hver setning i tools/tale-testbank.json leses opp av flere stemmer med ulik dialekt (OpenAI TTS),
 // gjøres om til telefonlyd (8 kHz μ-law, samme omregning som på telefonen, og med litt støy), og skrives ned
 // med samme modell og samme ledetekst som i en ekte samtale (lytteOppsett, med det sekretæren nettopp spurte om).
-// Tale: Petter (Puck) og Eva (Aoede) i Gemini Live sier setningene, lyden går gjennom telefonomregningen, og et
+// Tale: Petter og Eva sier setningene med stemmen telefonen bruker (ElevenLabs når ELEVENLABS_API_KEY er satt,
+// ellers Puck/Aoede i Gemini Live), lyden går gjennom telefonomregningen, og et
 // uavhengig «øre» (whisper-1, uten ledetekst) skriver ned hva det hørte. Slik fant vi 2.12 at å ble uttalt som a.
 //
 //   npm i --no-save ws
@@ -11,7 +12,7 @@
 // Skriver rapport.md, funn.json og lydfiler (WAV) til utmappen (standard: taletest/). Koster under én krone.
 // Feiler hvis andelen riktige ord er under MIN_HORSEL / MIN_TALE (standard 0,9 og 0,8).
 import fs from "node:fs";
-import { lytteOppsett, geminiOppsett, pcm24kTilUlaw } from "../worker/ringeagent-worker.js";
+import { lytteOppsett, geminiOppsett, pcm24kTilUlaw, EL_STEMME } from "../worker/ringeagent-worker.js";
 
 const NOKKEL = process.env.OPENAI_API_KEY;
 if (!NOKKEL) { console.log("Hopper over: OPENAI_API_KEY mangler."); process.exit(0); }
@@ -109,8 +110,22 @@ async function geminiSier(agent, tekst) {
   });
 }
 
+// ---------- ElevenLabs (stemmen på telefonen når ELEVENLABS_API_KEY er satt) ----------
+async function elevenSier(agent, tekst) {
+  return forsok(async () => {
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${EL_STEMME[agent]}?output_format=ulaw_8000`, {
+      method: "POST",
+      headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ text: tekst, model_id: process.env.ELEVENLABS_MODELL || "eleven_flash_v2_5", language_code: "no" }),
+    });
+    if (!r.ok) throw new Error(`ElevenLabs ${r.status} ${(await r.text()).slice(0, 200)}`);
+    return Buffer.from(await r.arrayBuffer()).toString("base64");
+  });
+}
+
 // ---------- sammenligning ----------
-const norm = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+// «aa» er gammel skrivemåte for «å» (Ødegaard = Ødegård), så det teller som riktig.
+const norm = (s) => String(s).toLowerCase().replace(/aa/g, "å").replace(/[^\p{L}\p{N}]+/gu, "");
 const sifre = (s) => String(s).replace(/\D+/g, "");
 // Tall som ord (opptil 20, og tiere) -> sifre, så «tjuefem» teller som 25.
 const TALLORD = { null: 0, en: 1, ett: 1, én: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, sju: 7, syv: 7, åtte: 8, ni: 9, ti: 10, elleve: 11, tolv: 12 };
@@ -159,17 +174,18 @@ if (BARE !== "tale") {
 }
 
 if (BARE !== "horsel") {
-  if (!process.env.GEMINI_API_KEY) {
+  const ELEVEN = !!process.env.ELEVENLABS_API_KEY && process.env.STEMME_MOTOR !== "gemini";
+  if (!ELEVEN && !process.env.GEMINI_API_KEY) {
     rapport.push("## Tale: hoppet over (GEMINI_API_KEY mangler)", "");
     console.log("Tale: hoppet over (GEMINI_API_KEY mangler)");
   } else {
     let riktig = 0, totalt = 0;
-    rapport.push("## Tale (Petter og Eva → et uavhengig øre)", "", "| Test | Stemme | Hørte | Feil |", "|---|---|---|---|");
+    rapport.push(`## Tale (Petter og Eva med ${ELEVEN ? "ElevenLabs" : "Gemini"} → et uavhengig øre)`, "", "| Test | Stemme | Hørte | Feil |", "|---|---|---|---|");
     for (const post of BANK.tale) {
       for (const agent of ["Petter", "Eva"]) {
         let hort = "";
         try {
-          const tlf = pcmTilTelefon(await forsok(() => geminiSier(agent, post.sier)));
+          const tlf = ELEVEN ? await elevenSier(agent, post.sier) : pcmTilTelefon(await forsok(() => geminiSier(agent, post.sier)));
           const wav = ulawTilWav(tlf);
           fs.writeFileSync(`${UT}/tale-${post.id}-${agent}.wav`, wav);
           hort = await skrivNed(wav, "whisper-1", "");
