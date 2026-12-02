@@ -55,6 +55,13 @@ globalThis.fetch = async (url, opt = {}) => {
     if (elFeil) return { status: 400 };
     const w = new FakeWs(); elSok.push(w); return { webSocket: w, status: 101 };
   }
+  if (url.includes("ws.geonorge.no/adresser")) {
+    const q = new URL(url).searchParams;
+    const rad = (navn, nr) => ({ adressenavn: navn, adressetekst: `${navn} ${nr}`, nummer: nr, bokstav: "", postnummer: "5056", poststed: "BERGEN", kommunenavn: "BERGEN" });
+    if (q.get("sok")) return new OrigResponse(JSON.stringify({ adresser: [rad("Solheimslien", 12), rad("Solheimsgaten", 3), rad("Sollien", 4)] }));
+    if (q.get("adressenavn") === "Solheimslien" && q.get("nummer") === "47") return new OrigResponse(JSON.stringify({ adresser: [rad("Solheimslien", 47)] }));
+    return new OrigResponse(JSON.stringify({ adresser: [] }));
+  }
   if (url.includes("api.elevenlabs.io")) {
     elWs.push(JSON.parse(opt.body).text);
     if (elFeil) return new OrigResponse("feil", { status: 400 });
@@ -156,7 +163,7 @@ await test("Petter svarer som kundens sekretær (instruksjoner, verktøy, hilsen
   assert.doesNotMatch(okt.instructions, /912 34 567/, "nummeret leses ikke opp (modellen leste sifrene feil)");
   assert.doesNotMatch(okt.instructions, /Orvelos demonummer|finn_firma/);
   const navn = okt.tools.map((t) => t.name);
-  assert.deepEqual(navn.sort(), ["finn_ledige_tider", "legg_igjen_beskjed", "legg_paa", "send_timeforesporsel"]);
+  assert.deepEqual(navn.sort(), ["finn_ledige_tider", "legg_igjen_beskjed", "legg_paa", "send_timeforesporsel", "sjekk_adresse"]);
   assert.ok(okt.tools.every((t) => t.type === "function" && t.parameters), "verktøyene har realtime-formatet");
   const hei = xaiWs.ut.find((m) => m.item?.type === "force_message").item.content[0].text;
   assert.match(hei, /^Lia Frisør, god dag!/);
@@ -188,6 +195,22 @@ await test("send_timeforesporsel booker i kalenderen og varsler firmaet", async 
   const epost = kall.find((k) => /formsubmit|resend/.test(k.url) && /telefonen/.test(k.body || ""));
   assert.ok(epost, "firmaet får e-post om timen fra telefonen");
 });
+await test("Time fra telefonen: kunden kan rette navn og adresse på lenken i SMS-en", async () => {
+  const timer = await KV.get("timer:lia-frisor", "json");
+  const t = timer[0];
+  assert.ok(t.k, "timen har egen lenke (kalender på)");
+  const side = await (await sek.fetch(new Request("https://sek.example/t/" + t.k), sekEnv, ctx)).text();
+  assert.match(side, /<details class="rett" open><summary>Stemmer navn og adresse\?/);
+  kall.length = 0;
+  const f = new FormData(); f.set("gjor", "rett"); f.set("navn", "Kari Nordmann"); f.set("adresse", "Solheimslien 47");
+  const svar = await (await sek.fetch(new Request("https://sek.example/t/" + t.k, { method: "POST", body: f }), sekEnv, ctx)).text();
+  await Promise.all(ventPaa.splice(0));
+  assert.match(svar, /Takk, rettet/);
+  const etter = (await KV.get("timer:lia-frisor", "json"))[0];
+  assert.equal(etter.navn, "Kari Nordmann"); assert.equal(etter.adresse, "Solheimslien 47");
+  assert.ok(!etter.x, "timen er ikke avbestilt");
+  assert.ok(kall.some((k) => /Kunden rettet opplysningene/.test(k.body || "")), "firmaet får beskjed");
+});
 await test("«innringer» som mobilnummer blir nummeret kunden ringer fra", async () => {
   kall.length = 0;
   const r = await verktoy("legg_igjen_beskjed", { navn: "Kari", mobil: "innringer", beskjed: "Vil ha tilbud på farge" });
@@ -202,6 +225,11 @@ await test("Hørt nummer som ligner innringerens nummer, blir innringerens numme
   assert.equal(rettMobil("948 28 653", "+4794827653"), "+4794827653");
   assert.equal(rettMobil("41234567", "+4794827653"), "41234567");
   assert.equal(rettMobil("innringer", "+4794827653"), "+4794827653");
+});
+await test("sjekk_adresse finner den nærmeste ekte adressen i Kartverkets register", async () => {
+  const r = await verktoy("sjekk_adresse", { adresse: "Solheimstien 47, Løvstakken" });
+  assert.equal(r.beste, "Solheimslien 47, 5056 Bergen", JSON.stringify(r));
+  assert.match(r.info, /stemmer det/);
 });
 await test("Ukjent verktøy kjøres ikke", async () => {
   const r = await verktoy("finn_firma", { navn: "Annen kunde" });
