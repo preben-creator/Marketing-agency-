@@ -189,7 +189,9 @@ async function enSamtale(personId, oppsett, ut) {
   };
   const person = lesJson(path.join(HER, "personer.json")).find((p) => p.id === personId);
   const profiler = lesJson(path.join(HER, "profiler.json"));
-  const profil = profiler[person.bransje];
+  // SIM_EVA=halv: annenhver samtale (partall) med kvinnestemmen Eva, slik kunden kan velge i profilen («stemme: kvinne»).
+  const eva = process.env.SIM_EVA === "alle" || (process.env.SIM_EVA === "halv" && parseInt(personId, 10) % 2 === 0);
+  const profil = { ...profiler[person.bransje], ...(eva ? { stemme: "kvinne" } : {}) };
   fs.mkdirSync(ut, { recursive: true });
 
   // KV i minnet, delt av begge workerne
@@ -356,7 +358,7 @@ async function enSamtale(personId, oppsett, ut) {
     avbrudd: klarer, stillePerioder: stilleTeller, laPa, kundeSaHaDet: kundeFerdig,
     elevenlabsFeil: logg.filter((l) => /ElevenLabs feilet/.test(l)).length, simForsok: tregApi,
   };
-  const res = { id: person.id, oppsett, person, firma: profil.navn, turer, verktoy, utskrift: slutt && slutt.utskrift, samtaleLogg,
+  const res = { id: person.id, oppsett, sekretar: eva ? "Eva" : "Petter", person, firma: profil.navn, turer, verktoy, utskrift: slutt && slutt.utskrift, samtaleLogg,
     feillogg: logg.filter((l) => /feil|Feil|error|Error/.test(l)).slice(0, 30), stoppet: [...new Set(stoppet)].slice(0, 20), maal, ...(process.env.LYTT_DEBUG ? { debug: logg.slice(0, 400) } : {}) };
   res.dom = await dom(res, profil).catch((e) => ({ feil: [{ kategori: "annet", alvor: "liten", hva: "Dommeren feilet: " + e.message }] }));
   fs.writeFileSync(path.join(ut, "resultat.json"), JSON.stringify(res, null, 1));
