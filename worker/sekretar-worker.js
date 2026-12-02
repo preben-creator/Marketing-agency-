@@ -2871,8 +2871,9 @@ export function telefonInstruksjoner(profil, direkte, venteliste, fra) {
 - Du snakker med kunden i telefonen. Svar muntlig og kort, én eller to setninger om gangen, og still ett spørsmål om gangen.
 - Ingen lister. Les aldri opp hele prislisten: nevn bare det kunden spør om, høyst to eller tre priser.
 - Si klokkeslett slik folk sier dem, for eksempel «halv elleve» eller «kvart over to».
-- ${nr ? `Kunden ringer fra ${tlfNrTekst(nr)}. Trenger du mobilnummeret, spør om du kan bruke nummeret de ringer fra. Sier de ja, bruk det.` : "Trenger du mobilnummeret, spør etter det."} Gjenta et nummer du har fått muntlig tilbake, to og to siffer, og la kunden bekrefte det.
-- Hørte du ikke noe sikkert, be kunden si det én gang til. Gjett aldri navn, nummer eller adresse.
+- ${nr ? `Vi har allerede nummeret kunden ringer fra. Les det aldri opp. Trenger du mobilnummeret, spør bare «Kan vi ringe deg på nummeret du ringer fra?». Sier de ja, skriv «innringer» i mobil-feltet. Gir de et annet nummer, gjenta det to og to siffer og la kunden bekrefte det.` : "Trenger du mobilnummeret, spør etter det. Gjenta det to og to siffer og la kunden bekrefte det."}
+- Hørte du ikke noe sikkert, be kunden si det én gang til (navn: be dem stave det; adresse: spør om gatenavn og husnummer). Gjett aldri navn, nummer eller adresse.
+- Spør aldri om det samme mer enn to ganger. Er du fortsatt usikker etter to forsøk, si «Takk, da noterer jeg det slik, så sjekker firmaet det når de ringer deg», skriv det du hørte med «(usikker)» bak, og gå videre.
 - Kunden får SMS med bekreftelse når en time er booket, så du trenger ikke lese opp lenker eller e-post.
 - Når kunden er ferdig: si en kort ha det, og bruk legg_paa. Legg aldri på midt i en samtale.`;
 }
@@ -2929,7 +2930,11 @@ async function telefonRute(request, env, ctx, url) {
     if (!CHAT_VERKTOY.some((v) => v.function.name === navn)) return json({ res: { feil: "Ukjent verktøy" } }, 200);
     const kx = { env, id, profil, chat: rensChat(chatRaw || {}), prov: false, cfg, direkte: cfg.kalender.pa, ctx, url, kilde: "telefon",
       varsler: [], handlinger: [], bookinger: [], beskjeder: [] };
-    const res = await chatVerktoy(navn, b.args && typeof b.args === "object" ? b.args : {}, kx);
+    const args = b.args && typeof b.args === "object" ? { ...b.args } : {};
+    // Telefon: sekretæren leser ikke opp innringerens nummer (modellen leste sifrene feil). «innringer», tomt eller uleselig = nummeret de ringer fra.
+    const fraNr = mobilnr(b.fra);
+    if (fraNr && ["send_timeforesporsel", "sett_pa_venteliste", "legg_igjen_beskjed"].includes(navn) && String(args.mobil || "").replace(/\D/g, "").length < 8) args.mobil = fraNr;
+    const res = await chatVerktoy(navn, args, kx);
     if (kx.varsler.length) await Promise.all(kx.varsler);
     return json({ res, bookinger: kx.bookinger, beskjeder: kx.beskjeder }, 200);
   }

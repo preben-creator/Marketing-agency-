@@ -152,7 +152,8 @@ await test("Petter svarer som kundens sekretær (instruksjoner, verktøy, hilsen
   const okt = xaiWs.ut.find((m) => m.type === "session.update").session;
   assert.match(okt.instructions, /Lia Frisør/);
   assert.match(okt.instructions, /# Telefon/);
-  assert.match(okt.instructions, /912 34 567/, "Petter vet hvilket nummer det ringes fra");
+  assert.match(okt.instructions, /nummeret kunden ringer fra\. Les det aldri opp/, "Petter vet at nummeret finnes, men leser det ikke opp");
+  assert.doesNotMatch(okt.instructions, /912 34 567/, "nummeret leses ikke opp (modellen leste sifrene feil)");
   assert.doesNotMatch(okt.instructions, /Orvelos demonummer|finn_firma/);
   const navn = okt.tools.map((t) => t.name);
   assert.deepEqual(navn.sort(), ["finn_ledige_tider", "legg_igjen_beskjed", "legg_paa", "send_timeforesporsel"]);
@@ -186,6 +187,14 @@ await test("send_timeforesporsel booker i kalenderen og varsler firmaet", async 
   assert.equal(timer[0].kilde, "telefon");
   const epost = kall.find((k) => /formsubmit|resend/.test(k.url) && /telefonen/.test(k.body || ""));
   assert.ok(epost, "firmaet får e-post om timen fra telefonen");
+});
+await test("«innringer» som mobilnummer blir nummeret kunden ringer fra", async () => {
+  kall.length = 0;
+  const r = await verktoy("legg_igjen_beskjed", { navn: "Kari", mobil: "innringer", beskjed: "Vil ha tilbud på farge" });
+  assert.ok(!r.feil, JSON.stringify(r));
+  const alt = JSON.stringify(kall) + JSON.stringify([...lager.values()]);
+  assert.match(alt, /91234567|912 ?34 ?567/, "beskjeden har innringerens nummer");
+  assert.doesNotMatch(alt, /innringer"/, "ordet «innringer» lagres ikke som nummer");
 });
 await test("Ukjent verktøy kjøres ikke", async () => {
   const r = await verktoy("finn_firma", { navn: "Annen kunde" });
@@ -357,7 +366,7 @@ await test("Demo (Gemini): Petter er Puck, sier «god dag», og Eva (Aoede) tar 
     assert.match(oppsett.systemInstruction.parts[0].text, /Hils med «God dag!»/);
     assert.match(oppsett.systemInstruction.parts[0].text, /Murer: baderom.*fasadeoppussing/, "fagkunnskap for murer");
     assert.match(oppsett.systemInstruction.parts[0].text, /firmaet med nøyaktig det navnet de bekreftet/);
-    assert.match(oppsett.systemInstruction.parts[0].text, /ringer fra 987 65 400\. .*bruk dette nummeret/, "tilbyr nummeret de ringer fra");
+    assert.match(oppsett.systemInstruction.parts[0].text, /ringer fra \(987 65 400\)\. Les det aldri opp.*bruk dette nummeret/, "tilbyr nummeret de ringer fra");
     assert.match(oppsett.systemInstruction.parts[0].text, /Si aldri «okei»/);
     assert.match(oppsett.systemInstruction.parts[0].text, /uttales «Orvello»/);
     assert.match(oppsett.systemInstruction.parts[0].text, /Takk, da retter jeg det.*aldri den gamle/, "retter opplysninger kunden korrigerer");

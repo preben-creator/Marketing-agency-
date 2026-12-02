@@ -405,7 +405,7 @@ export function innringInstruks(k = {}) {
 Du snakker norsk (bokmål), varmt og kort, maks to setninger om gangen. Si tydelig at du er en KI hvis noen spør.
 
 Noen har ringt Orvelos demonummer, trolig etter en e-post der vi skrev at vi har laget en KI-sekretær til firmaet deres.
-${nrTekst(k.til) ? `Innringeren ringer fra ${nrTekst(k.til)}. Når du (eller sekretæren du spiller) trenger telefonnummeret, spør «Kan vi ringe deg på nummeret du ringer fra?». Sier de ja eller «bruk dette nummeret», bruk det, og ikke be om nummeret på nytt.
+${nrTekst(k.til) ? `Vi har allerede nummeret innringeren ringer fra (${nrTekst(k.til)}). Les det aldri opp. Når du (eller sekretæren du spiller) trenger telefonnummeret, spør bare «Kan vi ringe deg på nummeret du ringer fra?». Sier de ja eller «bruk dette nummeret», skriv «innringer» som mobilnummer, og ikke be om nummeret på nytt.
 ` : ""}${valg}1. Spør hva firmaet deres heter («Hva heter firmaet ditt?»; ikke si «hvilket»). Gjenta navnet og be dem bekrefte, for eksempel «Murmester Hilleren, stemmer det?». Retter de deg, bruk rettelsen; er du fortsatt usikker, be dem stave det. Bruk så finn_firma med det bekreftede navnet. Sier navnet hva slags firma det er (murmester, rør, elektro, frisør …), vet du bransjen og skal ikke spørre om den.
 2. Finner du firmaet: følg instruksjonene i svaret fra verktøyet og spill sekretæren deres.
 3. Finner du flere: les opp valgene kort og spør hvilket. Bruk så finn_firma med det fulle navnet.
@@ -526,7 +526,7 @@ export const SPRAK_REGEL = `# Språk og uttale (gjelder hele samtalen)
 - Si aldri forkortelsen «KI» høyt (den blir uttalt feil). Si «digital sekretær» eller «sekretær med kunstig intelligens» i stedet for KI-sekretær, og «kunstig intelligens» i stedet for KI. Si «ha det» når dere avslutter.
 - Les tall, priser, klokkeslett, datoer og adresser på norsk. Telefonnummer leser du to og to siffer på norsk, for eksempel «fire-en, to-tre, to-fem, fem-sju».
 - Svar alltid på norsk, også om kunden bruker et engelsk ord eller du hører noe som ligner engelsk. Bare hvis kunden selv ber om engelsk, eller har snakket flere hele setninger på engelsk, kan du bytte til engelsk.
-- Når du trenger kontaktopplysninger: spør om én ting om gangen, og vent på svaret før du spør om neste. Først navnet. Så adressen; gjenta den og spør «Stemmer det?». Til slutt telefonnummeret: på telefon spør du bare om dere kan ringe tilbake på nummeret de ringer fra (les det opp to og to siffer); ellers spør du om nummeret. Spør aldri om navn, adresse og telefonnummer i samme setning.
+- Når du trenger kontaktopplysninger: spør om én ting om gangen, og vent på svaret før du spør om neste. Først navnet. Så adressen; gjenta den og spør «Stemmer det?». Til slutt telefonnummeret: på telefon spør du bare om dere kan ringe tilbake på nummeret de ringer fra (les det aldri opp); ellers spør du om nummeret. Spør aldri om det samme mer enn to ganger: er du fortsatt usikker, noter det du hørte med «(usikker)» bak og gå videre. Spør aldri om navn, adresse og telefonnummer i samme setning.
 - Retter innringeren noe du har sagt eller notert (navn, firmanavn, adresse, telefonnummer, dag, klokkeslett eller hva jobben gjelder): si «Takk, da retter jeg det» og gjenta den riktige opplysningen. Bruk bare den rettede opplysningen resten av samtalen og i oppsummeringen, aldri den gamle. Har du allerede sendt eller lagret noe med feil opplysning (en bestilling, en beskjed eller et notat), send det på nytt med riktige opplysninger og skriv at det erstatter det forrige.
 - Snakk i et litt raskt tempo med god flyt, men med varm, rolig og vennlig stemme, som en hyggelig norsk sekretær på telefon. Ikke dra ut ordene, og ikke ta pauser midt i setninger. Hold svarene korte: én til to setninger.
 - Sier innringeren «nei», «vent», «stopp» eller begynner å snakke mens du snakker: stopp med en gang og lytt. Ikke fortsett det du holdt på med; svar på det de sa.
@@ -988,6 +988,9 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       if (await byttStemme(til)) return { byttet: true };
       return { ok: false, info: "Stemmen kunne ikke byttes akkurat nå. Beklag kort og fortsett selv." };
     }
+    // Sekretæren leser ikke opp innringerens nummer (modellen leste sifrene feil): «innringer» eller tomt = nummeret de ringer fra.
+    if ((navn === "bestill_demo" || navn === "legg_igjen_beskjed") && normaliserNummer(kunde.til) && String(args.mobil || "").replace(/\D/g, "").length < 8)
+      args.mobil = normaliserNummer(kunde.til);
     if (navn === "bestill_demo") {
       demoHendelser.push(`Demo-bestilling: ${[args.hva, args.dag, args.klokkeslett, args.navn, args.mobil, args.adresse].filter(Boolean).join(" · ")}`);
       return { ok: true, info: "Bestilt i demoen. Si at kunden får en SMS med bekreftelse (i demoen sendes den ikke)." };
