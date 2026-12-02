@@ -693,6 +693,8 @@ export function lytteOppsett(env, kunde = {}, sporsmal = "") {
   // Det sekretæren nettopp spurte om, hjelper talegjenkjenningen å gjette riktig ord (30.11: «kvinnelig» ble
   // «Det gjør jeg du», «Nordfrakt» ble «God frakt»).
   const spurt = sporsmal ? ` Sekretæren spurte nettopp: «${String(sporsmal).slice(-200)}»` : "";
+  // Ord som er hørt feil i tidligere samtaler (gatenavn, stedsnavn, firmanavn, fagord), se lytteord nedenfor.
+  const lart = (kunde.lytteord || []).length ? ` Ord innringere ofte sier: ${kunde.lytteord.slice(0, 60).join(", ")}.` : "";
   return {
     type: "transcription",
     audio: {
@@ -702,7 +704,7 @@ export function lytteOppsett(env, kunde = {}, sporsmal = "") {
         transcription: {
           model: env.LYTTE_MODELL || "gpt-4o-transcribe",
           language: "no",
-          prompt: `Telefonsamtale på norsk (mange dialekter) med en sekretær. Første svar er ofte «mannlig» eller «kvinnelig». Innringeren sier firmanavn (ofte med ord som Nord, Sør, Vest, Øst, Bygg, Rør, Rørlegger, Elektro, Maler, Snekker, Murmester, Tak, Frakt, Transport, Service, AS), kan stave navn bokstav for bokstav, og sier adresser, telefonnumre, dager og klokkeslett. Navn: ${navn}.${spurt}`,
+          prompt: `Telefonsamtale på norsk (mange dialekter) med en sekretær. Første svar er ofte «mannlig» eller «kvinnelig». Innringeren sier firmanavn (ofte med ord som Nord, Sør, Vest, Øst, Bygg, Rør, Rørlegger, Elektro, Maler, Snekker, Murmester, Tak, Frakt, Transport, Service, AS), kan stave navn bokstav for bokstav, og sier adresser, telefonnumre, dager og klokkeslett. Navn: ${navn}.${lart}${spurt}`,
         },
         turn_detection: {
           type: "server_vad",
@@ -1336,6 +1338,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       }
       kunde = kjent;
       kunde.laerdom = await hentLaerdom(env, laerdomId(kunde));
+      kunde.lytteord = await hentLytteord(env, laerdomId(kunde));
       setTimeout(() => leggPaa(0), MAKS_SEK * 1000);
       await startGrok();
       return;
@@ -1376,6 +1379,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     tidligStart = true;
     kunde = kjent;
     kunde.laerdom = await hentLaerdom(env, laerdomId(kunde));
+    kunde.lytteord = await hentLytteord(env, laerdomId(kunde));
     setTimeout(() => leggPaa(0), MAKS_SEK * 1000);
     await startGrok();
   }
@@ -1433,6 +1437,28 @@ export async function hentLaerdom(env, id) {
   if (!env.KUNDER) return [];
   try { const l = await env.KUNDER.get("laerdom:" + id, "json"); return Array.isArray(l) ? l : []; } catch { return []; }
 }
+// Lytteord: ord sekretæren hørte feil, så innringeren måtte rette eller gjenta dem (2.12: «Håsteinsgata»).
+// Feilsjekken finner dem, og de legges automatisk i ledeteksten til talegjenkjenningen fra neste samtale.
+// Bare gatenavn, stedsnavn, firmanavn og fagord, aldri navn på personer eller telefonnumre (personvern).
+const LYTTEORD_DAGER = 180, MAKS_LYTTEORD = 60;
+export async function hentLytteord(env, id) {
+  if (!env.KUNDER) return [];
+  try { const l = await env.KUNDER.get("lytteord:" + id, "json"); return Array.isArray(l) ? l.filter((x) => typeof x === "string") : []; } catch { return []; }
+}
+export function rensLytteord(ord) {
+  return (Array.isArray(ord) ? ord : []).map((o) => String(o || "").replace(/\s+/g, " ").trim())
+    .filter((o) => o.length >= 3 && o.length <= 40 && !/\d{3,}/.test(o) && /^[\p{L}][\p{L}\p{N} .'-]*$/u.test(o));
+}
+export async function lagreLytteord(env, id, nye) {
+  const rene = rensLytteord(nye);
+  if (!env.KUNDER || !rene.length) return [];
+  const gamle = await hentLytteord(env, id);
+  const sett = new Map();
+  for (const o of [...rene, ...gamle]) if (!sett.has(o.toLowerCase())) sett.set(o.toLowerCase(), o); // nyeste først
+  const liste = [...sett.values()].slice(0, MAKS_LYTTEORD);
+  await env.KUNDER.put("lytteord:" + id, JSON.stringify(liste), { expirationTtl: LYTTEORD_DAGER * 86400 });
+  return rene;
+}
 export function laerdomTekst(laerdom) {
   const l = (laerdom || []).filter((x) => x && x.regel);
   if (!l.length) return "";
@@ -1444,7 +1470,8 @@ sa «okei»/«ok», «hei» eller «hallo»; sa forkortelsen «KI»; brukte enge
 avsluttet uten å oppsummere; ga feil eller uhøflig svar; forsto ikke fagord.
 Ikke regn med feil i transkripsjonen av innringeren (talegjenkjenning kan høre feil). Ikke foreslå regler som allerede står i listen over gjeldende lærdommer.
 For hver feil: skriv en kort regel på norsk (én setning, i du-form, til sekretæren) som ville hindret feilen neste gang. Regelen skal gjelde generelt, ikke bare denne innringeren, og ikke inneholde navn eller telefonnummer.
-Svar som JSON: {"feil":[{"hva":"kort beskrivelse av feilen","sitat":"kort sitat fra samtalen","regel":"forslag til ny regel","alvor":"hoy|middels|lav"}]}. Ingen feil: {"feil":[]}. Maks 5 feil.`;
+I tillegg: list ord sekretæren hørte eller uttalte feil, slik at innringeren måtte rette eller gjenta dem («Nei, Håsteinsgata»), under "hortFeil". Ta bare med gatenavn, stedsnavn, firmanavn og fagord, skrevet riktig slik innringeren mente dem. Aldri navn på personer, og aldri telefonnumre eller husnumre.
+Svar som JSON: {"feil":[{"hva":"kort beskrivelse av feilen","sitat":"kort sitat fra samtalen","regel":"forslag til ny regel","alvor":"hoy|middels|lav"}],"hortFeil":["Håsteinsgata"]}. Ingen feil: {"feil":[],"hortFeil":[]}. Maks 5 feil og 5 ord.`;
 export async function feilsjekk(env, id, logg, laerdom, kanal) {
   if (!env.KUNDER || !env.XAI_API_KEY || env.FEILSJEKK === "av") return null;
   const linjer = logg.filter((l) => / (Kunde|Petter|Eva): /.test(l)).map((l) => l.replace(/\+?\d[\d ]{7,}/g, "[nummer]"));
@@ -1459,13 +1486,17 @@ export async function feilsjekk(env, id, logg, laerdom, kanal) {
   if (!r.ok) throw new Error("Grok svarte " + r.status);
   const d = await r.json();
   const innhold = (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || "{}";
-  let funn = [];
-  try { funn = (JSON.parse(innhold.slice(innhold.indexOf("{"), innhold.lastIndexOf("}") + 1)).feil || []); } catch { funn = []; }
+  let funn = [], hortFeil = [];
+  try {
+    const j = JSON.parse(innhold.slice(innhold.indexOf("{"), innhold.lastIndexOf("}") + 1));
+    funn = j.feil || []; hortFeil = (j.hortFeil || []).slice(0, 5);
+  } catch { funn = []; }
   const kort = (t, n) => String(t || "").replace(/\+?\d[\d ]{7,}/g, "[nummer]").slice(0, n);
   funn = funn.filter((f) => f && f.regel).slice(0, 5).map((f, i) => ({ nr: i, hva: kort(f.hva, 200), sitat: kort(f.sitat, 200), regel: kort(f.regel, 300),
     alvor: ["hoy", "middels", "lav"].includes(f.alvor) ? f.alvor : "middels", status: "ny" }));
   const t = Date.now();
-  const rec = { id, kanal, t: new Date(t).toISOString(), funn, samtale: linjer.slice(-120) };
+  const lagt = await lagreLytteord(env, id, hortFeil).catch(() => []);
+  const rec = { id, kanal, t: new Date(t).toISOString(), funn, lytteord: lagt, samtale: linjer.slice(-120) };
   // Nøkkelen sorterer nyeste først (omvendt tid).
   await env.KUNDER.put(`feilsjekk:${id}:${String(9e15 - t).padStart(16, "0")}`, JSON.stringify(rec),
     { expirationTtl: FEILSJEKK_DAGER * 86400, metadata: { n: funn.length, a: funn.filter((f) => f.status === "ny").length, t: rec.t, k: kanal } });

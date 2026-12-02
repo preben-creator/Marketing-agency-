@@ -1,0 +1,29 @@
+{
+  "_om": "Testbank for tools/test-tale-horsel.mjs. «horsel»: hva innringeren sier, etter hva sekretæren spurte om. «tale»: hva Petter og Eva sier. «ord» må høres riktig (store/små bokstaver og mellomrom teller ikke). «tall» sammenlignes bare som sifre. Legg til nye linjer når en ekte samtale viser et ord som blir feil.",
+  "horsel": [
+    { "id": "stemme-kvinne", "spurt": "Vil du ha en mannlig eller kvinnelig sekretær?", "sier": "Kvinnelig.", "ord": ["kvinnelig"] },
+    { "id": "stemme-mann", "spurt": "Vil du ha en mannlig eller kvinnelig sekretær?", "sier": "Mannlig, takk.", "ord": ["mannlig"] },
+    { "id": "firma-nordfrakt", "spurt": "Hva heter firmaet ditt?", "sier": "Nordfrakt.", "ord": ["nordfrakt"] },
+    { "id": "firma-rorlegger", "spurt": "Hva heter firmaet ditt?", "sier": "Rørlegger Jensen AS.", "ord": ["rørlegger jensen"] },
+    { "id": "firma-asbygg", "spurt": "Hva heter firmaet ditt?", "sier": "Det er Ås Bygg.", "ord": ["ås bygg"] },
+    { "id": "firma-snekker", "spurt": "Hva heter firmaet ditt?", "sier": "Snekker Johansen.", "ord": ["snekker johansen"] },
+    { "id": "firma-stavet", "spurt": "Kan du stave firmanavnet?", "sier": "S, K, Å, R.", "ord": ["s", "k", "å", "r"] },
+    { "id": "adresse-haastein", "spurt": "Hvilken adresse gjelder det?", "sier": "Håsteinsgata 25.", "ord": ["håsteinsgata"], "tall": ["25"] },
+    { "id": "adresse-aasane", "spurt": "Hvilken adresse gjelder det?", "sier": "Åsaneveien 112 i Bergen.", "ord": ["åsaneveien", "bergen"], "tall": ["112"] },
+    { "id": "adresse-loeren", "spurt": "Hvilken adresse gjelder det?", "sier": "Løvåsveien 7 på Fyllingsdalen.", "ord": ["løvåsveien", "fyllingsdalen"], "tall": ["7"] },
+    { "id": "navn-haakon", "spurt": "Hva er navnet ditt?", "sier": "Håkon Ødegård.", "ord": ["håkon", "ødegård"] },
+    { "id": "navn-aase", "spurt": "Hva er navnet ditt?", "sier": "Åse Bjørklund.", "ord": ["åse", "bjørklund"] },
+    { "id": "nummer", "spurt": "Hvilket nummer kan vi ringe deg på?", "sier": "Fire en to, tre to, fem fem sju.", "tall": ["41232557"] },
+    { "id": "tid", "spurt": "Når passer det for deg?", "sier": "Tirsdag klokka åtte.", "ord": ["tirsdag"], "tall_eller_ord": [["8", "åtte"]] },
+    { "id": "ja", "spurt": "Håsteinsgata 25, stemmer det?", "sier": "Ja, det stemmer.", "ord": ["ja", "stemmer"] },
+    { "id": "nei", "spurt": "Håsteinsgata 25, stemmer det?", "sier": "Nei.", "ord": ["nei"] }
+  ],
+  "tale": [
+    { "id": "adresse-haastein", "sier": "Håsteinsgata 25, stemmer det?", "ord": ["håsteinsgata"] },
+    { "id": "aasane", "sier": "Da kommer vi til Åsane på tirsdag.", "ord": ["åsane", "tirsdag"] },
+    { "id": "navn-haakon", "sier": "Takk, Håkon Ødegård.", "ord": ["håkon", "ødegård"] },
+    { "id": "aalesund", "sier": "Jeg noterer Åse fra Ålesund.", "ord": ["åse", "ålesund"] },
+    { "id": "rorlegger", "sier": "Rørlegger Jensen, god dag!", "ord": ["rørlegger", "jensen"] },
+    { "id": "orvelo", "sier": "Du har kommet til Orvelo.", "ord": ["orvelo"] }
+  ]
+}

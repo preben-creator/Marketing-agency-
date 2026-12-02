@@ -2,7 +2,7 @@
 // Preben godtar/avviser på /drift i orvelo-sekretar, og godtatte regler kommer med i instruksjonene neste gang.
 //
 //   node tools/test-feilsjekk.mjs
-import { feilsjekk, hentLaerdom, laerdomTekst, laerdomId, sesjon } from "../worker/ringeagent-worker.js";
+import { feilsjekk, hentLaerdom, laerdomTekst, laerdomId, sesjon, hentLytteord, rensLytteord, lytteOppsett, lagreLytteord } from "../worker/ringeagent-worker.js";
 import sekretar from "../worker/sekretar-worker.js";
 
 const lager = new Map();
@@ -19,7 +19,7 @@ globalThis.fetch = async (u, o) => {
     return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ feil: [
       { hva: "Byttet ikke til Eva", sitat: "Jeg går for den kvinnelige", regel: "Når innringeren ber om kvinnelig sekretær, bytt til Eva med en gang.", alvor: "hoy" },
       { hva: "Gjentok nummer", sitat: "41232557", regel: "Ring 41232557 tilbake.", alvor: "lav" },
-    ] }) } }] }), { status: 200 });
+    ], hortFeil: ["Håsteinsgata", "412 32 557", "Løvåsveien"] }) } }] }), { status: 200 });
   }
   return new Response("{}", { status: 200 });
 };
@@ -36,6 +36,16 @@ sjekk(!sendt.messages[1].content.includes("412 32 557"), "nummeret sendes ikke t
 sjekk(!JSON.stringify(rec).includes("41232557"), "nummer fjernet fra lagrede forslag");
 sjekk(await feilsjekk(env, "orvelo", logg.slice(0, 2), [], "demonummeret") === null, "for kort samtale sjekkes ikke");
 sjekk(await feilsjekk({ ...env, FEILSJEKK: "av" }, "orvelo", logg, [], "x") === null, "FEILSJEKK=av slår det av");
+
+// Lytteord: ord innringeren måtte rette blir automatisk med i talegjenkjenningen neste gang.
+const ord = await hentLytteord(env, "orvelo");
+sjekk(ord.join() === "Håsteinsgata,Løvåsveien", "hørt-feil-ord lagret som lytteord, uten telefonnummer");
+sjekk(rec.lytteord.length === 2, "feilsjekken viser hvilke ord som ble lagt til");
+sjekk(rensLytteord(["ab", "Gate 12345", "<script>", "Åsane"]).join() === "Åsane", "lytteord renses (for korte, tall, tegn)");
+sjekk(lytteOppsett({}, { lytteord: ord }).audio.input.transcription.prompt.includes("Håsteinsgata"), "lytteord kommer med i ledeteksten");
+sjekk(!lytteOppsett({}, {}).audio.input.transcription.prompt.includes("ofte sier"), "ingen lytteord: ingen ekstra tekst");
+await lagreLytteord(env, "orvelo", ["håsteinsgata", "Åsane"]);
+sjekk((await hentLytteord(env, "orvelo")).join() === "håsteinsgata,Åsane,Løvåsveien", "samme ord lagres ikke to ganger, nyeste først");
 
 async function api(body) {
   const r = await sekretar.fetch(new Request("https://x.dev/drift/api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kode: "admin", ...body }) }), env, { waitUntil() {} });
