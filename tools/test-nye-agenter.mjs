@@ -59,7 +59,8 @@ const F = { kunde: "demo-frisor", r: "fkode12345" };
 // ---------- 1. Venteliste og påminnelse samme dag ----------
 let r = await kall("/tillegg/admin", { kode: "admin", id: "demo-frisor", tillegg: { paminnelse: { pa: true, timerFor: 24, sammeDag: 2 }, kalender: { pa: true }, venteliste: { pa: true, antall: 2 }, live: false } });
 sjekk(r.status === 200 && r.d.tillegg.venteliste.pa && r.d.tillegg.paminnelse.sammeDag === 2, "admin slår på venteliste og samme-dag-påminnelse");
-const om = (dager) => new Date(Date.now() + dager * 864e5).toISOString().slice(0, 10);
+// Norsk dato, som workeren bruker (UTC-dato ga 21 dager forfalt mellom 00 og 01 norsk tid).
+const om = (dager) => new Date(Date.now() + dager * 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Oslo" });
 r = await kall("/tillegg/time", { ...F, time: { navn: "Per Hansen", mobil: "98765432", hva: "Herreklipp", dato: om(3), klokkeslett: "12:00", varighet: 30 } });
 sjekk(r.status === 200, "time lagt inn");
 const timeId = r.d.data.timer.find((t) => t.navn === "Per Hansen").id;
