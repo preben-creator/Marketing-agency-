@@ -24,7 +24,7 @@ await KV.put("chat:lia-frisor", JSON.stringify({ varselEpost: "lia@example.com" 
 
 const felles = { TWILIO_AUTH_TOKEN: "hemmelig", KUNDER: KV };
 const sekEnv = { ...felles, XAI_API_KEY: "x", ADMIN_KODE: "admin", VARSEL_EPOST: "preben@example.com" };
-const ringEnv = { ...felles, XAI_API_KEY: "x", TWILIO_ACCOUNT_SID: "AC", TELNYX_API_KEY: "k", TELNYX_CONNECTION_ID: "c",
+const ringEnv = { ...felles, HILSEN_VERN: "av", XAI_API_KEY: "x", TWILIO_ACCOUNT_SID: "AC", TELNYX_API_KEY: "k", TELNYX_CONNECTION_ID: "c",
   TELNYX_FROM: "+4756994025", VARSEL_EPOST: "preben@example.com", STILLE_MS: "60000" };
 const vent = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -825,6 +825,39 @@ await test("ElevenLabs svarer aldri: Gemini-lyden spilles etter ventetiden, og g
     const epost = kall.filter((k) => /varsel|formsubmit|resend/.test(k.url)).map((k) => String(k.body)).join("\n");
     assert.ok(/ElevenLabs virket ikke/.test(epost), "grunnen står i samtaleloggen");
   } finally { delete ringEnv.ELEVENLABS_VENT_MS; delete ringEnv.ELEVENLABS_MAKS_MS; delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; }
+});
+
+await test("Hilsenen kan ikke avbrytes: «hallo?» mens Petter hilser kutter ikke spørsmålet, og teksten kommer etterpå", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.ELEVENLABS_API_KEY = "e"; delete ringEnv.HILSEN_VERN;
+  try {
+    const r = await twilioInn({ CallSid: "CAel5", From: "+4798765413", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; elSok.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAel5", streamSid: "MZI", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const petter = geminiWs[0], lytter = openaiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    const gLyd = Buffer.alloc(9600).toString("base64");
+    petter.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: gLyd } }] } } });
+    petter.emit({ serverContent: { outputTranscription: { text: "God dag! Vil du ha en mannlig eller kvinnelig sekretær? " } } });
+    await vent(10);
+    const el = elSok[0];
+    el.emit({ audio: "HILS" });
+    await vent(5);
+    const forTekst = petter.ut.length;
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Hallo?" });
+    await vent(10);
+    assert.ok(!tlf.ut.some((m) => m.event === "clear"), "hilsenen stoppes ikke");
+    assert.ok(!el.lukket, "ElevenLabs leser videre");
+    assert.equal(petter.ut.length, forTekst, "teksten holdes tilbake til hilsenen er laget");
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(20);
+    assert.ok(petter.ut.slice(forTekst).some((m) => JSON.stringify(m).includes("Hallo?")), "teksten sendes etter hilsenen");
+    tlf.close();
+  } finally { ringEnv.HILSEN_VERN = "av"; delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; }
 });
 
 console.log(`\n${feil ? feil + " feil" : "Alt OK"}`);

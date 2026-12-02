@@ -834,8 +834,16 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   const avbrytMs = Number(env.AVBRYT_MS) || 160;
   let taleMs = 0;
   let lokalStopp = false; // vi stoppet lyden selv: dropp resten av dette svaret
+  // Hilsenen («… mannlig eller kvinnelig sekretær?») kan ikke avbrytes. Folk sier gjerne «hallo?» når de blir koblet
+  // til, og da ble hilsenen kuttet før spørsmålet kom (Preben 2.12). Vernet slipper når første replikk er ferdig spilt.
+  let forsteTurFerdig = false, hilsenVern = env.HILSEN_VERN !== "av";
+  const hilsenKo = []; // det innringeren sa mens Gemini ennå lagde hilsenen (ellers avbryter teksten hilsenen)
+  const vernHilsen = () => {
+    if (hilsenVern && forsteTurFerdig && !elOpptatt() && Date.now() >= lydSlutt) hilsenVern = false;
+    return hilsenVern;
+  };
   const sjekkAvbryt = (payload) => {
-    if (avslutter || Date.now() >= lydSlutt) { taleMs = 0; return; }
+    if (avslutter || Date.now() >= lydSlutt || vernHilsen()) { taleMs = 0; return; }
     const ms = avbrytLyd(payload, avbrytNiva);
     taleMs = ms.tale ? taleMs + ms.ms : Math.max(0, taleMs - ms.ms);
     if (taleMs >= avbrytMs) {
@@ -1031,7 +1039,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           // Innringeren begynner å snakke: stopp Petter med en gang (resten av svaret droppes).
           sisteAktivitet = Date.now();
           spurtOmTilstede = false;
-          if (env.AVBRYT !== "av" && (Date.now() < lydSlutt || elOpptatt())) { lokalStopp = true; avbrutt = true; stoppLyd(); }
+          if (env.AVBRYT !== "av" && !vernHilsen() && (Date.now() < lydSlutt || elOpptatt())) { lokalStopp = true; avbrutt = true; stoppLyd(); }
           return;
         }
         if (e.type === "conversation.item.input_audio_transcription.completed") {
@@ -1391,6 +1399,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     // Norsk lytting: teksten fra lytteren blir innringerens replikk.
     const tekstInn = async (tekst) => {
       if (ws !== xai) return;
+      if (hilsenVern && !forsteTurFerdig) { hilsenKo.push(tekst); return; }
       innTekst += (innTekst ? " " : "") + tekst;
       uloggetKunde = innTekst;
       venterSvarFra = Date.now(); dyttet = false;
@@ -1462,8 +1471,10 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           if (!lokalStopp && nyTur()) tur.tekst(sc.outputTranscription.text);
         }
         if (sc.turnComplete) {
+          forsteTurFerdig = true;
           if (tur) { tur.avslutt(); tur = null; }
           lokalStopp = false; if (await sjekkStemmevalg()) return; loggKunde(); loggAda();
+          for (const t of hilsenKo.splice(0)) await tekstInn(t);
         }
         return;
       }
