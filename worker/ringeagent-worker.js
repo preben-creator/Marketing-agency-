@@ -1210,6 +1210,17 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   const elPaa = motor === "gemini" && !!env.ELEVENLABS_API_KEY && env.STEMME_MOTOR !== "gemini";
   const elAktive = new Set();
   elStopp = () => { for (const t of elAktive) t.stopp(); };
+  // Grunnen til at ElevenLabs ikke virket skrives én gang i samtaleloggen, så den synes i e-posten.
+  let elFeilLogget = false;
+  const elLoggFeil = (grunn) => { if (elFeilLogget) return; elFeilLogget = true; logg.push(`[${tid()}] (ElevenLabs virket ikke, bruker Gemini-stemmen: ${String(grunn || "ukjent").slice(0, 160)})`); };
+  // Kommer det ingen lyd fra ElevenLabs innen EL_VENT_MS etter at første tekstbit er sendt (eller EL_MAKS_MS etter
+  // første Gemini-lyd, hvis teksten aldri kommer), spilles Gemini-lyden, så det aldri blir stille.
+  const EL_VENT_MS = Number(env.ELEVENLABS_VENT_MS) || 2500;
+  const EL_MAKS_MS = Math.max(EL_VENT_MS, Number(env.ELEVENLABS_MAKS_MS) || 5000);
+  const elVakt = (t, ms, hva) => {
+    clearTimeout(t.vakt);
+    t.vakt = setTimeout(() => { if (!t.fikkLyd && !t.stoppet && !t.feil) t.reserve(`ingen lyd ${ms} ms etter ${hva}`); }, ms);
+  };
   function elOpptatt() { for (const t of elAktive) if (!t.ferdig && !t.stoppet) return true; return false; }
   function elStemme() {
     const o = kunde.oppsett;
@@ -1225,11 +1236,14 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     const reserve = (grunn) => {
       if (t.fikkLyd || t.feil || t.stoppet) return;
       t.feil = true;
+      clearTimeout(t.vakt);
       console.log("ElevenLabs feilet, bruker Gemini-stemmen:", grunn);
+      elLoggFeil(grunn);
       if (!t.stoppet) for (const u of t.geminiLyd) sendLyd(u);
       t.geminiLyd = [];
     };
-    t.stopp = () => { t.stoppet = true; t.geminiLyd = []; try { t.ws && t.ws.close(1000, "avbrutt"); } catch {} slutt(); };
+    t.reserve = reserve;
+    t.stopp = () => { t.stoppet = true; clearTimeout(t.vakt); t.geminiLyd = []; try { t.ws && t.ws.close(1000, "avbrutt"); } catch {} slutt(); };
     const url = `https://api.elevenlabs.io/v1/text-to-speech/${elStemme()}/stream-input?model_id=${encodeURIComponent(elModell())}`
       + "&output_format=ulaw_8000&language_code=no&auto_mode=true&inactivity_timeout=30";
     t.klar = fetch(url, { headers: { Upgrade: "websocket", "xi-api-key": env.ELEVENLABS_API_KEY } }).then((r) => {
@@ -1240,19 +1254,24 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       if (t.stoppet) { try { ws.close(1000, "avbrutt"); } catch {} return null; }
       ws.addEventListener("message", (m) => {
         let e; try { e = JSON.parse(typeof m.data === "string" ? m.data : new TextDecoder().decode(m.data)); } catch { return; }
-        if (e.audio && !t.stoppet) { t.fikkLyd = true; t.geminiLyd = []; sendLyd(e.audio); }
+        if (e.audio && !t.stoppet && !t.feil) { t.fikkLyd = true; clearTimeout(t.vakt); t.geminiLyd = []; sendLyd(e.audio); }
         if (e.isFinal) { reserve("ingen lyd"); slutt(); try { ws.close(1000, "ferdig"); } catch {} }
-        else if (e.error) reserve(e.error);
+        else if (e.error || (e.message && !e.audio)) reserve(e.error || e.message);
       });
-      ws.addEventListener("close", () => { reserve("lukket"); slutt(); });
+      ws.addEventListener("close", (c) => { reserve(`lukket ${c && c.code} ${(c && c.reason) || ""}`.trim()); slutt(); });
       ws.addEventListener("error", () => { reserve("feil"); slutt(); });
       ws.send(JSON.stringify({ text: " ", voice_settings: { stability: 0.5, similarity_boost: 0.8, speed: Number(env.ELEVENLABS_FART) || 1.05 } }));
       return ws;
     }).catch((e) => { reserve(e && e.message); slutt(); return null; });
     t.ko = t.klar;
-    t.tekst = (x) => { t.ko = t.ko.then((ws) => { if (ws && !t.stoppet) { try { ws.send(JSON.stringify({ text: x })); } catch { reserve("send"); } } return ws; }); };
+    t.tekst = (x) => { if (!t.tekstSendt) { t.tekstSendt = true; if (!t.fikkLyd) elVakt(t, EL_VENT_MS, "første tekst"); } t.ko = t.ko.then((ws) => { if (ws && !t.stoppet) { try { ws.send(JSON.stringify({ text: x })); } catch { reserve("send"); } } return ws; }); };
     t.avslutt = () => { t.ko = t.ko.then((ws) => { if (ws && !t.stoppet) { try { ws.send(JSON.stringify({ text: "" })); } catch {} } return ws; }); };
-    t.gemini = (u) => { if (t.stoppet || t.fikkLyd) return; if (t.feil) sendLyd(u); else t.geminiLyd.push(u); };
+    t.gemini = (u) => {
+      if (t.stoppet || t.fikkLyd) return;
+      if (t.feil) { sendLyd(u); return; }
+      t.geminiLyd.push(u);
+      if (!t.vakt) elVakt(t, EL_MAKS_MS, "første Gemini-lyd");
+    };
     return t;
   }
   const elModell = () => env.ELEVENLABS_MODELL || EL_MODELL;
@@ -1268,11 +1287,14 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     const reserve = (grunn) => {
       if (t.fikkLyd || t.feil) { if (!t.feil) console.log("ElevenLabs feilet midt i en replikk:", grunn); return; }
       t.feil = true;
+      clearTimeout(t.vakt);
       console.log("ElevenLabs feilet, bruker Gemini-stemmen:", grunn);
+      elLoggFeil(grunn);
       if (!t.stoppet) for (const u of t.geminiLyd) sendLyd(u);
       t.geminiLyd = [];
     };
-    t.stopp = () => { t.stoppet = true; t.geminiLyd = []; for (const a of t.styring) { try { a.abort(); } catch {} } slutt(); };
+    t.reserve = reserve;
+    t.stopp = () => { t.stoppet = true; clearTimeout(t.vakt); t.geminiLyd = []; for (const a of t.styring) { try { a.abort(); } catch {} } slutt(); };
     const hent = (setning) => {
       const a = new AbortController();
       t.styring.push(a);
@@ -1298,8 +1320,8 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         try {
           for (;;) {
             const { done, value } = await les.read();
-            if (done || t.stoppet) break;
-            if (value && value.length) { t.fikkLyd = true; t.geminiLyd = []; sendLyd(tilB64(value)); }
+            if (done || t.stoppet || t.feil) break;
+            if (value && value.length) { t.fikkLyd = true; clearTimeout(t.vakt); t.geminiLyd = []; sendLyd(tilB64(value)); }
           }
         } catch (e) { reserve(e && e.message); }
       }
@@ -1309,13 +1331,19 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     // Tekst fra Gemini: send hele setninger videre så snart de er ferdige.
     t.tekst = (x) => {
       if (t.stoppet || t.feil) return;
+      if (!t.tekstSendt) { t.tekstSendt = true; if (!t.fikkLyd) elVakt(t, EL_VENT_MS + 1000, "første tekst"); }
       t.rest += x;
       const m = t.rest.match(/^([\s\S]*[.!?:])(\s+)/);
       if (m) { t.legg(m[1].trim()); t.rest = t.rest.slice(m[0].length); }
     };
     t.avslutt = () => { if (!t.feil) t.legg(t.rest.trim()); t.rest = ""; t.avsluttet = true; vekk(); };
     // Gemini-lyden for replikken: tas vare på til vi vet om ElevenLabs virker.
-    t.gemini = (u) => { if (t.stoppet || t.fikkLyd) return; if (t.feil) sendLyd(u); else t.geminiLyd.push(u); };
+    t.gemini = (u) => {
+      if (t.stoppet || t.fikkLyd) return;
+      if (t.feil) { sendLyd(u); return; }
+      t.geminiLyd.push(u);
+      if (!t.vakt) elVakt(t, EL_MAKS_MS, "første Gemini-lyd");
+    };
     return t;
   }
 
