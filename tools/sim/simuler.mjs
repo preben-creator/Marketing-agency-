@@ -48,6 +48,7 @@ async function chat(modell, system, bruker, json = true, temperatur = 0.8) {
   });
 }
 async function opplesing(tekst, stemme, instruks) {
+  // 8 forsøk: to av fire Scribe-prøvesamtaler 2.12 krasjet fordi TTS hang fire ganger på rad (feilen kom fra testen, ikke Petter).
   return forsok(async () => {
     // TTS kan henge i nesten et minutt (målt 57 s for «Hallo?»). Da ble innringeren stille, og Petter så ut som han var døv.
     const r = await fetch("https://api.openai.com/v1/audio/speech", {
@@ -57,7 +58,7 @@ async function opplesing(tekst, stemme, instruks) {
     });
     if (!r.ok) throw new Error(`TTS ${r.status} ${(await r.text()).slice(0, 200)}`);
     return Buffer.from(await r.arrayBuffer());
-  });
+  }, 8);
 }
 async function skrivNed(wav) {
   return forsok(async () => {
