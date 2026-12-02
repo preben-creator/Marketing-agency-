@@ -88,6 +88,16 @@ function likt(a, b) {
 }
 
 // Godtar norske mobilnumre (4xx xx xxx / 9xx xx xxx), med eller uten +47.
+// Nummeret sekretæren skrev ned, rettet mot nummeret innringeren ringer fra (samme regel som i orvelo-sekretar):
+// mangler det eller ligner det (minst fire like siffer på samme plass), er det innringerens eget nummer hørt feil.
+export function rettMobil(skrevet, fra) {
+  const d = String(skrevet || "").replace(/\D/g, "").replace(/^(0047|47)(?=\d{8}$)/, ""), f = String(fra || "").replace(/^\+47/, "");
+  if (!/^\d{8}$/.test(f)) return skrevet;
+  if (d.length !== 8) return fra;
+  let like = 0;
+  for (let i = 0; i < 8; i++) if (d[i] === f[i]) like++;
+  return like >= 4 ? fra : skrevet;
+}
 export function normaliserNummer(input) {
   let s = String(input || "").replace(/[\s\-().]/g, "");
   if (s.startsWith("0047")) s = "+47" + s.slice(4);
@@ -344,12 +354,12 @@ Teksten under «Bedriften» er skrevet av ${p.kortnavn || p.navn} selv. Står de
 
 # Når noe haster
 ${befaring
-    ? "Lekkasje, vannskade, strømbrudd, gasslukt eller fare: Si FØRST det trygge rådet i én setning (for eksempel «Steng hovedkranen med en gang» eller «Slå av sikringen»), også om kunden bare spør når noen kan komme. Si så hva som skjer videre slik firmaet har beskrevet det (for eksempel at vakthavende ringer tilbake). Spør om navn, mobilnummer og adresse, gjenta nummeret, og bruk legg_igjen_beskjed med «HASTER:» først. Lov aldri et tidspunkt for oppmøte."
+    ? "Lekkasje, vannskade, strømbrudd, gasslukt eller fare: Si FØRST det trygge rådet i én setning (for eksempel «Steng hovedkranen med en gang» eller «Slå av sikringen»), også om kunden bare spør når noen kan komme. Si så hva som skjer videre slik firmaet har beskrevet det (for eksempel at vakthavende ringer tilbake). Spør så om navnet, deretter adressen, og til slutt om dere kan ringe tilbake på nummeret de ringer fra (én ting om gangen), og bruk legg_igjen_beskjed med «HASTER:» først. Lov aldri et tidspunkt for oppmøte."
     : "Sterke smerter, hevelse eller skade: følg firmaets egne regler for akutte saker. Ved hevelse med feber, pustevansker eller kraftig blødning: be personen ringe legevakten på 116 117 først, og si hvorfor. Nevn 113 bare som eget råd: «Ved livsfare, ring 113.» 113 er ikke legevakten. Si aldri hva det kan være (ingen diagnose). Tilby så det firmaet sier, eller send beskjed med «HASTER:» først."}
 
 # Slik ${befaring ? "booker du befaring" : "booker du time"}
 ${befaring
-    ? "Finn ut hva jobben gjelder og om noe haster (se over). Foreslå to av de ledige tidene, spør om navn, mobilnummer og adressen jobben gjelder, og bruk bestill_demo."
+    ? "Finn ut hva jobben gjelder og om noe haster (se over). Foreslå to av de ledige tidene, spør om navnet, så adressen jobben gjelder, og til slutt om dere kan ringe tilbake på nummeret de ringer fra (én ting om gangen), og bruk bestill_demo."
     : "Finn ut hva kunden vil ha, foreslå to av de ledige tidene, spør om fornavn og mobilnummer, og bruk bestill_demo. Ønsker kunden en bestemt ansatt, si at du noterer ønsket."}
 Spørsmål du ikke kan svare på, flytting og klager: spør om navn og nummer, bruk legg_igjen_beskjed og si at ${sted} ringer tilbake.
 Gi aldri andre priser enn prislisten, og lov aldri noe ${sted} ikke har sagt. Står noe ikke i prislisten, si at du ikke er sikker og tilby å sende spørsmålet videre. Ingen medisinske eller tekniske vurderinger.
@@ -990,8 +1000,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       return { ok: false, info: "Stemmen kunne ikke byttes akkurat nå. Beklag kort og fortsett selv." };
     }
     // Sekretæren leser ikke opp innringerens nummer (modellen leste sifrene feil): «innringer» eller tomt = nummeret de ringer fra.
-    if ((navn === "bestill_demo" || navn === "legg_igjen_beskjed") && normaliserNummer(kunde.til) && String(args.mobil || "").replace(/\D/g, "").length < 8)
-      args.mobil = normaliserNummer(kunde.til);
+    if ((navn === "bestill_demo" || navn === "legg_igjen_beskjed") && normaliserNummer(kunde.til)) args.mobil = rettMobil(args.mobil, normaliserNummer(kunde.til));
     if (navn === "bestill_demo") {
       demoHendelser.push(`Demo-bestilling: ${[args.hva, args.dag, args.klokkeslett, args.navn, args.mobil, args.adresse].filter(Boolean).join(" · ")}`);
       return { ok: true, info: "Bestilt i demoen. Si at kunden får en SMS med bekreftelse (i demoen sendes den ikke)." };

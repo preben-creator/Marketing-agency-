@@ -196,6 +196,13 @@ await test("«innringer» som mobilnummer blir nummeret kunden ringer fra", asyn
   assert.match(alt, /91234567|912 ?34 ?567/, "beskjeden har innringerens nummer");
   assert.doesNotMatch(alt, /innringer"/, "ordet «innringer» lagres ikke som nummer");
 });
+await test("Hørt nummer som ligner innringerens nummer, blir innringerens nummer; et helt annet nummer beholdes", async () => {
+  const { rettMobil } = await import("../worker/sekretar-worker.js");
+  assert.equal(rettMobil("94814167", "+4794821763"), "+4794821763");
+  assert.equal(rettMobil("948 28 653", "+4794827653"), "+4794827653");
+  assert.equal(rettMobil("41234567", "+4794827653"), "41234567");
+  assert.equal(rettMobil("innringer", "+4794827653"), "+4794827653");
+});
 await test("Ukjent verktøy kjøres ikke", async () => {
   const r = await verktoy("finn_firma", { navn: "Annen kunde" });
   assert.ok(r.feil);
