@@ -593,6 +593,29 @@ function tilB64(u8) {
 
 // μ-law 8 kHz (base64) -> PCM 16 kHz (base64). forrige = siste sample fra forrige bit, for jevn overgang.
 // Er det tydelig tale i denne lydbiten (PCMU base64)? Brukes til å avbryte Petter lokalt.
+// Telefonlyd (μ-law-biter, base64) -> WAV 8 kHz PCM 16 bit, for nedskriving av ett svar.
+export function ulawTilWav(biter) {
+  const deler = biter.map((b) => atob(b)), n = deler.reduce((a, d) => a + d.length, 0);
+  const w = new DataView(new ArrayBuffer(44 + n * 2)), skriv = (o, t) => { for (let i = 0; i < t.length; i++) w.setUint8(o + i, t.charCodeAt(i)); };
+  skriv(0, "RIFF"); w.setUint32(4, 36 + n * 2, true); skriv(8, "WAVEfmt "); w.setUint32(16, 16, true); w.setUint16(20, 1, true); w.setUint16(22, 1, true);
+  w.setUint32(24, 8000, true); w.setUint32(28, 16000, true); w.setUint16(32, 2, true); w.setUint16(34, 16, true); skriv(36, "data"); w.setUint32(40, n * 2, true);
+  let o = 44;
+  for (const d of deler) for (let i = 0; i < d.length; i++, o += 2) w.setInt16(o, ULAW_TIL_LIN[d.charCodeAt(i)], true);
+  return new Uint8Array(w.buffer);
+}
+// Svar på spørsmål om navn, adresse eller nummer skrives også ned av ElevenLabs Scribe, som hørte slike best i
+// sammenligningen 2.12 (46 % mot 38 % for gpt-4o-transcribe på 146 telefonklipp med dialekt og støy).
+export const SPURT_KONTAKT = /\b(navn|heter|adresse|gate|vei|bor du|husnummer|nummer|mobil|telefon|stave|etternavn|fornavn)/i;
+export async function scribeSkrivNed(env, wav) {
+  const fd = new FormData();
+  fd.append("file", new Blob([wav], { type: "audio/wav" }), "svar.wav");
+  fd.append("model_id", env.SCRIBE_MODELL || "scribe_v1");
+  fd.append("language_code", "nor");
+  const r = await fetch("https://api.elevenlabs.io/v1/speech-to-text", { method: "POST", headers: { "xi-api-key": env.ELEVENLABS_API_KEY }, body: fd,
+    signal: AbortSignal.timeout(Number(env.SCRIBE_VENT_MS) || 2000) });
+  if (!r.ok) throw new Error(`Scribe ${r.status}`);
+  return String((await r.json()).text || "").trim();
+}
 export function avbrytLyd(b64, niva = 900) {
   const b = atob(b64);
   if (!b.length) return { tale: false, ms: 0 };
@@ -873,10 +896,15 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   // tekst, og Gemini får teksten og svarer med samme stemme. LYTTING=gemini gir den gamle måten (Gemini hører selv).
   const norskLytting = gemini && env.LYTTING !== "gemini" && !!env.OPENAI_API_KEY;
   let lytter = null, lytterKlar = false, lytterFeil = false, lytterFerdig = false, lytterForsok = 0;
+  // Lyden fra innringeren de siste 30 sekundene, så ett svar kan skrives ned på nytt av Scribe.
+  const lydBiter = []; let lydForste = 0, taleStart = -1, sistSpurt = "";
+  const svarLyd = new Map(); // item_id -> lydbitene for det svaret
+  let tekstKo = Promise.resolve();
   const lytterVent = []; // lyd før lytteren er klar
   const tekstVent = []; // tekst fra innringeren mens Gemini-økten kobler til (stemmebytte)
   let geminiTekst = null; // gir teksten til den aktive Gemini-økten
   const tilLytter = (pcmu) => {
+    lydBiter.push(pcmu); if (lydBiter.length > 1500) { lydBiter.shift(); lydForste++; }
     if (lytterKlar) { try { lytter.send(JSON.stringify({ type: "input_audio_buffer.append", audio: pcmu })); } catch {} }
     else if (lytterVent.length < 500) lytterVent.push(pcmu);
   };
@@ -1050,16 +1078,38 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         try { e = JSON.parse(m.data); } catch { return; }
         if (env.LYTT_DEBUG) console.log("LYTT", e.type, e.transcript || (e.error && e.error.message) || "");
         if (e.type === "input_audio_buffer.speech_started") {
+          taleStart = Math.max(lydForste, lydForste + lydBiter.length - 15); // 300 ms før talen
           // Innringeren begynner å snakke: stopp Petter med en gang (resten av svaret droppes).
           sisteAktivitet = Date.now();
           spurtOmTilstede = false;
           if (env.AVBRYT !== "av" && !vernHilsen() && (Date.now() < lydSlutt || elOpptatt())) { lokalStopp = true; avbrutt = true; stoppLyd(); }
           return;
         }
+        if (e.type === "input_audio_buffer.committed") {
+          if (taleStart >= 0 && e.item_id) {
+            svarLyd.set(e.item_id, lydBiter.slice(taleStart - lydForste));
+            if (svarLyd.size > 5) svarLyd.delete(svarLyd.keys().next().value);
+          }
+          taleStart = -1;
+          return;
+        }
         if (e.type === "conversation.item.input_audio_transcription.completed") {
-          const t = (e.transcript || "").trim();
-          if (!/[\p{L}\d]/u.test(t)) return;
-          if (geminiTekst && geminiKlar) geminiTekst(t); else tekstVent.push(t);
+          const t0 = (e.transcript || "").trim();
+          const biter = svarLyd.get(e.item_id); svarLyd.delete(e.item_id);
+          const scribe = biter && biter.length > 10 && env.ELEVENLABS_API_KEY && env.SCRIBE !== "av" && SPURT_KONTAKT.test(sistSpurt);
+          // Køen holder rekkefølgen på replikkene når én av dem venter på Scribe.
+          tekstKo = tekstKo.then(async () => {
+            let t = t0;
+            // Svar på navn, adresse eller nummer: bruk Scribe sin nedskrift (hører slike bedre). Feiler den, brukes OpenAI sin.
+            if (scribe) {
+              try {
+                const s2 = await scribeSkrivNed(env, ulawTilWav(biter));
+                if (/[\p{L}\d]/u.test(s2)) { if (s2 !== t) console.log("Scribe:", s2, "| OpenAI:", t); t = s2; }
+              } catch (err) { console.log("Scribe feilet, bruker OpenAI", err && err.message); }
+            }
+            if (!/[\p{L}\d]/u.test(t)) return;
+            if (geminiTekst && geminiKlar) geminiTekst(t); else tekstVent.push(t);
+          });
           return;
         }
         if (e.type === "conversation.item.input_audio_transcription.failed") {
@@ -1421,6 +1471,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     const loggAda = () => {
       if (/[\p{L}\d]/u.test(utTekst)) {
         logg.push(`[${tid()}] ${kunde.agent || "Petter"}: ${utTekst.trim()}${avbrutt ? " (avbrutt)" : ""}`);
+        sistSpurt = utTekst.trim();
         if (lytterKlar && env.LYTT_OPPDATER !== "av") { try { lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde, utTekst.trim()) })); } catch {} }
       }
       utTekst = ""; avbrutt = false;
