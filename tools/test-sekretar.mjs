@@ -15,9 +15,9 @@ import { fileURLToPath } from "node:url";
 const her = dirname(fileURLToPath(import.meta.url));
 if (!process.env.XAI_API_KEY) { console.error("Mangler XAI_API_KEY"); process.exit(1); }
 
-// Workeren eksporterer ikke hjelpefunksjonene, så vi lager en kopi med eksport på slutten.
+// Workeren eksporterer bare noen funksjoner (normaliser), så vi lager en kopi med resten eksportert på slutten.
 const kilde = readFileSync(join(her, "../worker/sekretar-worker.js"), "utf8")
-  + "\nexport { chatInstruksjoner, chatVerktoy, grokChat, normaliser, leggTilDager, osloNaa, ukedag };\n";
+  + "\nexport { chatInstruksjoner, chatVerktoy, grokChat, leggTilDager, osloNaa, ukedag };\n";
 const tmp = join(mkdtempSync(join(tmpdir(), "sekr-")), "w.mjs");
 writeFileSync(tmp, kilde);
 const W = await import(tmp);
