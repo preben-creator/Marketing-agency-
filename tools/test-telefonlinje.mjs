@@ -739,6 +739,36 @@ await test("firmaScore: «Nord Frakt» treffer ikke et annet firma, og stemmebyt
   assert.equal(samleStaving("Rørlegger Jensen"), "Rørlegger Jensen");
   assert.match(lytteOppsett({}, {}, "Hva heter firmaet ditt?").audio.input.transcription.prompt, /spurte nettopp: «Hva heter firmaet ditt\?»/);
 });
+await test("Sikkerhetsnett: ville kunden noe og ingenting ble sendt, får firmaet en beskjed om å ringe tilbake", async () => {
+  const signert = async (sti, body) => {
+    const raa = JSON.stringify(body), ts = String(Date.now());
+    const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("hemmelig"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`tlf|${ts}|${raa}`)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const r = await sek.fetch(new Request("https://sek.example" + sti, { method: "POST", headers: { "X-Orvelo-Ts": ts, "X-Orvelo-Sig": sig }, body: raa }), sekEnv, ctx);
+    await Promise.all(ventPaa.splice(0)); return r;
+  };
+  const gammel = globalThis.fetch;
+  let svar = { tema: "ville ha time til klipp", kategori: "booking", oppfolging: true, navn: "Kari" };
+  globalThis.fetch = async (url, opt) => String(url).includes("api.x.ai/v1/chat/completions") && String(opt?.body || "").includes("oppfolging")
+    ? OrigResponse.json({ choices: [{ message: { content: JSON.stringify(svar) } }], usage: {} }) : gammel(url, opt);
+  await admin("lia-frisor", { kalender: { pa: true }, telefon: { nummer: "56 99 40 25" } });
+  try {
+    const telle = async () => ((await KV.get("chatinnboks:lia-frisor", "json")) || []).length;
+    const for_ = await telle();
+    const utskrift = [["ai", "God dag!"], ["kunde", "Jeg vil gjerne ha time til klipp på fredag."], ["ai", "Er du der fortsatt?"]];
+    const r1 = await signert("/telefon/slutt", { kunde: "lia-frisor", fra: "+4794827653", start: new Date().toISOString(), sek: 40, utskrift, bookinger: [], beskjeder: [] });
+    assert.equal(r1.status, 200);
+    const inn = (await KV.get("chatinnboks:lia-frisor", "json")) || [];
+    assert.equal(inn.length, for_ + 1, "en ny beskjed");
+    assert.match(inn[0].beskjed, /Ring kunden tilbake/);
+    assert.equal(inn[0].mobil, "+4794827653");
+    // Ble noe sendt, eller fikk kunden svar, kommer ingen ekstra beskjed.
+    await signert("/telefon/slutt", { kunde: "lia-frisor", fra: "+4794827653", start: new Date().toISOString(), sek: 40, utskrift, bookinger: [{ id: "x" }], beskjeder: [] });
+    svar = { ...svar, oppfolging: false };
+    await signert("/telefon/slutt", { kunde: "lia-frisor", fra: "+4794827653", start: new Date().toISOString(), sek: 40, utskrift, bookinger: [], beskjeder: [] });
+    assert.equal(await telle(), for_ + 1);
+  } finally { globalThis.fetch = gammel; await admin("lia-frisor", { kalender: { pa: true }, telefon: { nummer: "" } }); }
+});
 await test("Etter spørsmål om adresse venter lytteren lenger på pauser; merker som <no speech> leses ikke opp", async () => {
   const { lytteOppsett, lagMerkefilter } = await import("../worker/ringeagent-worker.js");
   const stille = (spm) => lytteOppsett({}, {}, spm).audio.input.turn_detection.silence_duration_ms;

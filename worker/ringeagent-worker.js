@@ -1699,7 +1699,8 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       // Kundens egen linje: beskjeder og bookinger har allerede gått til firmaet. Her logges bare samtalen
       // (ukesrapport, kostnad og kvalitetssjekk i orvelo-sekretar). Nummeret til den som ringte tas ikke med.
       const utskrift = logg.map((l) => { const m = l.match(/^\[[^\]]*\] (Kunde|Petter): (.*)$/); return m ? [m[1] === "Kunde" ? "kunde" : "ai", m[2].replace(/\+?\d[\d ]{7,}/g, "[nummer]")] : null; }).filter(Boolean);
-      await tilSekretar(env, "/telefon/slutt", { kunde: kunde.linje, start: new Date(startet).toISOString(), sek: Math.round((Date.now() - startet) / 1000),
+      // fra: nummeret de ringte fra, så sekretæren kan be firmaet ringe tilbake hvis ingenting ble sendt (lagres ikke i loggen).
+      await tilSekretar(env, "/telefon/slutt", { kunde: kunde.linje, fra: kunde.til, start: new Date(startet).toISOString(), sek: Math.round((Date.now() - startet) / 1000),
         utskrift, bookinger: linjeData.bookinger, beskjeder: linjeData.beskjeder, verktoy: linjeData.verktoy })
         .catch((e) => console.log("telefon-slutt feilet", e && e.message));
       await feilsjekk(env, laerdomId(kunde), logg, kunde.laerdom, "kundens telefonlinje").catch((e) => console.log("feilsjekk feilet", e && e.message));
