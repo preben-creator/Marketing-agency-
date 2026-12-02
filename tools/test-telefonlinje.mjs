@@ -768,13 +768,15 @@ await test("ElevenLabs flash (standard, WebSocket): teksten strømmes, lyden spi
     const u = kall.find((k) => k.url.includes("stream-input")).url;
     assert.ok(u.includes("JBFqnCBsd6RMkjVDRZzb") && u.includes("eleven_flash_v2_5") && u.includes("ulaw_8000") && u.includes("language_code=no"));
     const el = elSok[0];
-    assert.ok(el.ut.some((m) => m.text === "God dag! Håsteinsgata "), "teksten strømmes uten å vente på hele setningen");
+    assert.ok(el.ut.some((m) => m.text === "God dag! " && m.flush), "hel setning sendes med en gang, med flush");
+    assert.ok(!el.ut.some((m) => /Håsteinsgata/.test(m.text || "")), "halve setninger holdes tilbake (ellers hakker det)");
     assert.ok(!tlf.ut.some((m) => m.event === "media"), "Gemini-lyden holdes tilbake");
     el.emit({ audio: "AAAA" });
     await vent(5);
     assert.ok(tlf.ut.some((m) => m.event === "media" && m.media.payload === "AAAA"), "ElevenLabs-lyden går til telefonen");
     petter.emit({ serverContent: { turnComplete: true } });
     await vent(10);
+    assert.ok(el.ut.some((m) => m.text === "Håsteinsgata " && m.flush), "resten sendes når replikken er ferdig");
     assert.ok(el.ut.some((m) => m.text === ""), "replikken avsluttes hos ElevenLabs");
     lytter.emit({ type: "input_audio_buffer.speech_started" });
     await vent(5);

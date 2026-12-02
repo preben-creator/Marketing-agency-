@@ -1264,8 +1264,24 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       return ws;
     }).catch((e) => { reserve(e && e.message); slutt(); return null; });
     t.ko = t.klar;
-    t.tekst = (x) => { if (!t.tekstSendt) { t.tekstSendt = true; if (!t.fikkLyd) elVakt(t, EL_VENT_MS, "første tekst"); } t.ko = t.ko.then((ws) => { if (ws && !t.stoppet) { try { ws.send(JSON.stringify({ text: x })); } catch { reserve("send"); } } return ws; }); };
-    t.avslutt = () => { t.ko = t.ko.then((ws) => { if (ws && !t.stoppet) { try { ws.send(JSON.stringify({ text: "" })); } catch {} } return ws; }); };
+    // Gemini-teksten kommer nesten ord for ord. Sendes den slik, leser ElevenLabs hvert ord for seg og det hakker,
+    // så vi samler til hel setning eller ledd (. ! ? : ; ,) og ber ElevenLabs lese den med en gang (flush).
+    t.rest = "";
+    const sendBit = (x, flush) => { t.ko = t.ko.then((ws) => { if (ws && !t.stoppet) { try { ws.send(JSON.stringify(flush ? { text: x, flush: true } : { text: x })); } catch { reserve("send"); } } return ws; }); };
+    t.tekst = (x) => {
+      if (t.stoppet) return;
+      t.rest += x;
+      const m = t.rest.match(/^([\s\S]*[.!?:;,])(\s+)/);
+      if (!m || !/[\p{L}\d]/u.test(m[1])) return;
+      if (!t.tekstSendt) { t.tekstSendt = true; if (!t.fikkLyd) elVakt(t, EL_VENT_MS, "første tekst"); }
+      sendBit(m[1] + " ", true);
+      t.rest = t.rest.slice(m[0].length);
+    };
+    t.avslutt = () => {
+      const rest = t.rest.trim(); t.rest = "";
+      if (rest) { if (!t.tekstSendt) { t.tekstSendt = true; if (!t.fikkLyd) elVakt(t, EL_VENT_MS, "første tekst"); } sendBit(rest + " ", true); }
+      t.ko = t.ko.then((ws) => { if (ws && !t.stoppet) { try { ws.send(JSON.stringify({ text: "" })); } catch {} } return ws; });
+    };
     t.gemini = (u) => {
       if (t.stoppet || t.fikkLyd) return;
       if (t.feil) { sendLyd(u); return; }
