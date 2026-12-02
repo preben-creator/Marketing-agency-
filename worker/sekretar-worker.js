@@ -2859,20 +2859,36 @@ async function tlfSig(hemmelig, msg) {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(hemmelig), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+// Telefon: nummeret sekretæren skrev ned, rettet mot nummeret kunden ringer fra. Mangler det, eller ligner det
+// (de fleste sifrene er like), er det nesten alltid innringerens eget nummer hørt feil (simuleringen 2.12: 94821763 ble 94814167).
+// Er det et helt annet nummer, har kunden bedt om å bli ringt på et annet nummer.
+export function rettMobil(skrevet, fra) {
+  const d = String(skrevet || "").replace(/\D/g, "").replace(/^(0047|47)(?=\d{8}$)/, ""), f = String(fra || "").replace(/^\+47/, "");
+  if (!/^\d{8}$/.test(f)) return skrevet;
+  if (d.length !== 8) return fra;
+  let like = 0;
+  for (let i = 0; i < 8; i++) if (d[i] === f[i]) like++;
+  return like >= 4 ? fra : skrevet;
+}
 const tlfNrTekst = (nr) => { const d = String(nr || "").replace(/^\+47/, ""); return d.length === 8 ? `${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5)}` : ""; };
 
 export function telefonInstruksjoner(profil, direkte, venteliste, fra) {
   const nr = mobilnr(fra);
   const grunn = chatInstruksjoner(profil, false, direkte, venteliste)
-    .replace("Du svarer i chatten på nettsiden deres, døgnet rundt.", "Du svarer telefonen deres når de ikke kan ta den selv.");
+    .replace("Du svarer i chatten på nettsiden deres, døgnet rundt.", "Du svarer telefonen deres når de ikke kan ta den selv.")
+    // I telefonen går det galt når kunden skal si alt på én gang (simuleringen 2.12): én ting om gangen.
+    .replace("3. Spør om navn, mobilnummer og adressen i én setning.", "3. Spør om navnet. Spør så om adressen, og til slutt om dere kan ringe tilbake på nummeret de ringer fra. Én ting om gangen.")
+    .replace(" Hva er navnet ditt, mobilnummeret og adressen?»", " Hva er navnet ditt?»")
+    .replace("3. Når kunden har valgt tid: spør om navn, mobilnummer og adressen jobben gjelder.", "3. Når kunden har valgt tid: spør om navnet, så adressen jobben gjelder, og til slutt om dere kan ringe tilbake på nummeret de ringer fra. Én ting om gangen.");
   return grunn + `
 
 # Telefon (dette går foran «Stil» over)
 - Du snakker med kunden i telefonen. Svar muntlig og kort, én eller to setninger om gangen, og still ett spørsmål om gangen.
 - Ingen lister. Les aldri opp hele prislisten: nevn bare det kunden spør om, høyst to eller tre priser.
 - Si klokkeslett slik folk sier dem, for eksempel «halv elleve» eller «kvart over to».
-- ${nr ? `Kunden ringer fra ${tlfNrTekst(nr)}. Trenger du mobilnummeret, spør om du kan bruke nummeret de ringer fra. Sier de ja, bruk det.` : "Trenger du mobilnummeret, spør etter det."} Gjenta et nummer du har fått muntlig tilbake, to og to siffer, og la kunden bekrefte det.
-- Hørte du ikke noe sikkert, be kunden si det én gang til. Gjett aldri navn, nummer eller adresse.
+- ${nr ? `Vi har allerede nummeret kunden ringer fra. Les det aldri opp. Trenger du mobilnummeret, spør bare «Kan vi ringe deg på nummeret du ringer fra?». Sier de ja, skriv «innringer» i mobil-feltet. Gir de et annet nummer, gjenta det to og to siffer og la kunden bekrefte det.` : "Trenger du mobilnummeret, spør etter det. Gjenta det to og to siffer og la kunden bekrefte det."}
+- Hørte du ikke noe sikkert, be kunden si det én gang til (navn: be dem stave det; adresse: spør om gatenavn og husnummer). Gjett aldri navn, nummer eller adresse.
+- Spør aldri om det samme mer enn to ganger. Er du fortsatt usikker etter to forsøk, si «Takk, da noterer jeg det slik, så sjekker firmaet det når de ringer deg», skriv det du hørte med «(usikker)» bak, og gå videre.
 - Kunden får SMS med bekreftelse når en time er booket, så du trenger ikke lese opp lenker eller e-post.
 - Når kunden er ferdig: si en kort ha det, og bruk legg_paa. Legg aldri på midt i en samtale.`;
 }
@@ -2929,7 +2945,11 @@ async function telefonRute(request, env, ctx, url) {
     if (!CHAT_VERKTOY.some((v) => v.function.name === navn)) return json({ res: { feil: "Ukjent verktøy" } }, 200);
     const kx = { env, id, profil, chat: rensChat(chatRaw || {}), prov: false, cfg, direkte: cfg.kalender.pa, ctx, url, kilde: "telefon",
       varsler: [], handlinger: [], bookinger: [], beskjeder: [] };
-    const res = await chatVerktoy(navn, b.args && typeof b.args === "object" ? b.args : {}, kx);
+    const args = b.args && typeof b.args === "object" ? { ...b.args } : {};
+    // Telefon: sekretæren leser ikke opp innringerens nummer (modellen leste sifrene feil). «innringer», tomt eller uleselig = nummeret de ringer fra.
+    const fraNr = mobilnr(b.fra);
+    if (fraNr && ["send_timeforesporsel", "sett_pa_venteliste", "legg_igjen_beskjed"].includes(navn)) args.mobil = rettMobil(args.mobil, fraNr);
+    const res = await chatVerktoy(navn, args, kx);
     if (kx.varsler.length) await Promise.all(kx.varsler);
     return json({ res, bookinger: kx.bookinger, beskjeder: kx.beskjeder }, 200);
   }

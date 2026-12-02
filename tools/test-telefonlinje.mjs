@@ -24,7 +24,7 @@ await KV.put("chat:lia-frisor", JSON.stringify({ varselEpost: "lia@example.com" 
 
 const felles = { TWILIO_AUTH_TOKEN: "hemmelig", KUNDER: KV };
 const sekEnv = { ...felles, XAI_API_KEY: "x", ADMIN_KODE: "admin", VARSEL_EPOST: "preben@example.com" };
-const ringEnv = { ...felles, XAI_API_KEY: "x", TWILIO_ACCOUNT_SID: "AC", TELNYX_API_KEY: "k", TELNYX_CONNECTION_ID: "c",
+const ringEnv = { ...felles, HILSEN_VERN: "av", XAI_API_KEY: "x", TWILIO_ACCOUNT_SID: "AC", TELNYX_API_KEY: "k", TELNYX_CONNECTION_ID: "c",
   TELNYX_FROM: "+4756994025", VARSEL_EPOST: "preben@example.com", STILLE_MS: "60000" };
 const vent = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -152,7 +152,8 @@ await test("Petter svarer som kundens sekretær (instruksjoner, verktøy, hilsen
   const okt = xaiWs.ut.find((m) => m.type === "session.update").session;
   assert.match(okt.instructions, /Lia Frisør/);
   assert.match(okt.instructions, /# Telefon/);
-  assert.match(okt.instructions, /912 34 567/, "Petter vet hvilket nummer det ringes fra");
+  assert.match(okt.instructions, /nummeret kunden ringer fra\. Les det aldri opp/, "Petter vet at nummeret finnes, men leser det ikke opp");
+  assert.doesNotMatch(okt.instructions, /912 34 567/, "nummeret leses ikke opp (modellen leste sifrene feil)");
   assert.doesNotMatch(okt.instructions, /Orvelos demonummer|finn_firma/);
   const navn = okt.tools.map((t) => t.name);
   assert.deepEqual(navn.sort(), ["finn_ledige_tider", "legg_igjen_beskjed", "legg_paa", "send_timeforesporsel"]);
@@ -186,6 +187,21 @@ await test("send_timeforesporsel booker i kalenderen og varsler firmaet", async 
   assert.equal(timer[0].kilde, "telefon");
   const epost = kall.find((k) => /formsubmit|resend/.test(k.url) && /telefonen/.test(k.body || ""));
   assert.ok(epost, "firmaet får e-post om timen fra telefonen");
+});
+await test("«innringer» som mobilnummer blir nummeret kunden ringer fra", async () => {
+  kall.length = 0;
+  const r = await verktoy("legg_igjen_beskjed", { navn: "Kari", mobil: "innringer", beskjed: "Vil ha tilbud på farge" });
+  assert.ok(!r.feil, JSON.stringify(r));
+  const alt = JSON.stringify(kall) + JSON.stringify([...lager.values()]);
+  assert.match(alt, /91234567|912 ?34 ?567/, "beskjeden har innringerens nummer");
+  assert.doesNotMatch(alt, /innringer"/, "ordet «innringer» lagres ikke som nummer");
+});
+await test("Hørt nummer som ligner innringerens nummer, blir innringerens nummer; et helt annet nummer beholdes", async () => {
+  const { rettMobil } = await import("../worker/sekretar-worker.js");
+  assert.equal(rettMobil("94814167", "+4794821763"), "+4794821763");
+  assert.equal(rettMobil("948 28 653", "+4794827653"), "+4794827653");
+  assert.equal(rettMobil("41234567", "+4794827653"), "41234567");
+  assert.equal(rettMobil("innringer", "+4794827653"), "+4794827653");
 });
 await test("Ukjent verktøy kjøres ikke", async () => {
   const r = await verktoy("finn_firma", { navn: "Annen kunde" });
@@ -357,7 +373,7 @@ await test("Demo (Gemini): Petter er Puck, sier «god dag», og Eva (Aoede) tar 
     assert.match(oppsett.systemInstruction.parts[0].text, /Hils med «God dag!»/);
     assert.match(oppsett.systemInstruction.parts[0].text, /Murer: baderom.*fasadeoppussing/, "fagkunnskap for murer");
     assert.match(oppsett.systemInstruction.parts[0].text, /firmaet med nøyaktig det navnet de bekreftet/);
-    assert.match(oppsett.systemInstruction.parts[0].text, /ringer fra 987 65 400\. .*bruk dette nummeret/, "tilbyr nummeret de ringer fra");
+    assert.match(oppsett.systemInstruction.parts[0].text, /ringer fra \(987 65 400\)\. Les det aldri opp.*bruk dette nummeret/, "tilbyr nummeret de ringer fra");
     assert.match(oppsett.systemInstruction.parts[0].text, /Si aldri «okei»/);
     assert.match(oppsett.systemInstruction.parts[0].text, /uttales «Orvello»/);
     assert.match(oppsett.systemInstruction.parts[0].text, /Takk, da retter jeg det.*aldri den gamle/, "retter opplysninger kunden korrigerer");
@@ -603,8 +619,20 @@ await test("Demo (Gemini) med norsk lytting: OpenAI skriver ned talen, Gemini f�
     const tekst = petter.ut.filter((m) => m.clientContent).map((m) => m.clientContent.turns[0].parts[0].text);
     assert.ok(tekst.includes("Mannlig er fint. Jeg ringer fra Rørlegger Jensen."), "Gemini får teksten");
     assert.equal(geminiWs.length, 1, "bytter ikke til Eva");
+    // Teksting feilet for én replikk: Petter ber dem si det igjen i stedet for å bli stille.
+    lytter.emit({ type: "conversation.item.input_audio_transcription.failed", error: { message: "x" } });
+    await vent(10);
+    assert.ok(petter.ut.some((m) => m.clientContent && /hørte ikke hva innringeren sa/.test(m.clientContent.turns[0].parts[0].text)), "ber dem si det igjen");
+    // Lytteren faller ut midt i samtalen: ny lytter, og lyden går dit (før ble Petter døv).
+    lytter.close();
+    await vent(30);
+    assert.equal(openaiWs.length, 2, "kobler til lytteren på nytt");
+    tlf.emit({ event: "media", media: { track: "inbound", payload: "AAA=" } });
+    await vent(5);
+    assert.ok(openaiWs[1].ut.some((m) => m.type === "input_audio_buffer.append" && m.audio === "AAA="), "lyden går til den nye lytteren");
     tlf.close();
-    assert.ok(lytter.lukket, "lytteren lukkes når samtalen er slutt");
+    assert.ok(openaiWs[1].lukket, "lytteren lukkes når samtalen er slutt");
+    assert.equal(openaiWs.length, 2, "kobler ikke til på nytt etter at samtalen er slutt");
   } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; }
 });
 await test("Norsk lytting: «kvinnelig» bytter til Eva", async () => {
@@ -825,6 +853,39 @@ await test("ElevenLabs svarer aldri: Gemini-lyden spilles etter ventetiden, og g
     const epost = kall.filter((k) => /varsel|formsubmit|resend/.test(k.url)).map((k) => String(k.body)).join("\n");
     assert.ok(/ElevenLabs virket ikke/.test(epost), "grunnen står i samtaleloggen");
   } finally { delete ringEnv.ELEVENLABS_VENT_MS; delete ringEnv.ELEVENLABS_MAKS_MS; delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; }
+});
+
+await test("Hilsenen kan ikke avbrytes: «hallo?» mens Petter hilser kutter ikke spørsmålet, og teksten kommer etterpå", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.ELEVENLABS_API_KEY = "e"; delete ringEnv.HILSEN_VERN;
+  try {
+    const r = await twilioInn({ CallSid: "CAel5", From: "+4798765413", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; elSok.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAel5", streamSid: "MZI", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const petter = geminiWs[0], lytter = openaiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    const gLyd = Buffer.alloc(9600).toString("base64");
+    petter.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: gLyd } }] } } });
+    petter.emit({ serverContent: { outputTranscription: { text: "God dag! Vil du ha en mannlig eller kvinnelig sekretær? " } } });
+    await vent(10);
+    const el = elSok[0];
+    el.emit({ audio: "HILS" });
+    await vent(5);
+    const forTekst = petter.ut.length;
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Hallo?" });
+    await vent(10);
+    assert.ok(!tlf.ut.some((m) => m.event === "clear"), "hilsenen stoppes ikke");
+    assert.ok(!el.lukket, "ElevenLabs leser videre");
+    assert.equal(petter.ut.length, forTekst, "teksten holdes tilbake til hilsenen er laget");
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(20);
+    assert.ok(petter.ut.slice(forTekst).some((m) => JSON.stringify(m).includes("Hallo?")), "teksten sendes etter hilsenen");
+    tlf.close();
+  } finally { ringEnv.HILSEN_VERN = "av"; delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; }
 });
 
 console.log(`\n${feil ? feil + " feil" : "Alt OK"}`);

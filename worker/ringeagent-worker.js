@@ -88,6 +88,16 @@ function likt(a, b) {
 }
 
 // Godtar norske mobilnumre (4xx xx xxx / 9xx xx xxx), med eller uten +47.
+// Nummeret sekretæren skrev ned, rettet mot nummeret innringeren ringer fra (samme regel som i orvelo-sekretar):
+// mangler det eller ligner det (minst fire like siffer på samme plass), er det innringerens eget nummer hørt feil.
+export function rettMobil(skrevet, fra) {
+  const d = String(skrevet || "").replace(/\D/g, "").replace(/^(0047|47)(?=\d{8}$)/, ""), f = String(fra || "").replace(/^\+47/, "");
+  if (!/^\d{8}$/.test(f)) return skrevet;
+  if (d.length !== 8) return fra;
+  let like = 0;
+  for (let i = 0; i < 8; i++) if (d[i] === f[i]) like++;
+  return like >= 4 ? fra : skrevet;
+}
 export function normaliserNummer(input) {
   let s = String(input || "").replace(/[\s\-().]/g, "");
   if (s.startsWith("0047")) s = "+47" + s.slice(4);
@@ -344,12 +354,12 @@ Teksten under «Bedriften» er skrevet av ${p.kortnavn || p.navn} selv. Står de
 
 # Når noe haster
 ${befaring
-    ? "Lekkasje, vannskade, strømbrudd, gasslukt eller fare: Si FØRST det trygge rådet i én setning (for eksempel «Steng hovedkranen med en gang» eller «Slå av sikringen»), også om kunden bare spør når noen kan komme. Si så hva som skjer videre slik firmaet har beskrevet det (for eksempel at vakthavende ringer tilbake). Spør om navn, mobilnummer og adresse, gjenta nummeret, og bruk legg_igjen_beskjed med «HASTER:» først. Lov aldri et tidspunkt for oppmøte."
+    ? "Lekkasje, vannskade, strømbrudd, gasslukt eller fare: Si FØRST det trygge rådet i én setning (for eksempel «Steng hovedkranen med en gang» eller «Slå av sikringen»), også om kunden bare spør når noen kan komme. Si så hva som skjer videre slik firmaet har beskrevet det (for eksempel at vakthavende ringer tilbake). Spør så om navnet, deretter adressen, og til slutt om dere kan ringe tilbake på nummeret de ringer fra (én ting om gangen), og bruk legg_igjen_beskjed med «HASTER:» først. Lov aldri et tidspunkt for oppmøte."
     : "Sterke smerter, hevelse eller skade: følg firmaets egne regler for akutte saker. Ved hevelse med feber, pustevansker eller kraftig blødning: be personen ringe legevakten på 116 117 først, og si hvorfor. Nevn 113 bare som eget råd: «Ved livsfare, ring 113.» 113 er ikke legevakten. Si aldri hva det kan være (ingen diagnose). Tilby så det firmaet sier, eller send beskjed med «HASTER:» først."}
 
 # Slik ${befaring ? "booker du befaring" : "booker du time"}
 ${befaring
-    ? "Finn ut hva jobben gjelder og om noe haster (se over). Foreslå to av de ledige tidene, spør om navn, mobilnummer og adressen jobben gjelder, og bruk bestill_demo."
+    ? "Finn ut hva jobben gjelder og om noe haster (se over). Foreslå to av de ledige tidene, spør om navnet, så adressen jobben gjelder, og til slutt om dere kan ringe tilbake på nummeret de ringer fra (én ting om gangen), og bruk bestill_demo."
     : "Finn ut hva kunden vil ha, foreslå to av de ledige tidene, spør om fornavn og mobilnummer, og bruk bestill_demo. Ønsker kunden en bestemt ansatt, si at du noterer ønsket."}
 Spørsmål du ikke kan svare på, flytting og klager: spør om navn og nummer, bruk legg_igjen_beskjed og si at ${sted} ringer tilbake.
 Gi aldri andre priser enn prislisten, og lov aldri noe ${sted} ikke har sagt. Står noe ikke i prislisten, si at du ikke er sikker og tilby å sende spørsmålet videre. Ingen medisinske eller tekniske vurderinger.
@@ -405,7 +415,7 @@ export function innringInstruks(k = {}) {
 Du snakker norsk (bokmål), varmt og kort, maks to setninger om gangen. Si tydelig at du er en KI hvis noen spør.
 
 Noen har ringt Orvelos demonummer, trolig etter en e-post der vi skrev at vi har laget en KI-sekretær til firmaet deres.
-${nrTekst(k.til) ? `Innringeren ringer fra ${nrTekst(k.til)}. Når du (eller sekretæren du spiller) trenger telefonnummeret, spør «Kan vi ringe deg på nummeret du ringer fra?». Sier de ja eller «bruk dette nummeret», bruk det, og ikke be om nummeret på nytt.
+${nrTekst(k.til) ? `Vi har allerede nummeret innringeren ringer fra (${nrTekst(k.til)}). Les det aldri opp. Når du (eller sekretæren du spiller) trenger telefonnummeret, spør bare «Kan vi ringe deg på nummeret du ringer fra?». Sier de ja eller «bruk dette nummeret», skriv «innringer» som mobilnummer, og ikke be om nummeret på nytt.
 ` : ""}${valg}1. Spør hva firmaet deres heter («Hva heter firmaet ditt?»; ikke si «hvilket»). Gjenta navnet og be dem bekrefte, for eksempel «Murmester Hilleren, stemmer det?». Retter de deg, bruk rettelsen; er du fortsatt usikker, be dem stave det. Bruk så finn_firma med det bekreftede navnet. Sier navnet hva slags firma det er (murmester, rør, elektro, frisør …), vet du bransjen og skal ikke spørre om den.
 2. Finner du firmaet: følg instruksjonene i svaret fra verktøyet og spill sekretæren deres.
 3. Finner du flere: les opp valgene kort og spør hvilket. Bruk så finn_firma med det fulle navnet.
@@ -526,7 +536,7 @@ export const SPRAK_REGEL = `# Språk og uttale (gjelder hele samtalen)
 - Si aldri forkortelsen «KI» høyt (den blir uttalt feil). Si «digital sekretær» eller «sekretær med kunstig intelligens» i stedet for KI-sekretær, og «kunstig intelligens» i stedet for KI. Si «ha det» når dere avslutter.
 - Les tall, priser, klokkeslett, datoer og adresser på norsk. Telefonnummer leser du to og to siffer på norsk, for eksempel «fire-en, to-tre, to-fem, fem-sju».
 - Svar alltid på norsk, også om kunden bruker et engelsk ord eller du hører noe som ligner engelsk. Bare hvis kunden selv ber om engelsk, eller har snakket flere hele setninger på engelsk, kan du bytte til engelsk.
-- Når du trenger kontaktopplysninger: spør om én ting om gangen, og vent på svaret før du spør om neste. Først navnet. Så adressen; gjenta den og spør «Stemmer det?». Til slutt telefonnummeret: på telefon spør du bare om dere kan ringe tilbake på nummeret de ringer fra (les det opp to og to siffer); ellers spør du om nummeret. Spør aldri om navn, adresse og telefonnummer i samme setning.
+- Når du trenger kontaktopplysninger: spør om én ting om gangen, og vent på svaret før du spør om neste. Først navnet. Så adressen; gjenta den og spør «Stemmer det?». Til slutt telefonnummeret: på telefon spør du bare om dere kan ringe tilbake på nummeret de ringer fra (les det aldri opp); ellers spør du om nummeret. Spør aldri om det samme mer enn to ganger: er du fortsatt usikker, noter det du hørte med «(usikker)» bak og gå videre. Spør aldri om navn, adresse og telefonnummer i samme setning.
 - Retter innringeren noe du har sagt eller notert (navn, firmanavn, adresse, telefonnummer, dag, klokkeslett eller hva jobben gjelder): si «Takk, da retter jeg det» og gjenta den riktige opplysningen. Bruk bare den rettede opplysningen resten av samtalen og i oppsummeringen, aldri den gamle. Har du allerede sendt eller lagret noe med feil opplysning (en bestilling, en beskjed eller et notat), send det på nytt med riktige opplysninger og skriv at det erstatter det forrige.
 - Snakk i et litt raskt tempo med god flyt, men med varm, rolig og vennlig stemme, som en hyggelig norsk sekretær på telefon. Ikke dra ut ordene, og ikke ta pauser midt i setninger. Hold svarene korte: én til to setninger.
 - Sier innringeren «nei», «vent», «stopp» eller begynner å snakke mens du snakker: stopp med en gang og lytt. Ikke fortsett det du holdt på med; svar på det de sa.
@@ -834,8 +844,16 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   const avbrytMs = Number(env.AVBRYT_MS) || 160;
   let taleMs = 0;
   let lokalStopp = false; // vi stoppet lyden selv: dropp resten av dette svaret
+  // Hilsenen («… mannlig eller kvinnelig sekretær?») kan ikke avbrytes. Folk sier gjerne «hallo?» når de blir koblet
+  // til, og da ble hilsenen kuttet før spørsmålet kom (Preben 2.12). Vernet slipper når første replikk er ferdig spilt.
+  let forsteTurFerdig = false, hilsenVern = env.HILSEN_VERN !== "av";
+  const hilsenKo = []; // det innringeren sa mens Gemini ennå lagde hilsenen (ellers avbryter teksten hilsenen)
+  const vernHilsen = () => {
+    if (hilsenVern && forsteTurFerdig && !elOpptatt() && Date.now() >= lydSlutt) hilsenVern = false;
+    return hilsenVern;
+  };
   const sjekkAvbryt = (payload) => {
-    if (avslutter || Date.now() >= lydSlutt) { taleMs = 0; return; }
+    if (avslutter || Date.now() >= lydSlutt || vernHilsen()) { taleMs = 0; return; }
     const ms = avbrytLyd(payload, avbrytNiva);
     taleMs = ms.tale ? taleMs + ms.ms : Math.max(0, taleMs - ms.ms);
     if (taleMs >= avbrytMs) {
@@ -854,7 +872,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   // Norsk lytting (Preben 30.11): Gemini hører norsk telefonlyd dårlig. OpenAI gpt-4o-transcribe gjør talen om til
   // tekst, og Gemini får teksten og svarer med samme stemme. LYTTING=gemini gir den gamle måten (Gemini hører selv).
   const norskLytting = gemini && env.LYTTING !== "gemini" && !!env.OPENAI_API_KEY;
-  let lytter = null, lytterKlar = false, lytterFeil = false;
+  let lytter = null, lytterKlar = false, lytterFeil = false, lytterFerdig = false, lytterForsok = 0;
   const lytterVent = []; // lyd før lytteren er klar
   const tekstVent = []; // tekst fra innringeren mens Gemini-økten kobler til (stemmebytte)
   let geminiTekst = null; // gir teksten til den aktive Gemini-økten
@@ -907,6 +925,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     else if (callSid) await twilio(env, `Calls/${callSid}.json`, { Status: "completed" });
     try { tlfWs.close(1000, "ferdig"); } catch {}
     try { xai && xai.close(1000, "ferdig"); } catch {}
+    lytterFerdig = true;
     try { lytter && lytter.close(1000, "ferdig"); } catch {}
   }
 
@@ -980,6 +999,8 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       if (await byttStemme(til)) return { byttet: true };
       return { ok: false, info: "Stemmen kunne ikke byttes akkurat nå. Beklag kort og fortsett selv." };
     }
+    // Sekretæren leser ikke opp innringerens nummer (modellen leste sifrene feil): «innringer» eller tomt = nummeret de ringer fra.
+    if ((navn === "bestill_demo" || navn === "legg_igjen_beskjed") && normaliserNummer(kunde.til)) args.mobil = rettMobil(args.mobil, normaliserNummer(kunde.til));
     if (navn === "bestill_demo") {
       demoHendelser.push(`Demo-bestilling: ${[args.hva, args.dag, args.klokkeslett, args.navn, args.mobil, args.adresse].filter(Boolean).join(" · ")}`);
       return { ok: true, info: "Bestilt i demoen. Si at kunden får en SMS med bekreftelse (i demoen sendes den ikke)." };
@@ -1027,11 +1048,12 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       lytter.addEventListener("message", (m) => {
         let e;
         try { e = JSON.parse(m.data); } catch { return; }
+        if (env.LYTT_DEBUG) console.log("LYTT", e.type, e.transcript || (e.error && e.error.message) || "");
         if (e.type === "input_audio_buffer.speech_started") {
           // Innringeren begynner å snakke: stopp Petter med en gang (resten av svaret droppes).
           sisteAktivitet = Date.now();
           spurtOmTilstede = false;
-          if (env.AVBRYT !== "av" && (Date.now() < lydSlutt || elOpptatt())) { lokalStopp = true; avbrutt = true; stoppLyd(); }
+          if (env.AVBRYT !== "av" && !vernHilsen() && (Date.now() < lydSlutt || elOpptatt())) { lokalStopp = true; avbrutt = true; stoppLyd(); }
           return;
         }
         if (e.type === "conversation.item.input_audio_transcription.completed") {
@@ -1040,9 +1062,24 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           if (geminiTekst && geminiKlar) geminiTekst(t); else tekstVent.push(t);
           return;
         }
+        if (e.type === "conversation.item.input_audio_transcription.failed") {
+          // Det innringeren sa ble ikke tekstet: be dem si det igjen i stedet for å bli stille (da spurte Petter «Er du fortsatt der?»).
+          console.log("Lytter-feil: teksting feilet", JSON.stringify(e.error || e).slice(0, 200));
+          if (geminiTekst && geminiKlar) geminiTekst("(Du hørte ikke hva innringeren sa. Be dem kort si det én gang til.)");
+          return;
+        }
         if (e.type === "error") console.log("Lytter-feil", JSON.stringify(e).slice(0, 300));
       });
-      lytter.addEventListener("close", () => { lytterKlar = false; });
+      const denne = lytter;
+      lytter.addEventListener("close", (c) => {
+        if (lytter !== denne) return;
+        lytterKlar = false;
+        if (lytterFerdig) return;
+        // Lytteren falt ut midt i samtalen: koble til på nytt, ellers ble Petter døv resten av samtalen.
+        console.log("Lytter-feil: lytteren stengte", c && c.code, c && c.reason);
+        if (lytterForsok++ < 3) startLytting();
+        else { lytterFeil = true; console.log("Lytter-feil: Gemini hører selv resten av samtalen"); }
+      });
       lytterKlar = true;
       while (lytterVent.length) tilLytter(lytterVent.shift());
     } catch (e) {
@@ -1384,13 +1421,15 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     const loggAda = () => {
       if (/[\p{L}\d]/u.test(utTekst)) {
         logg.push(`[${tid()}] ${kunde.agent || "Petter"}: ${utTekst.trim()}${avbrutt ? " (avbrutt)" : ""}`);
-        if (lytterKlar) { try { lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde, utTekst.trim()) })); } catch {} }
+        if (lytterKlar && env.LYTT_OPPDATER !== "av") { try { lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde, utTekst.trim()) })); } catch {} }
       }
       utTekst = ""; avbrutt = false;
     };
     // Norsk lytting: teksten fra lytteren blir innringerens replikk.
     const tekstInn = async (tekst) => {
+      if (env.LYTT_DEBUG) console.log("TEKSTINN", ws !== xai ? "feil-okt" : "", hilsenVern && !forsteTurFerdig ? "i-ko" : "", tekst);
       if (ws !== xai) return;
+      if (hilsenVern && !forsteTurFerdig) { hilsenKo.push(tekst); return; }
       innTekst += (innTekst ? " " : "") + tekst;
       uloggetKunde = innTekst;
       venterSvarFra = Date.now(); dyttet = false;
@@ -1462,8 +1501,10 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           if (!lokalStopp && nyTur()) tur.tekst(sc.outputTranscription.text);
         }
         if (sc.turnComplete) {
+          forsteTurFerdig = true;
           if (tur) { tur.avslutt(); tur = null; }
           lokalStopp = false; if (await sjekkStemmevalg()) return; loggKunde(); loggAda();
+          for (const t of hilsenKo.splice(0)) await tekstInn(t);
         }
         return;
       }
@@ -1539,6 +1580,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   tlfWs.addEventListener("close", async () => {
     clearInterval(stilleSjekk);
     try { xai && xai.close(1000, "lagt på"); } catch {}
+    lytterFerdig = true;
     try { lytter && lytter.close(1000, "lagt på"); } catch {}
     await rapportNaa();
   });

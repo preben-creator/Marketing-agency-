@@ -1,0 +1,1152 @@
+{
+ "demo-rorlegger": {
+  "navn": "Lia Rør AS",
+  "kortnavn": "Lia Rør",
+  "bransje": "rørleggerfirma",
+  "type": "befaring",
+  "sted": "firmaet",
+  "adresse": "Bergen",
+  "omraade": "Bergen, Askøy og Os",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent hverdager fra sju til fire, fredag til tre. Døgnvakt for akutte lekkasjer og vannskader hele døgnet, alle dager, også kveld og helg.",
+  "ansatte": [
+   "Kjetil",
+   "Anders"
+  ],
+  "tjenester": [
+   [
+    "Akutt",
+    [
+     [
+      "Lekkasje / vannskade (døgnvakt)",
+      "utrykning fra 1 950 kr",
+      60
+     ],
+     [
+      "Tett avløp",
+      "fra 1 490 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bad og kjøkken",
+    [
+     [
+      "Nytt bad, befaring og tilbud",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Bytte toalett",
+      "fra 4 900 kr",
+      120
+     ],
+     [
+      "Bytte blandebatteri",
+      "fra 1 900 kr",
+      60
+     ],
+     [
+      "Kjøkken: oppvaskmaskin og vask",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Varme og vann",
+    [
+     [
+      "Bytte varmtvannsbereder",
+      "fra 14 900 kr",
+      180
+     ],
+     [
+      "Vannbåren varme / varmepumpe",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Service og kontroll",
+      "fra 1 290 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (lekkasje, vannskade, tett avløp som renner over, ingen vann): døgnvakten gjelder hele døgnet alle dager, også i kveld, i natt og i helgen. Si aldri at firmaet har stengt eller at de må vente til i morgen, og ikke bruk ledige tider for akutte saker. Be kunden stenge hovedkranen hvis vann renner, ta navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med ordet AKUTT først. Si så at vakthavende rørlegger ringer tilbake innen 15 minutter. Utrykning koster fra 1 950 kroner. Vanlige jobber (bad, bereder, service) bookes som befaring i åpningstiden. Lia Rør er godkjent våtromsbedrift og gir fem års garanti på arbeid. De tar ikke jobber med gass. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Lia Rør",
+   "varmtvannsbereder",
+   "blandebatteri",
+   "våtrom",
+   "hovedkran",
+   "Kjetil",
+   "Anders"
+  ],
+  "usikkert": [],
+  "kalender": false
+ },
+ "demo-frisor": {
+  "navn": "Lia Frisør",
+  "kortnavn": "Lia Frisør",
+  "bransje": "frisørsalong",
+  "type": "time",
+  "sted": "salongen",
+  "adresse": "Bergen sentrum",
+  "omraade": "Bergen",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "09:00",
+    "17:00"
+   ],
+   "2": [
+    "09:00",
+    "17:00"
+   ],
+   "3": [
+    "09:00",
+    "19:00"
+   ],
+   "4": [
+    "09:00",
+    "19:00"
+   ],
+   "5": [
+    "09:00",
+    "17:00"
+   ],
+   "6": [
+    "10:00",
+    "15:00"
+   ]
+  },
+  "apentTekst": "Mandag, tirsdag og fredag ni til fem, onsdag og torsdag ni til sju, og lørdag ti til tre.",
+  "ansatte": [
+   "Mona",
+   "Sara",
+   "Emil"
+  ],
+  "tjenester": [
+   [
+    "Klipp",
+    [
+     [
+      "Dameklipp",
+      "fra 690 kr",
+      45
+     ],
+     [
+      "Herreklipp",
+      "fra 450 kr",
+      30
+     ],
+     [
+      "Barneklipp under 12 år",
+      "fra 350 kr",
+      30
+     ],
+     [
+      "Skjeggtrim",
+      "250 kr",
+      15
+     ]
+    ]
+   ],
+   [
+    "Farge",
+    [
+     [
+      "Farge hele håret",
+      "fra 1 290 kr",
+      90
+     ],
+     [
+      "Striper / folie",
+      "fra 1 490 kr",
+      120
+     ],
+     [
+      "Balayage",
+      "fra 2 190 kr",
+      150
+     ],
+     [
+      "Ettervekst",
+      "fra 990 kr",
+      75
+     ]
+    ]
+   ],
+   [
+    "Annet",
+    [
+     [
+      "Vask og føn",
+      "390 kr",
+      30
+     ],
+     [
+      "Oppsett / festfrisyre",
+      "fra 790 kr",
+      60
+     ],
+     [
+      "Brynsfarge og forming",
+      "290 kr",
+      30
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Kunden kan ønske en bestemt frisør (Mona, Sara eller Emil). Avbestilling må skje senest 24 timer før, ellers kan timen bli fakturert. Salongen selger hårprodukter fra Olaplex og Maria Nila. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Lia Frisør",
+   "balayage",
+   "Olaplex",
+   "Maria Nila",
+   "Mona",
+   "Sara",
+   "Emil"
+  ],
+  "usikkert": [],
+  "kalender": true
+ },
+ "demo-tannlege": {
+  "navn": "Lia Tannklinikk",
+  "kortnavn": "Lia Tannklinikk",
+  "bransje": "tannklinikk",
+  "type": "time",
+  "sted": "klinikken",
+  "adresse": "Bergen sentrum",
+  "omraade": "Bergen",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "18:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "18:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Mandag og onsdag åtte til fire, tirsdag og torsdag åtte til seks, og fredag åtte til tre.",
+  "ansatte": [
+   "Ingrid",
+   "Henrik",
+   "Line"
+  ],
+  "tjenester": [
+   [
+    "Undersøkelse",
+    [
+     [
+      "Undersøkelse og røntgen",
+      "fra 890 kr",
+      45
+     ],
+     [
+      "Tannrens hos tannpleier",
+      "fra 790 kr",
+      45
+     ],
+     [
+      "Ny pasient, første time",
+      "fra 990 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Behandling",
+    [
+     [
+      "Fylling",
+      "fra 1 190 kr",
+      45
+     ],
+     [
+      "Rotfylling",
+      "fra 4 900 kr",
+      90
+     ],
+     [
+      "Trekking av tann",
+      "fra 1 490 kr",
+      45
+     ],
+     [
+      "Krone",
+      "fra 7 900 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Akutt og estetikk",
+    [
+     [
+      "Akutt tannpine, øyeblikkelig hjelp",
+      "fra 990 kr",
+      30
+     ],
+     [
+      "Tannbleking",
+      "fra 3 490 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Ingrid og Henrik er tannleger, Line er tannpleier. Ved akutt tannpine prøver klinikken å gi time samme dag, og sekretæren skal tilby første ledige akutt-time. Sekretæren gir aldri medisinske råd utover å anbefale vanlige smertestillende fra apoteket og å ringe legevakt ved hevelse og feber. Avbestilling senest 24 timer før. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Lia Tannklinikk",
+   "rotfylling",
+   "tannpleier",
+   "røntgen",
+   "krone",
+   "Ingrid",
+   "Henrik",
+   "Line"
+  ],
+  "usikkert": [],
+  "kalender": true
+ },
+ "sim-elektriker": {
+  "navn": "Vest Elektro AS",
+  "kortnavn": "Vest Elektro",
+  "bransje": "elektrikerfirma",
+  "type": "befaring",
+  "sted": "hos kunden",
+  "adresse": "Fyllingsdalen, Bergen",
+  "omraade": "Bergen, Fana, Laksevåg og Sotra",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent mandag til fredag fra halv åtte til fire, fredag til tre. Vakttjeneste for strømbrudd og akutte feil utenom åpningstid, også kveld og helg.",
+  "ansatte": [
+   "Sondre",
+   "Marius",
+   "Elin"
+  ],
+  "tjenester": [
+   [
+    "Akutt hjelp",
+    [
+     [
+      "Strømbrudd/feil på sikring (døgnvakt)",
+      "utrykning fra 2 100 kr",
+      60
+     ],
+     [
+      "Jordfeil / brent lukt",
+      "fra 1 800 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bolig og oppgradering",
+    [
+     [
+      "El-sjekk bolig, befaring og rapport",
+      "fra 1 490 kr",
+      75
+     ],
+     [
+      "Montere stikkontakt",
+      "fra 1 200 kr",
+      45
+     ],
+     [
+      "Bytte sikring til automatsikring",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Montere dimmer",
+      "fra 990 kr",
+      45
+     ]
+    ]
+   ],
+   [
+    "Lys og varme",
+    [
+     [
+      "Montere panelovn",
+      "fra 1 150 kr",
+      45
+     ],
+     [
+      "Bytte taklampe",
+      "fra 990 kr",
+      30
+     ],
+     [
+      "Installere utelampe",
+      "fra 1 250 kr",
+      45
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (strømbrudd i hele huset, brent lukt fra sikringsskap, jordfeil, varmgang): Vest Elektro har døgnvakt og rykker ut utenom åpningstid, alle dager, også kveld og helg. For akutte saker: be kunden slå av hovedsikringen hvis mulig, og noter navn, mobilnummer og adresse. Bruk legg_igjen_beskjed med AKUTT først, og si at vakthavende elektriker ringer tilbake innen 15 minutter. Utrykning koster fra 2 100 kroner. Vanlige jobber og el-sjekk kan bookes i åpningstiden. Vest Elektro gir fem års garanti på arbeid. De monterer ikke solcelleanlegg og tar ikke jobber med høyspent. Dette er et demofirma som Orvelo bruker for å demonstrere KI-sekretærens funksjoner.",
+  "stikkord": [
+   "Vest Elektro",
+   "elektriker",
+   "strømbrudd",
+   "jordfeil",
+   "Fyllingsdalen",
+   "Sondre",
+   "Marius",
+   "Elin"
+  ],
+  "usikkert": [],
+  "kalender": false
+ },
+ "sim-tomrer": {
+  "navn": "Vestlandet Bygg og Snekker AS",
+  "kortnavn": "Vestlandet Bygg",
+  "bransje": "tømrer/snekkerfirma",
+  "type": "befaring",
+  "sted": "hos kunden",
+  "adresse": "Kokstadvegen 55, 5257 Kokstad",
+  "omraade": "Bergen, Sotra og omegn",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Åpent mandag til torsdag fra 07:30 til 16:00, fredag til 15:00. Lørdager og søndager stengt. For akutte skader etter storm eller innbrudd kan vi rykke ut på kveldstid ved kapasitet – ring oss alltid først.",
+  "ansatte": [
+   "Martin",
+   "Jonas",
+   "Eirik"
+  ],
+  "tjenester": [
+   [
+    "Akutt",
+    [
+     [
+      "Sikring av bygg etter skade (storm, innbrudd)",
+      "utrykning fra 2 100 kr",
+      60
+     ],
+     [
+      "Tetting av taklekkasje midlertidig",
+      "fra 1 750 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Rehabilitering og tilbygg",
+    [
+     [
+      "Gratis befaring – oppussing av bolig",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Bytte vindu eller dør",
+      "fra 6 900 kr inkl. montering",
+      120
+     ],
+     [
+      "Oppføring av tilbygg",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Småjobber og vedlikehold",
+    [
+     [
+      "Montering av terrasse/balkong",
+      "fra 15 000 kr",
+      240
+     ],
+     [
+      "Legge nytt gulv (parkett/laminat)",
+      "fra 390 kr pr. m²",
+      120
+     ],
+     [
+      "Bytte kledning",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (stormskade, innbrudd, taklekkasje): Utrykning utenom åpningstid kun ved kapasitet og kun for skadebegrensning. Ta alltid navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med AKUTT først. Si at vi ringer tilbake så raskt vi kan, vanligvis innen 30 minutter ved akutte saker. For øvrige oppdrag, book befaring i åpningstiden. Vi tilbyr fem års garanti på utført arbeid. Vi gjør ikke elektriske arbeider, VVS eller asbest-sanering. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Vestlandet Bygg",
+   "tømrer",
+   "snekker",
+   "rehabilitering",
+   "tilbygg",
+   "stormskade",
+   "Martin",
+   "Jonas",
+   "Eirik"
+  ],
+  "usikkert": [],
+  "kalender": false
+ },
+ "sim-maler": {
+  "navn": "Bergensfarger Malerservice AS",
+  "kortnavn": "Bergensfarger",
+  "bransje": "malerfirma",
+  "type": "befaring",
+  "sted": "hos kunden",
+  "adresse": "Slettebakksveien 83, 5093 Bergen",
+  "omraade": "Bergen, Fana, Laksevåg og omegn",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra 08 til 16, fredag til 15. Akutt utvendig skade (f.eks. vanninntrengning) besvares også utenom åpningstid – legg igjen beskjed så tar vi kontakt.",
+  "ansatte": [
+   "Rune",
+   "Silje",
+   "Tarjei"
+  ],
+  "tjenester": [
+   [
+    "Innendørs maling",
+    [
+     [
+      "Maling av stue eller oppholdsrom",
+      "fra 3 900 kr per rom",
+      240
+     ],
+     [
+      "Sparkling og grunning",
+      "fra 1 500 kr per rom",
+      90
+     ],
+     [
+      "Maling av tak",
+      "fra 1 900 kr per rom",
+      120
+     ]
+    ]
+   ],
+   [
+    "Utvendig arbeid",
+    [
+     [
+      "Fasademaling (trehus)",
+      "befaring og tilbud",
+      60
+     ],
+     [
+      "Beising av terrasse",
+      "fra 2 500 kr",
+      120
+     ],
+     [
+      "Vask og klargjøring fasade",
+      "fra 1 200 kr",
+      90
+     ]
+    ]
+   ],
+   [
+    "Spesialtjenester",
+    [
+     [
+      "Tapetsering",
+      "fra 2 900 kr per rom",
+      150
+     ],
+     [
+      "Fjerning av gammel tapet",
+      "fra 1 200 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "For akutte saker utendørs (f.eks. vanninntrengning ved ødelagt maling eller hull i fasade): Kunden kan legge igjen beskjed utenom åpningstid, og vi ringer tilbake så snart som mulig. Vi tar ikke oppdrag med asbest eller høyblokker over 5 etasjer. Bergensfarger gir to års garanti på utført arbeid og bruker kun miljøvennlige malingsprodukter. Dette er et demofirma brukt av Orvelo for å vise KI-sekretæren.",
+  "stikkord": [
+   "Bergensfarger",
+   "malerfirma",
+   "maling",
+   "fasade",
+   "Rune",
+   "Silje",
+   "Tarjei",
+   "Bergen"
+  ],
+  "usikkert": [],
+  "kalender": false
+ },
+ "sim-taktekker": {
+  "navn": "Vestland Tak og Blikk AS",
+  "kortnavn": "Vestland Tak",
+  "bransje": "taktekkerfirma",
+  "type": "befaring",
+  "sted": "hos kunden",
+  "adresse": "Kokstadvegen 35, 5257 Kokstad",
+  "omraade": "Bergen, Sotra og Fana",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret er åpent mandag til torsdag 8–16, fredag til 15. For akutte taklekkasjer har vi vakttelefon og kan rykke ut utenom åpningstid, også i helg og kveld.",
+  "ansatte": [
+   "Marius",
+   "Sindre",
+   "Elise"
+  ],
+  "tjenester": [
+   [
+    "Akutt og reparasjon",
+    [
+     [
+      "Tettlekkasje / nødreparasjon",
+      "utrykning fra 2 200 kr",
+      60
+     ],
+     [
+      "Skade etter uvær",
+      "fra 1 800 kr",
+      90
+     ]
+    ]
+   ],
+   [
+    "Takservice og vedlikehold",
+    [
+     [
+      "Gratis taksjekk/befaring",
+      "gratis befaring",
+      45
+     ],
+     [
+      "Rens av takrenner",
+      "fra 1 400 kr",
+      60
+     ],
+     [
+      "Reparasjon av takstein",
+      "fra 2 900 kr",
+      90
+     ]
+    ]
+   ],
+   [
+    "Nytt tak og blikkarbeid",
+    [
+     [
+      "Nytt tak (tilbud etter befaring)",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Montering av snøfangere",
+      "fra 3 500 kr",
+      90
+     ],
+     [
+      "Blikkarbeid rundt pipe",
+      "fra 2 700 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (taklekkasje, innsig av vann, takstein/blikk løsnet, skade etter storm): Vi har vakttelefon hele døgnet for akutte saker, også kveld, natt og helg. Si ikke at firmaet har stengt ved akutt henvendelse, og bruk ikke vanlig booking for slike saker. Be kunden sikre området og unngå å gå på taket selv. Ta navn, mobilnummer og adresse, bruk legg_igjen_beskjed med ordet AKUTT først. Taktekker ringer tilbake innen 20 minutter. Utrykning koster fra 2 200 kr. Vanlige jobber (nytt tak, vedlikehold, tilbud) bookes som befaring i åpningstiden. Vestland Tak er godkjent takentreprenør og gir ti års garanti på nytt tak. Vi utfører ikke arbeider på stråtak eller asbest. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Vestland Tak",
+   "takreparasjon",
+   "lekkasje",
+   "blikkarbeid",
+   "Marius",
+   "Sindre",
+   "Elise",
+   "Fana",
+   "Sotra"
+  ],
+  "usikkert": [],
+  "kalender": false
+ },
+ "sim-lasesmed": {
+  "navn": "Vestlås Bergen AS",
+  "kortnavn": "Vestlås",
+  "bransje": "låsesmedfirma",
+  "type": "befaring",
+  "sted": "hos kunden",
+  "adresse": "Kanalveien 23, 5068 Bergen",
+  "omraade": "Bergen, Fana, Sotra, Åsane og omegn",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Telefon og kontor er åpent hverdager fra åtte til fire, fredag til tre. Utrykning for akutte låsproblemer tilbys hele døgnet, også kveld, natt og helg.",
+  "ansatte": [
+   "Eirik",
+   "Sondre",
+   "Marte"
+  ],
+  "tjenester": [
+   [
+    "Akutt låsservice",
+    [
+     [
+      "Utrykning ved låst ute",
+      "fra 1 690 kr",
+      45
+     ],
+     [
+      "Bytte av ødelagt lås (akutt)",
+      "fra 2 200 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Lås og beslag hjemme",
+    [
+     [
+      "Montering av ny ytterdørslås",
+      "fra 2 400 kr",
+      90
+     ],
+     [
+      "Ekstra sikkerhetslås",
+      "fra 1 800 kr",
+      75
+     ],
+     [
+      "Nøkkelkopiering hjemme",
+      "fra 490 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Næring og adgang",
+    [
+     [
+      "Adgangskontroll, befaring og tilbud",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Reparasjon av låssystemer",
+      "pris etter avtale",
+      60
+     ],
+     [
+      "Serviceavtale bedrift",
+      "pris på forespørsel",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT: Ved låst ute, mistet nøkkel, ødelagt lås eller innbrudd tilbyr Vestlås døgnvakt hele året, også kveld, natt og helg. Akutte saker prioriteres, og utrykning skjer normalt innen 30 minutter i Bergen sentrum. For akutte henvendelser: be kunden oppgi navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med AKUTT foran beskjeden. En låsesmed ringer tilbake straks. Utrykning koster fra 1 690 kr, tillegg på kveld/helg/natt. Vanlige jobber (montering, service, adgangskontroll) avtales i åpningstiden. Vestlås gir to års garanti på alt arbeid. De utfører ikke bilåpning eller reparasjon av elektroniske bilnøkler. Dette er et demofirma brukt av Orvelo for å vise KI-sekretær.",
+  "stikkord": [
+   "Vestlås",
+   "låsesmed Bergen",
+   "låsservice",
+   "Eirik",
+   "Sondre",
+   "Marte",
+   "akutt lås",
+   "døgnvakt"
+  ],
+  "usikkert": [],
+  "kalender": false
+ },
+ "sim-bilverksted": {
+  "navn": "FjordBil Bergen AS",
+  "kortnavn": "FjordBil",
+  "bransje": "bilverksted",
+  "type": "time",
+  "sted": "verkstedet",
+  "adresse": "Sandbrekketoppen 30, 5224 Nesttun",
+  "omraade": "Bergen og omegn",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Verkstedet har åpent mandag til torsdag 08–16, fredag 08–15. Ikke åpent i helger. Akutte startproblemer kan meldes inn på dagtid – vi hjelper så raskt vi kan innen åpningstid.",
+  "ansatte": [
+   "Maria",
+   "Rune",
+   "Stian"
+  ],
+  "tjenester": [
+   [
+    "Service og vedlikehold",
+    [
+     [
+      "Oljeskift og filterskift",
+      "fra 1 290 kr",
+      60
+     ],
+     [
+      "Årlig service (inkl. kontroll)",
+      "fra 2 490 kr",
+      90
+     ],
+     [
+      "Bremsekontroll og skifte",
+      "fra 1 990 kr",
+      90
+     ]
+    ]
+   ],
+   [
+    "Feilsøking og reparasjon",
+    [
+     [
+      "Diagnose/feilkodelesing",
+      "fra 790 kr",
+      30
+     ],
+     [
+      "Bytte av startmotor",
+      "fra 3 900 kr",
+      120
+     ],
+     [
+      "Bytte batteri (personbil)",
+      "fra 1 400 kr",
+      45
+     ]
+    ]
+   ],
+   [
+    "Dekk og hjul",
+    [
+     [
+      "Dekkhotell (lagring og omlegg)",
+      "fra 1 200 kr/sesong",
+      30
+     ],
+     [
+      "Hjulskift (sommer/vinter)",
+      "fra 490 kr",
+      30
+     ],
+     [
+      "Avbalansering av hjul",
+      "fra 390 kr",
+      30
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Vi tar imot bestilling for ordinær service, EU-kontroll og reparasjoner på personbil og varebil. Akutte problemer (for eksempel startvansker eller varsellamper) prioriteres innenfor åpningstid – vi har ikke døgnvakt. Vi utfører ikke karosseri- eller lakkarbeid, og tar ikke på oss bobil, tunge kjøretøy eller veteranbil. FjordBil har kvalifiserte bilmekanikere og gir to års garanti på utført arbeid og deler. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "FjordBil",
+   "bilverksted",
+   "oljeskift",
+   "service",
+   "dekkhotell",
+   "Maria",
+   "Rune",
+   "Stian",
+   "Nesttun",
+   "Bergen"
+  ],
+  "usikkert": [],
+  "kalender": true
+ },
+ "sim-renhold": {
+  "navn": "Regn Renhold AS",
+  "kortnavn": "Regn Renhold",
+  "bransje": "renholdsfirma",
+  "type": "befaring",
+  "sted": "hjemme hos kunden",
+  "adresse": "Fjøsangerveien 72, 5068 Bergen",
+  "omraade": "Bergen, Fana, Laksevåg, Arna og omegn",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent mandag til torsdag fra åtte til fire, fredag til tre. Vakttelefon for akutt renhold etter vannlekkasje eller brann hverdager klokken åtte til seksten. Ingen vakt i helg.",
+  "ansatte": [
+   "Ingrid",
+   "Nora",
+   "Mateusz"
+  ],
+  "tjenester": [
+   [
+    "Privat renhold",
+    [
+     [
+      "Hovedrengjøring bolig",
+      "fra 1 690 kr",
+      180
+     ],
+     [
+      "Flyttevask med garanti",
+      "fra 2 990 kr",
+      240
+     ],
+     [
+      "Vindusvask (inntil 15 vinduer)",
+      "fra 950 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bedriftsrenhold",
+    [
+     [
+      "Kontorvask (fast avtale)",
+      "pris etter avtale",
+      60
+     ],
+     [
+      "Daglig renhold (bedrift)",
+      "fra 1 250 kr",
+      90
+     ],
+     [
+      "Byggrenhold etter oppussing",
+      "pris etter befaring",
+      120
+     ]
+    ]
+   ],
+   [
+    "Akutt og spesial",
+    [
+     [
+      "Akutt renhold etter vannlekkasje",
+      "utrykning fra 1 950 kr",
+      90
+     ],
+     [
+      "Renhold etter brann/skade",
+      "pris etter befaring",
+      120
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT: For akutt renhold etter vannskade eller brann, kontakt vakttelefonen i åpningstiden. Ingen døgnvakt i helger eller på natt. Ved akutte saker: noter navn, mobil og adresse, og bruk legg_igjen_beskjed med AKUTT først. Pris for utrykning starter på 1 950 kroner. Regn Renhold tar ikke oppdrag med farlig avfall, asbest, muggfjerning eller skadedyr. Alle flyttevask har fornøydgaranti (gratis utbedring innen 48 timer). For faste bedriftskunder tilbys egen kontaktperson. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Regn Renhold",
+   "flyttevask",
+   "hovedrengjøring",
+   "vindusvask",
+   "Bergen renhold",
+   "akutt renhold",
+   "Ingrid",
+   "Nora",
+   "Mateusz"
+  ],
+  "usikkert": [],
+  "kalender": false
+ }
+}
