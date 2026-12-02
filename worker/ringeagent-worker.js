@@ -862,7 +862,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   // Norsk lytting (Preben 30.11): Gemini hører norsk telefonlyd dårlig. OpenAI gpt-4o-transcribe gjør talen om til
   // tekst, og Gemini får teksten og svarer med samme stemme. LYTTING=gemini gir den gamle måten (Gemini hører selv).
   const norskLytting = gemini && env.LYTTING !== "gemini" && !!env.OPENAI_API_KEY;
-  let lytter = null, lytterKlar = false, lytterFeil = false;
+  let lytter = null, lytterKlar = false, lytterFeil = false, lytterFerdig = false, lytterForsok = 0;
   const lytterVent = []; // lyd før lytteren er klar
   const tekstVent = []; // tekst fra innringeren mens Gemini-økten kobler til (stemmebytte)
   let geminiTekst = null; // gir teksten til den aktive Gemini-økten
@@ -915,6 +915,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     else if (callSid) await twilio(env, `Calls/${callSid}.json`, { Status: "completed" });
     try { tlfWs.close(1000, "ferdig"); } catch {}
     try { xai && xai.close(1000, "ferdig"); } catch {}
+    lytterFerdig = true;
     try { lytter && lytter.close(1000, "ferdig"); } catch {}
   }
 
@@ -1051,9 +1052,24 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           if (geminiTekst && geminiKlar) geminiTekst(t); else tekstVent.push(t);
           return;
         }
+        if (e.type === "conversation.item.input_audio_transcription.failed") {
+          // Det innringeren sa ble ikke tekstet: be dem si det igjen i stedet for å bli stille (da spurte Petter «Er du fortsatt der?»).
+          console.log("Lytter-feil: teksting feilet", JSON.stringify(e.error || e).slice(0, 200));
+          if (geminiTekst && geminiKlar) geminiTekst("(Du hørte ikke hva innringeren sa. Be dem kort si det én gang til.)");
+          return;
+        }
         if (e.type === "error") console.log("Lytter-feil", JSON.stringify(e).slice(0, 300));
       });
-      lytter.addEventListener("close", () => { lytterKlar = false; });
+      const denne = lytter;
+      lytter.addEventListener("close", (c) => {
+        if (lytter !== denne) return;
+        lytterKlar = false;
+        if (lytterFerdig) return;
+        // Lytteren falt ut midt i samtalen: koble til på nytt, ellers ble Petter døv resten av samtalen.
+        console.log("Lytter-feil: lytteren stengte", c && c.code, c && c.reason);
+        if (lytterForsok++ < 3) startLytting();
+        else { lytterFeil = true; console.log("Lytter-feil: Gemini hører selv resten av samtalen"); }
+      });
       lytterKlar = true;
       while (lytterVent.length) tilLytter(lytterVent.shift());
     } catch (e) {
@@ -1553,6 +1569,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   tlfWs.addEventListener("close", async () => {
     clearInterval(stilleSjekk);
     try { xai && xai.close(1000, "lagt på"); } catch {}
+    lytterFerdig = true;
     try { lytter && lytter.close(1000, "lagt på"); } catch {}
     await rapportNaa();
   });

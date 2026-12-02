@@ -209,7 +209,7 @@ async function enSamtale(personId, oppsett, ut) {
     const u = new URL(req.url), body = await req.clone().text();
     const r = await sek.fetch(req, sekEnv, { waitUntil: () => {} });
     const svar = await r.clone().text();
-    if (u.pathname === "/telefon/verktoy") { try { const b = JSON.parse(body), s = JSON.parse(svar); verktoy.push({ navn: b.navn, args: b.args, res: s.res }); } catch {} }
+    if (u.pathname === "/telefon/verktoy") { try { const b = JSON.parse(body), s = JSON.parse(svar); const args = { ...(b.args || {}) }; if ("mobil" in args || /send_|legg_igjen|venteliste/.test(b.navn)) { if (String(args.mobil || "").replace(/\D/g, "").length < 8 && b.fra) args.mobil = b.fra + " (nummeret de ringer fra)"; } verktoy.push({ navn: b.navn, args, res: s.res }); } catch {} }
     if (u.pathname === "/telefon/slutt") { try { slutt = JSON.parse(body); } catch {} }
     return r;
   } };

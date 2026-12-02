@@ -612,8 +612,20 @@ await test("Demo (Gemini) med norsk lytting: OpenAI skriver ned talen, Gemini f�
     const tekst = petter.ut.filter((m) => m.clientContent).map((m) => m.clientContent.turns[0].parts[0].text);
     assert.ok(tekst.includes("Mannlig er fint. Jeg ringer fra Rørlegger Jensen."), "Gemini får teksten");
     assert.equal(geminiWs.length, 1, "bytter ikke til Eva");
+    // Teksting feilet for én replikk: Petter ber dem si det igjen i stedet for å bli stille.
+    lytter.emit({ type: "conversation.item.input_audio_transcription.failed", error: { message: "x" } });
+    await vent(10);
+    assert.ok(petter.ut.some((m) => m.clientContent && /hørte ikke hva innringeren sa/.test(m.clientContent.turns[0].parts[0].text)), "ber dem si det igjen");
+    // Lytteren faller ut midt i samtalen: ny lytter, og lyden går dit (før ble Petter døv).
+    lytter.close();
+    await vent(30);
+    assert.equal(openaiWs.length, 2, "kobler til lytteren på nytt");
+    tlf.emit({ event: "media", media: { track: "inbound", payload: "AAA=" } });
+    await vent(5);
+    assert.ok(openaiWs[1].ut.some((m) => m.type === "input_audio_buffer.append" && m.audio === "AAA="), "lyden går til den nye lytteren");
     tlf.close();
-    assert.ok(lytter.lukket, "lytteren lukkes når samtalen er slutt");
+    assert.ok(openaiWs[1].lukket, "lytteren lukkes når samtalen er slutt");
+    assert.equal(openaiWs.length, 2, "kobler ikke til på nytt etter at samtalen er slutt");
   } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; }
 });
 await test("Norsk lytting: «kvinnelig» bytter til Eva", async () => {
