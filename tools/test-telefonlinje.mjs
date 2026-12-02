@@ -55,6 +55,17 @@ globalThis.fetch = async (url, opt = {}) => {
     if (elFeil) return { status: 400 };
     const w = new FakeWs(); elSok.push(w); return { webSocket: w, status: 101 };
   }
+  if (url.includes("ws.geonorge.no/adresser")) {
+    const q = new URL(url).searchParams;
+    const rad = (navn, nr) => ({ adressenavn: navn, adressetekst: `${navn} ${nr}`, nummer: nr, bokstav: "", postnummer: "5056", poststed: "BERGEN", kommunenavn: "BERGEN" });
+    if (q.get("sok")) return new OrigResponse(JSON.stringify({ adresser: [rad("Solheimslien", 12), rad("Solheimsgaten", 3), rad("Sollien", 4)] }));
+    if (q.get("adressenavn") === "Solheimslien" && q.get("nummer") === "47") return new OrigResponse(JSON.stringify({ adresser: [rad("Solheimslien", 47)] }));
+    return new OrigResponse(JSON.stringify({ adresser: [] }));
+  }
+  if (url.includes("api.elevenlabs.io/v1/speech-to-text")) {
+    const f = opt.body; elSok.push({ stt: f.get("model_id"), fil: f.get("file") });
+    return new OrigResponse(JSON.stringify({ text: "Åse Mjeldheim." }));
+  }
   if (url.includes("api.elevenlabs.io")) {
     elWs.push(JSON.parse(opt.body).text);
     if (elFeil) return new OrigResponse("feil", { status: 400 });
@@ -156,7 +167,7 @@ await test("Petter svarer som kundens sekretær (instruksjoner, verktøy, hilsen
   assert.doesNotMatch(okt.instructions, /912 34 567/, "nummeret leses ikke opp (modellen leste sifrene feil)");
   assert.doesNotMatch(okt.instructions, /Orvelos demonummer|finn_firma/);
   const navn = okt.tools.map((t) => t.name);
-  assert.deepEqual(navn.sort(), ["finn_ledige_tider", "legg_igjen_beskjed", "legg_paa", "send_timeforesporsel"]);
+  assert.deepEqual(navn.sort(), ["finn_ledige_tider", "legg_igjen_beskjed", "legg_paa", "send_timeforesporsel", "sjekk_adresse"]);
   assert.ok(okt.tools.every((t) => t.type === "function" && t.parameters), "verktøyene har realtime-formatet");
   const hei = xaiWs.ut.find((m) => m.item?.type === "force_message").item.content[0].text;
   assert.match(hei, /^Lia Frisør, god dag!/);
@@ -188,6 +199,22 @@ await test("send_timeforesporsel booker i kalenderen og varsler firmaet", async 
   const epost = kall.find((k) => /formsubmit|resend/.test(k.url) && /telefonen/.test(k.body || ""));
   assert.ok(epost, "firmaet får e-post om timen fra telefonen");
 });
+await test("Time fra telefonen: kunden kan rette navn og adresse på lenken i SMS-en", async () => {
+  const timer = await KV.get("timer:lia-frisor", "json");
+  const t = timer[0];
+  assert.ok(t.k, "timen har egen lenke (kalender på)");
+  const side = await (await sek.fetch(new Request("https://sek.example/t/" + t.k), sekEnv, ctx)).text();
+  assert.match(side, /<details class="rett" open><summary>Stemmer navn og adresse\?/);
+  kall.length = 0;
+  const f = new FormData(); f.set("gjor", "rett"); f.set("navn", "Kari Nordmann"); f.set("adresse", "Solheimslien 47");
+  const svar = await (await sek.fetch(new Request("https://sek.example/t/" + t.k, { method: "POST", body: f }), sekEnv, ctx)).text();
+  await Promise.all(ventPaa.splice(0));
+  assert.match(svar, /Takk, rettet/);
+  const etter = (await KV.get("timer:lia-frisor", "json"))[0];
+  assert.equal(etter.navn, "Kari Nordmann"); assert.equal(etter.adresse, "Solheimslien 47");
+  assert.ok(!etter.x, "timen er ikke avbestilt");
+  assert.ok(kall.some((k) => /Kunden rettet opplysningene/.test(k.body || "")), "firmaet får beskjed");
+});
 await test("«innringer» som mobilnummer blir nummeret kunden ringer fra", async () => {
   kall.length = 0;
   const r = await verktoy("legg_igjen_beskjed", { navn: "Kari", mobil: "innringer", beskjed: "Vil ha tilbud på farge" });
@@ -202,6 +229,11 @@ await test("Hørt nummer som ligner innringerens nummer, blir innringerens numme
   assert.equal(rettMobil("948 28 653", "+4794827653"), "+4794827653");
   assert.equal(rettMobil("41234567", "+4794827653"), "41234567");
   assert.equal(rettMobil("innringer", "+4794827653"), "+4794827653");
+});
+await test("sjekk_adresse finner den nærmeste ekte adressen i Kartverkets register", async () => {
+  const r = await verktoy("sjekk_adresse", { adresse: "Solheimstien 47, Løvstakken" });
+  assert.equal(r.beste, "Solheimslien 47, 5056 Bergen", JSON.stringify(r));
+  assert.match(r.info, /stemmer det/);
 });
 await test("Ukjent verktøy kjøres ikke", async () => {
   const r = await verktoy("finn_firma", { navn: "Annen kunde" });
@@ -635,6 +667,44 @@ await test("Demo (Gemini) med norsk lytting: OpenAI skriver ned talen, Gemini f�
     assert.equal(openaiWs.length, 2, "kobler ikke til på nytt etter at samtalen er slutt");
   } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; }
 });
+await test("Svar på navnespørsmål skrives også ned av ElevenLabs Scribe, og Petter får Scribe sin versjon", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.ELEVENLABS_API_KEY = "e"; ringEnv.STEMME_MOTOR = "gemini";
+  try {
+    const r = await twilioInn({ CallSid: "CAscr", From: "+4798765409", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; elSok.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAscr", streamSid: "MZS", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const lytter = openaiWs[0], petter = geminiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    petter.emit({ serverContent: { outputTranscription: { text: "Hva er navnet ditt?" } } });
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(10);
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    for (let i = 0; i < 40; i++) tlf.emit({ event: "media", media: { track: "inbound", payload: Buffer.alloc(160, 0x55).toString("base64") } });
+    lytter.emit({ type: "input_audio_buffer.committed", item_id: "it1" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", item_id: "it1", transcript: "Åse Ljenthain." });
+    await vent(30);
+    const tekst = petter.ut.filter((m) => m.clientContent).map((m) => m.clientContent.turns[0].parts[0].text);
+    assert.ok(elSok.some((x) => x.stt === "scribe_v1" && x.fil && x.fil.size > 44 + 40 * 160), "Scribe får lyden av svaret");
+    assert.ok(tekst.includes("Åse Mjeldheim."), "Petter får Scribe sin nedskrift: " + JSON.stringify(tekst));
+    assert.ok(!tekst.includes("Åse Ljenthain."));
+    // Et svar på noe annet enn navn/adresse/nummer går ikke via Scribe.
+    elSok.length = 0;
+    petter.emit({ serverContent: { outputTranscription: { text: "Hvilken dag passer?" } } });
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(10);
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    for (let i = 0; i < 40; i++) tlf.emit({ event: "media", media: { track: "inbound", payload: Buffer.alloc(160, 0x55).toString("base64") } });
+    lytter.emit({ type: "input_audio_buffer.committed", item_id: "it2" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", item_id: "it2", transcript: "Torsdag." });
+    await vent(30);
+    assert.equal(elSok.filter((x) => x.stt).length, 0, "Scribe brukes ikke på andre svar");
+    tlf.close();
+  } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; delete ringEnv.STEMME_MOTOR; }
+});
 await test("Norsk lytting: «kvinnelig» bytter til Eva", async () => {
   ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o";
   try {
@@ -668,6 +738,15 @@ await test("firmaScore: «Nord Frakt» treffer ikke et annet firma, og stemmebyt
   assert.equal(samleStaving("N-O-R-D frakt"), "NORD frakt");
   assert.equal(samleStaving("Rørlegger Jensen"), "Rørlegger Jensen");
   assert.match(lytteOppsett({}, {}, "Hva heter firmaet ditt?").audio.input.transcription.prompt, /spurte nettopp: «Hva heter firmaet ditt\?»/);
+});
+await test("Etter spørsmål om adresse venter lytteren lenger på pauser; merker som <no speech> leses ikke opp", async () => {
+  const { lytteOppsett, lagMerkefilter } = await import("../worker/ringeagent-worker.js");
+  const stille = (spm) => lytteOppsett({}, {}, spm).audio.input.turn_detection.silence_duration_ms;
+  assert.equal(stille("Hvilken dag passer?"), 600);
+  assert.equal(stille("Hva er adressen?"), 1000);
+  const f = lagMerkefilter();
+  assert.equal(f("Ha det! <no") + f(" speech>{pa") + f("use}"), "Ha det! ");
+  assert.equal(f("Klokka 12."), "Klokka 12.");
 });
 await test("Brønnøysund-treff sorteres etter likhet («nord frakt» gir Nordfrakt, ikke Bang Frakt)", async () => {
   const { rangerFirmatreff } = await import("../worker/sekretar-worker.js");

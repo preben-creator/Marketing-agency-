@@ -1397,7 +1397,9 @@ async function stoppLenke(env, id, mobil) {
 function smsTekst(type, cfg, profil, v) {
   let mal = cfg.tekster[type] || STD_TEKST[type];
   // Booking med kalender: bekreftelsen får alltid lenken til timen (legg i kalender / avbestill).
-  if (type === "bekreftelse" && v.lenke && !mal.includes("{lenke}")) mal += " Legg i kalender eller avbestill: {lenke}";
+  if (type === "bekreftelse" && v.lenke && !mal.includes("{lenke}"))
+    // Fra telefonen kan navn eller adresse være hørt feil: kunden kan rette det selv på lenken.
+    mal += v.kilde === "telefon" ? " Sjekk at navn og adresse stemmer, legg i kalender eller avbestill: {lenke}" : " Legg i kalender eller avbestill: {lenke}";
   return fyllInn(mal, {
     firma: profil.kortnavn || profil.navn || "oss",
     telefon: profil.telefon || "oss",
@@ -1431,7 +1433,7 @@ export async function tilleggRunde(env, naa = Date.now()) {
       if (t.x && t.vl === 1 && !stille(naa)) { const r = await fyllHull(env, id, profil, cfg, t, naa); endret = true; ut.sendt += r.tilbudt || 0; }
       if (t.x || stille(naa)) continue;
       if (t.bv && t.s > naa) { // bekreftelse som ventet til morgenen (booket mellom 21 og 08)
-        await sendTilleggSms(env, id, cfg, "bekreftelse", t.mobil, smsTekst("bekreftelse", cfg, profil, { ...timeVerdier(t, naa), lenke: timeLenke(env, t.k) }));
+        await sendTilleggSms(env, id, cfg, "bekreftelse", t.mobil, smsTekst("bekreftelse", cfg, profil, { ...timeVerdier(t, naa), lenke: timeLenke(env, t.k), kilde }));
         t.bv = 0; endret = true; ut.sendt++;
         if (t.s - naa < cfg.paminnelse.timerFor * 3600e3) t.p = naa;
       } else if (t.bv) { t.bv = 0; endret = true; }
@@ -1506,7 +1508,7 @@ async function leggInnTime(env, id, profil, cfg, inn, kilde) {
   let bekreftet = null;
   if (s > naa && ((cfg.paminnelse.pa && cfg.paminnelse.bekreftelse) || cfg.kalender.pa)) {
     if (stille(naa)) { t.bv = 1; bekreftet = { status: "venter" }; } // sendes kl. 08 av cron-runden
-    else bekreftet = await sendTilleggSms(env, id, cfg, "bekreftelse", mobil, smsTekst("bekreftelse", cfg, profil, { ...timeVerdier(t, naa), lenke: timeLenke(env, t.k) }));
+    else bekreftet = await sendTilleggSms(env, id, cfg, "bekreftelse", mobil, smsTekst("bekreftelse", cfg, profil, { ...timeVerdier(t, naa), lenke: timeLenke(env, t.k), kilde }));
     // Er timen så snart at påminnelsen ville kommet nesten samtidig, holder bekreftelsen.
     if (!t.bv && s - naa < cfg.paminnelse.timerFor * 3600e3) t.p = naa;
   }
@@ -1672,7 +1674,7 @@ async function finnTime(env, kode) {
   return profil ? { id: rec.id, t, timer, profil, k } : null;
 }
 
-function timeSide(f, { avbestilt = false, feil = "" } = {}) {
+function timeSide(f, { avbestilt = false, feil = "", rettet = false } = {}) {
   const { t, profil, k } = f;
   const navn = profil.kortnavn || profil.navn;
   const d = osloDeler(t.s);
@@ -1690,7 +1692,13 @@ function timeSide(f, { avbestilt = false, feil = "" } = {}) {
   let innhold;
   if (avlyst) innhold = `<p class="st">${avbestilt ? "Timen er avbestilt. " + esc(navn) + " har fått beskjed." : "Denne timen er avbestilt."}</p>${tel ? `<p>Vil du bestille en ny time? Ring ${tel}.</p>` : ""}`;
   else if (forbi) innhold = `<p class="st">Denne timen har vært. Takk for besøket!</p>`;
-  else innhold = `<div class="knapper">
+  else innhold = `<details class="rett"${rettet || t.kilde !== "telefon" ? "" : " open"}><summary>Stemmer navn og adresse?</summary>
+  <p class="liten">${rettet ? "Takk, rettet. " + esc(navn) + " har fått beskjed." : "Sekretæren kan ha hørt feil i telefonen. Rett her hvis noe er feil."}</p>
+  <form method="post"><input type="hidden" name="gjor" value="rett">
+  <label>Navn<input name="navn" value="${esc(t.navn || "")}" maxlength="60" autocomplete="name"></label>
+  <label>Adresse<input name="adresse" value="${esc(t.adresse || "")}" maxlength="120" autocomplete="street-address"></label>
+  <button class="btn">Lagre</button></form></details>
+  <div class="knapper">
   <a class="btn p" href="${esc(google)}" target="_blank" rel="noopener">Legg i Google Kalender</a>
   <a class="btn" href="/t/${esc(k)}.ics">Legg i iPhone- eller Outlook-kalender</a></div>
   <details><summary>Kan du ikke komme?</summary>
@@ -1703,7 +1711,8 @@ h1{font-size:22px;margin:0 0 4px}.naar{font-size:20px;font-weight:700;margin:14p
 .knapper{display:flex;flex-direction:column;gap:10px;margin:22px 0 18px}.btn{display:block;text-align:center;font:inherit;font-weight:600;padding:13px 16px;border-radius:12px;border:1px solid #cdd8d2;background:#fff;color:#1d2420;text-decoration:none;cursor:pointer;width:100%;box-sizing:border-box}
 .btn.p{background:#1f7a5c;border-color:#1f7a5c;color:#fff}.btn.rod{border-color:#c0392b;color:#c0392b;margin-top:6px}
 details{border-top:1px solid #e3e9e5;padding-top:12px}summary{cursor:pointer;color:#1f7a5c;font-weight:600}.st{font-weight:600;margin-top:18px}.feil{color:#c0392b}
-a{color:#1f7a5c}footer{color:#7a857f;font-size:13px;margin-top:22px}</style></head>
+a{color:#1f7a5c}footer{color:#7a857f;font-size:13px;margin-top:22px}
+.rett{margin:14px 0}.rett label{display:block;margin:8px 0;font-size:15px}.rett input{display:block;width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c9d3cd;border-radius:10px;margin-top:4px}</style></head>
 <body><main><h1>Timen din hos ${esc(navn)}</h1>
 <p class="naar">${esc(naar)}</p><p class="liten">${esc(t.hva || "Time")}${t.ansatt ? " · hos " + esc(t.ansatt) : ""}${sted ? " · " + esc(sted) : ""}</p>
 ${feil ? `<p class="feil">${esc(feil)}</p>` : ""}${innhold}
@@ -1746,6 +1755,23 @@ async function timeRute(request, env, ctx, url) {
   }
   if (request.method === "POST") {
     if (t.x || t.s <= Date.now()) return new Response(timeSide(f), { headers: HTML_HODER });
+    const skjema = await request.formData().catch(() => null);
+    if (skjema && skjema.get("gjor") === "rett") {
+      // Kunden retter navn eller adresse som sekretæren hørte feil i telefonen.
+      const nyNavn = tekst(skjema.get("navn"), 60) || t.navn, nyAdr = tekst(skjema.get("adresse"), 120) || t.adresse || "";
+      if (nyNavn !== t.navn || nyAdr !== (t.adresse || "")) {
+        const gml = `${t.navn || ""}${t.adresse ? ", " + t.adresse : ""}`;
+        t.navn = nyNavn; if (nyAdr) t.adresse = nyAdr;
+        await env.KUNDER.put("timer:" + id, JSON.stringify(f.timer));
+        const chat = rensChat((await env.KUNDER.get("chat:" + id, "json")) || {});
+        const d = osloDeler(t.s);
+        const varsel = varsle(env, `Kunden rettet opplysningene: ${t.hva || "time"} ${d.dato} kl. ${d.tid}`, [
+          `Kunden har rettet navn eller adresse for timen ${dagTekst(t.s)} kl. ${d.tid} (${t.hva || "time"}) via lenken i SMS-en:`, "",
+          `Før: ${gml}`, `Nå: ${t.navn}${t.adresse ? ", " + t.adresse : ""}`, `Mobil: ${t.mobil}`, "", "Sendt av KI-sekretæren fra Orvelo."], chat.varselEpost);
+        if (ctx && ctx.waitUntil) ctx.waitUntil(varsel); else await varsel;
+      }
+      return new Response(timeSide(f, { rettet: true }), { headers: HTML_HODER });
+    }
     t.x = Date.now(); t.xk = "kunde";
     const cfgV = await hentTillegg(env, id, profil);
     const hull = await fyllHull(env, id, profil, cfgV, t).catch((e) => { console.log("venteliste feilet", e && e.message); return { tilbudt: 0 }; });
@@ -2483,6 +2509,64 @@ function ledigeTider(profil, innboks, iso, min) {
   return ut;
 }
 
+// ---------- Adressesjekk mot Kartverkets adresseregister (telefon) ----------
+// Talegjenkjenningen hører ofte nesten riktig gatenavn («Solheimstien 47» for «Solheimslien 47»). Vi søker i
+// Kartverkets åpne adresse-API (ws.geonorge.no, ingen nøkkel) og gir sekretæren den nærmeste ekte adressen å lese opp.
+const ADR_URL = "https://ws.geonorge.no/adresser/v1/sok";
+const adrNorm = (s) => String(s || "").toLowerCase().normalize("NFC").replace(/[^\p{L}\d ]/gu, " ").replace(/\s+/g, " ").trim();
+function likhet(a, b) {
+  a = adrNorm(a).replace(/ /g, ""); b = adrNorm(b).replace(/ /g, "");
+  if (!a || !b) return 0;
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let forrige = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, forrige + (a[i - 1] === b[j - 1] ? 0 : 1)); forrige = t; }
+  }
+  return 1 - d[b.length] / Math.max(a.length, b.length);
+}
+// «Solheimstien 47 B, Løvstakken» -> { gate: "Solheimstien", nummer: "47", bokstav: "B", rest: "Løvstakken" }
+export function delAdresse(tekst) {
+  const t = String(tekst || "").replace(/\s+/g, " ").trim();
+  const m = t.match(/^(.*?\p{L})\.?\s*(\d{1,4})\s*([a-hA-H])?(?![\p{L}\d])[\s,]*(.*)$/u);
+  if (!m) return { gate: t.split(",")[0].trim(), nummer: "", bokstav: "", rest: t.split(",").slice(1).join(",").trim() };
+  return { gate: m[1].replace(/,$/, "").trim(), nummer: m[2], bokstav: (m[3] || "").toUpperCase(), rest: m[4].replace(/^(i|på)\s+/i, "").trim() };
+}
+async function adrSok(params) {
+  const u = new URL(ADR_URL);
+  for (const [k, v] of Object.entries({ treffPerSide: 40, filtrer: "adresser.adressenavn,adresser.adressetekst,adresser.nummer,adresser.bokstav,adresser.postnummer,adresser.poststed,adresser.kommunenavn", ...params }))
+    if (v !== undefined && v !== "") u.searchParams.set(k, String(v));
+  const r = await fetch(u, { signal: AbortSignal.timeout(2500) });
+  if (!r.ok) throw new Error(`Kartverket ${r.status}`);
+  return (await r.json()).adresser || [];
+}
+// Finn de ekte adressene som ligner mest på det sekretæren hørte. kommune: firmaets kommune først (vanligst), så hele landet.
+export async function finnAdresse(tekst, kommune) {
+  const { gate, nummer, bokstav, rest } = delAdresse(tekst);
+  if (!gate || gate.length < 3) return { treff: [] };
+  const sok = gate; // bare gatenavnet: med husnummeret i et OR-søk kommer alle adresser med det nummeret
+  const gater = new Map();
+  for (const k of [kommune, ""]) {
+    let rader = [];
+    try { rader = await adrSok({ sok, fuzzy: true, sokemodus: "OR", kommunenavn: k || undefined }); } catch { rader = []; }
+    for (const a of rader) {
+      const nokkel = `${a.adressenavn}|${a.kommunenavn}`;
+      if (!gater.has(nokkel)) gater.set(nokkel, { navn: a.adressenavn, kommune: a.kommunenavn, poeng: likhet(gate, a.adressenavn) + (rest && likhet(rest, a.poststed) > 0.7 ? 0.1 : 0) });
+    }
+    if ([...gater.values()].some((g) => g.poeng >= 0.75)) break;
+  }
+  const beste = [...gater.values()].sort((a, b) => b.poeng - a.poeng).slice(0, 3).filter((g) => g.poeng >= 0.5);
+  const treff = [];
+  for (const g of beste) {
+    let husnr = [];
+    try { husnr = await adrSok({ adressenavn: g.navn, kommunenavn: g.kommune, ...(nummer ? { nummer } : {}), treffPerSide: 10 }); } catch { husnr = []; }
+    const a = husnr.find((x) => !bokstav || String(x.bokstav || "").toUpperCase() === bokstav) || husnr[0];
+    if (a) treff.push({ adresse: `${a.adressetekst}, ${a.postnummer} ${titel(a.poststed)}`, finnesNummer: !!nummer && String(a.nummer) === nummer, likhet: +g.poeng.toFixed(2) });
+    else if (!nummer) treff.push({ adresse: `${g.navn}, ${titel(g.kommune)}`, finnesNummer: false, likhet: +g.poeng.toFixed(2) });
+  }
+  return { hort: tekst, treff };
+}
+const titel = (s) => String(s || "").toLowerCase().replace(/(^|[\s-])\p{L}/gu, (x) => x.toUpperCase());
+
 const CHAT_VERKTOY = [
   { type: "function", function: { name: "finn_ledige_tider",
     description: "Finn ledige tider en bestemt dato. Bruk ALLTID denne før du foreslår eller tar imot et klokkeslett.",
@@ -2887,8 +2971,11 @@ export function telefonInstruksjoner(profil, direkte, venteliste, fra) {
 - Ingen lister. Les aldri opp hele prislisten: nevn bare det kunden spør om, høyst to eller tre priser.
 - Si klokkeslett slik folk sier dem, for eksempel «halv elleve» eller «kvart over to».
 - ${nr ? `Vi har allerede nummeret kunden ringer fra. Les det aldri opp. Trenger du mobilnummeret, spør bare «Kan vi ringe deg på nummeret du ringer fra?». Sier de ja, skriv «innringer» i mobil-feltet. Gir de et annet nummer, gjenta det to og to siffer og la kunden bekrefte det.` : "Trenger du mobilnummeret, spør etter det. Gjenta det to og to siffer og la kunden bekrefte det."}
-- Hørte du ikke noe sikkert, be kunden si det én gang til (navn: be dem stave det; adresse: spør om gatenavn og husnummer). Gjett aldri navn, nummer eller adresse.
+- Navn: spør «Hva er navnet ditt?». Fornavn og etternavn holder; gjenta det du hørte. Er du usikker på etternavnet, be dem stave det, men bare én gang. Gjett aldri navn, nummer eller adresse.
+- Adresse: når kunden har sagt adressen, bruk sjekk_adresse og les opp adressen du får tilbake (gate og husnummer), og spør «stemmer det?». Hørte du ikke sikkert, spør én gang til om gatenavn og husnummer.
 - Spør aldri om det samme mer enn to ganger. Er du fortsatt usikker etter to forsøk, si «Takk, da noterer jeg det slik, så sjekker firmaet det når de ringer deg», skriv det du hørte med «(usikker)» bak, og gå videre.
+- Ukedag og dato: si dem nøyaktig slik de står i «Kommende dager» eller i feltet «dag» fra finn_ledige_tider. Regn aldri ut ukedagen selv. Ber kunden om en ukedag («torsdag»), bruk datoen for den dagen fra «Kommende dager». Bytt aldri dag uten at kunden har bedt om det.
+- Spør om det fagfolkene trenger for å forberede seg, med ett kort spørsmål, for eksempel bilmerke og registreringsnummer hos et bilverksted, eller hva som er galt.
 - Kunden får SMS med bekreftelse når en time er booket, så du trenger ikke lese opp lenker eller e-post.
 - Når kunden er ferdig: si en kort ha det, og bruk legg_paa. Legg aldri på midt i en samtale.`;
 }
@@ -2896,7 +2983,9 @@ export function telefonInstruksjoner(profil, direkte, venteliste, fra) {
 export function telefonVerktoy(venteliste) {
   return CHAT_VERKTOY.filter((v) => venteliste || v.function.name !== "sett_pa_venteliste")
     .map((v) => ({ type: "function", ...v.function }))
-    .concat([{ type: "function", name: "legg_paa", description: "Avslutt telefonsamtalen. Bruk bare etter at du har sagt ha det.", parameters: { type: "object", properties: {}, required: [] } }]);
+    .concat([{ type: "function", name: "legg_paa", description: "Avslutt telefonsamtalen. Bruk bare etter at du har sagt ha det.", parameters: { type: "object", properties: {}, required: [] } },
+      { type: "function", name: "sjekk_adresse", description: "Slå opp adressen kunden sa i Kartverkets adresseregister. Bruk den hver gang kunden har sagt en adresse, før du gjentar den.",
+        parameters: { type: "object", properties: { adresse: { type: "string", description: "Adressen slik du hørte den, med gatenavn, husnummer og sted" } }, required: ["adresse"] } }]);
 }
 
 async function telefonRute(request, env, ctx, url) {
@@ -2942,6 +3031,15 @@ async function telefonRute(request, env, ctx, url) {
 
   if (p === "/telefon/verktoy") {
     const navn = String(b.navn || "");
+    if (navn === "sjekk_adresse") {
+      const kommune = String(profil.kommune || profil.adresse || "").split(/[ ,]/)[0];
+      const r = await finnAdresse(String((b.args && b.args.adresse) || ""), kommune).catch(() => ({ treff: [] }));
+      const t = r.treff[0];
+      const res = !t ? { info: "Fant ingen slik adresse i adresseregisteret. Gjenta adressen slik du hørte den og spør om den stemmer. Skriv den med «(usikker)» bak." }
+        : { beste: t.adresse, andre: r.treff.slice(1).map((x) => x.adresse),
+            info: `Si den nærmeste ekte adressen og spør om den stemmer, for eksempel «${t.adresse.split(",")[0]}, stemmer det?». Sier kunden nei, prøv ${r.treff.length > 1 ? "den neste, eller " : ""}be dem si gatenavnet én gang til. Bruk adressen kunden bekrefter.` };
+      return json({ res }, 200);
+    }
     if (!CHAT_VERKTOY.some((v) => v.function.name === navn)) return json({ res: { feil: "Ukjent verktøy" } }, 200);
     const kx = { env, id, profil, chat: rensChat(chatRaw || {}), prov: false, cfg, direkte: cfg.kalender.pa, ctx, url, kilde: "telefon",
       varsler: [], handlinger: [], bookinger: [], beskjeder: [] };
