@@ -76,5 +76,11 @@ jobs:
           command: deploy --config wrangler-ring.toml
       - name: Sjekk at den nye versjonen svarer
         run: |
-          sleep 10
-          curl -fsS https://orvelo-sekretar.preben-m-hilleren.workers.dev/helse | tee /dev/stderr | grep -q '"versjon":"${{ github.sha }}"'
+          # Cloudflare bruker noen sekunder på å vise ny versjon overalt, så vi prøver i opptil to minutter.
+          for i in $(seq 1 12); do
+            sleep 10
+            svar=$(curl -fsS https://orvelo-sekretar.preben-m-hilleren.workers.dev/helse || true)
+            echo "$svar"
+            echo "$svar" | grep -q '"versjon":"${{ github.sha }}"' && exit 0
+          done
+          echo "Ny versjon svarte ikke innen to minutter"; exit 1
