@@ -640,17 +640,19 @@ function utenHemmelig(rec) {
 async function varsle(env, emne, linjer, mottaker) {
   const til = mottaker || env.VARSEL_EPOST || "hilleren.bedrift@gmail.com";
   // Med Resend sendes varselet direkte, uten å gå via FormSubmit.
+  let resendFeil = env.RESEND_API_KEY ? "" : "ingen RESEND_API_KEY";
   if (env.RESEND_API_KEY) {
-    try { await sendEpost(env, { til, emne, tekst: linjer.join("\n"), html: `<pre style="font:15px/1.5 system-ui,sans-serif;white-space:pre-wrap">${esc(linjer.join("\n"))}</pre>` }); return; }
-    catch (e) { console.log("Resend-varsel feilet, prøver FormSubmit", e && e.message); }
+    try { await sendEpost(env, { til, emne, tekst: linjer.join("\n"), html: `<pre style="font:15px/1.5 system-ui,sans-serif;white-space:pre-wrap">${esc(linjer.join("\n"))}</pre>` }); return "resend"; }
+    catch (e) { resendFeil = String(e && e.message).slice(0, 160); console.log("Resend-varsel feilet, prøver FormSubmit", resendFeil); }
   }
   try {
-    await fetch("https://formsubmit.co/ajax/" + encodeURIComponent(til), {
+    const r = await fetch("https://formsubmit.co/ajax/" + encodeURIComponent(til), {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json", Referer: "https://orvelo-sekretar.workers.dev/avtale", Origin: "https://orvelo-sekretar.workers.dev" },
       body: JSON.stringify({ _subject: emne, _template: "box", _captcha: "false", melding: linjer.join("\n") }),
     });
-  } catch (e) { console.log("varsel feilet", e && e.message); }
+    return `formsubmit ${r.status} (resend: ${resendFeil})`;
+  } catch (e) { console.log("varsel feilet", e && e.message); return `feilet (resend: ${resendFeil})`; }
 }
 
 /* ================= Kontaktskjemaet på orvelo.no =================
@@ -2897,8 +2899,8 @@ async function telefonRute(request, env, ctx, url) {
     // Samtalesammendrag fra orvelo-ring til Preben (Resend, ellers FormSubmit).
     const f = b.felter && typeof b.felter === "object" ? b.felter : {};
     const linjer = Object.entries(f).slice(0, 30).map(([k, v]) => `${tekst(k, 60)}:\n${String(v == null ? "" : v).slice(0, 12000)}\n`);
-    await varsle(env, tekst(b.emne, 150) || "Samtale", linjer);
-    return json({ ok: true }, 200);
+    const via = await varsle(env, tekst(b.emne, 150) || "Samtale", linjer);
+    return json({ ok: true, via }, 200);
   }
   if (p === "/telefon/lagdemo") return telefonLagDemo(env, b);
   const id = rensId(b.kunde);

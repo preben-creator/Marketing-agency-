@@ -158,7 +158,7 @@ async function sendSms(env, til, tekst) {
 async function varsle(env, emne, felter) {
   // Via orvelo-sekretar (Resend) først: FormSubmit svarer 403, så samtalesammendragene kom ikke fram (30.11).
   if (env.TWILIO_AUTH_TOKEN && (env.SEKRETAR || env.SEKRETAR_URL) && env.VARSEL_VIA !== "formsubmit") {
-    try { await tilSekretar(env, "/telefon/varsel", { emne, felter }); return; }
+    try { const d = await tilSekretar(env, "/telefon/varsel", { emne, felter }); return d.via ? `${d.via}${d.feil ? ": " + d.feil : ""}` : "sendt"; }
     catch (e) { console.log("Varsel via sekretær feilet, prøver FormSubmit", e && e.message); }
   }
   try {
@@ -168,8 +168,10 @@ async function varsle(env, emne, felter) {
       body: JSON.stringify({ _subject: emne, _template: "table", ...felter }),
     });
     if (!r.ok) console.log("FormSubmit svarte", r.status);
+    return r.ok ? "formsubmit" : "formsubmit feilet " + r.status;
   } catch (e) {
     console.log("Varsel feilet", e && e.message);
+    return "feilet: " + (e && e.message);
   }
 }
 
@@ -753,7 +755,7 @@ export function forsteReplikk(kunde) {
 
 // tlfWs = WebSocket fra Telnyx eller Twilio. urlParam = parameterne fra stream-URL-en (Telnyx).
 // Eksportert så tools/test-petter-samtale.mjs kan kjøre en hel samtale lokalt.
-export async function koblSamtale(env, tlfWs, urlParam) {
+export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   let streamSid = null;
   let callSid = null;
   let erTelnyx = false;
@@ -1338,14 +1340,14 @@ export async function koblSamtale(env, tlfWs, urlParam) {
     }
     if (e.event === "stop") {
       try { xai && xai.close(1000, "lagt på"); } catch {}
-      await sendRapport();
+      await rapportNaa();
     }
   });
   tlfWs.addEventListener("close", async () => {
     clearInterval(stilleSjekk);
     try { xai && xai.close(1000, "lagt på"); } catch {}
     try { lytter && lytter.close(1000, "lagt på"); } catch {}
-    await sendRapport();
+    await rapportNaa();
   });
 
   // Sjekker de signerte parameterne. Gir kunde-objektet, eller null hvis noe er galt.
@@ -1377,6 +1379,13 @@ export async function koblSamtale(env, tlfWs, urlParam) {
   }
 
   // Én e-post per samtale: sammendrag + hele samtalen som tekst.
+  // Rapporten (e-post, drift og feilsjekk) må få kjøre ferdig etter at telefonen har lagt på. Uten waitUntil
+  // kan Workers stoppe den underveis (30.11: ingen e-post og ingen feilsjekk etter samtalene).
+  function rapportNaa() {
+    const p = sendRapport().catch((e) => console.log("rapport feilet", e && e.message));
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+    return p;
+  }
   async function sendRapport() {
     if (rapportSendt || !kunde.til) return;
     rapportSendt = true;
@@ -1391,7 +1400,7 @@ export async function koblSamtale(env, tlfWs, urlParam) {
       return;
     }
     const n = notat || {};
-    await varsle(env, `${kunde.inn ? "Innringing" : "Orvelo-samtale"}: ${kunde.firma || kunde.til} (interesse: ${n.interesse || "ukjent"})`, {
+    const varselStatus = await varsle(env, `${kunde.inn ? "Innringing" : "Orvelo-samtale"}: ${kunde.firma || kunde.til} (interesse: ${n.interesse || "ukjent"})`, {
       Retning: kunde.inn ? "Kunden ringte demonummeret" : "Agenten ringte kunden",
       Demo: demoHendelser.join("\n"),
       Nummer: kunde.til, Navn: kunde.navn || "", Firma: kunde.firma || "",
@@ -1404,8 +1413,10 @@ export async function koblSamtale(env, tlfWs, urlParam) {
     });
     // Kostnad (Orvelos egne salgssamtaler) og sporbar logg til kvalitetssjekken på /drift i orvelo-sekretar.
     // Bare når KV-en KUNDER er koblet til. Nummeret lagres ikke i sporet.
-    if (env.KUNDER) await lagreDrift(env, Math.round((Date.now() - startet) / 1000), logg, kunde.inn ? "ring-inn" : "ring-ut", n).catch((e) => console.log("drift feilet", e && e.message));
-    await feilsjekk(env, laerdomId(kunde), logg, kunde.laerdom, kunde.inn ? "demonummeret" : "utgående samtale").catch((e) => console.log("feilsjekk feilet", e && e.message));
+    // Feilsjekken først, så status for e-post og feilsjekk står i sporet på /drift (der vi kan se om noe svikter).
+    const sjekk = await feilsjekk(env, laerdomId(kunde), logg, kunde.laerdom, kunde.inn ? "demonummeret" : "utgående samtale")
+      .then((r) => (r ? `${r.funn.length} funn` : "hoppet over"), (e) => { console.log("feilsjekk feilet", e && e.message); return "feilet: " + (e && e.message); });
+    if (env.KUNDER) await lagreDrift(env, Math.round((Date.now() - startet) / 1000), logg, kunde.inn ? "ring-inn" : "ring-ut", n, { varsel: varselStatus, feilsjekk: sjekk }).catch((e) => console.log("drift feilet", e && e.message));
   }
 }
 
@@ -1462,16 +1473,16 @@ export async function feilsjekk(env, id, logg, laerdom, kanal) {
 // ---------- kostnad og spor (samme format som orvelo-sekretar, se /drift der) ----------
 const SPOR_DAGER = 30, KOST_DAGER = 400;
 const osloDato = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Oslo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
-async function lagreDrift(env, sek, logg, kanal, notat) {
+async function lagreDrift(env, sek, logg, kanal, notat, status = {}) {
   const id = "orvelo";
   const key = `kost:${id}:${osloDato(Date.now()).slice(0, 7)}`;
   const k = (await env.KUNDER.get(key, "json")) || {};
   k.talesek = (k.talesek || 0) + sek; k.taleokter = (k.taleokter || 0) + 1; k.sist = new Date().toISOString();
   await env.KUNDER.put(key, JSON.stringify(k), { expirationTtl: KOST_DAGER * 86400 });
   if (!logg.length) return;
-  const meldinger = logg.map((l) => { const m = l.match(/^\[[^\]]*\] (Kunde|Petter): (.*)$/); return m ? [m[1] === "Kunde" ? "kunde" : "ai", m[2].replace(/\+?\d[\d ]{7,}/g, "[nummer]")] : ["info", l]; });
+  const meldinger = logg.map((l) => { const m = l.match(/^\[[^\]]*\] (Kunde|Petter|Eva): (.*)$/); return m ? [m[1] === "Kunde" ? "kunde" : "ai", m[2].replace(/\+?\d[\d ]{7,}/g, "[nummer]")] : ["info", l]; });
   const rec = { id, kanal, t: new Date(Date.now() - sek * 1000).toISOString(), prov: false, meldinger: meldinger.slice(-80), verktoy: [],
-    flagg: notat && notat.sammendrag ? [] : ["Agenten skrev ikke sammendrag"], info: { sek, interesse: (notat && notat.interesse) || "" } };
+    flagg: notat && notat.sammendrag ? [] : ["Agenten skrev ikke sammendrag"], info: { sek, interesse: (notat && notat.interesse) || "", ...status } };
   await env.KUNDER.put(`spor:${osloDato(Date.now())}:${id}:${Math.random().toString(36).slice(2, 10)}`, JSON.stringify(rec),
     { expirationTtl: SPOR_DAGER * 86400, metadata: { f: rec.flagg.length, k: kanal, p: 0 } });
 }
@@ -1633,7 +1644,7 @@ async function twilioInnringing(request, env, url, mangler) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const mangler = ["XAI_API_KEY", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"].filter((k) => !env[k]);
     if (!brukTelnyx(env) && !env.TWILIO_FROM) mangler.push("TWILIO_FROM eller TELNYX_*");
@@ -1658,7 +1669,7 @@ export default {
       if (mangler.length) return new Response("Ikke satt opp", { status: 500 });
       const [klient, server] = Object.values(new WebSocketPair());
       server.accept();
-      koblSamtale(env, server, Object.fromEntries(url.searchParams));
+      koblSamtale(env, server, Object.fromEntries(url.searchParams), ctx);
       return new Response(null, { status: 101, webSocket: klient });
     }
 
