@@ -205,14 +205,15 @@ async function enSamtale(personId, oppsett, ut) {
   await kv.put("tillegg:" + kid, JSON.stringify({ telefon: { nummer: "+4755000001" }, kalender: { pa: !!profil.kalender } }));
   await kv.put("chat:" + kid, JSON.stringify({ aktiv: true }));
 
-  const sek = (await import(path.join(ROT, "worker/sekretar-worker.js"))).default;
-  const sekEnv = { KUNDER: kv, TWILIO_AUTH_TOKEN: "test", OPENAI_API_KEY: NOKKEL };
+  const sekMod = await import(path.join(ROT, "worker/sekretar-worker.js")), sek = sekMod.default;
+  const sekEnv = { KUNDER: kv, TWILIO_AUTH_TOKEN: "test", OPENAI_API_KEY: NOKKEL, _maal: { talesek: 0, vent: [] } };
   const verktoy = []; let slutt = null;
+  const sekJobber = [];
   const SEKRETAR = { fetch: async (req) => {
     const u = new URL(req.url), body = await req.clone().text();
-    const r = await sek.fetch(req, sekEnv, { waitUntil: () => {} });
+    const r = await sek.fetch(req, sekEnv, { waitUntil: (p) => { sekJobber.push(p); } });
     const svar = await r.clone().text();
-    if (u.pathname === "/telefon/verktoy") { try { const b = JSON.parse(body), s = JSON.parse(svar); const args = { ...(b.args || {}) }; if ("mobil" in args || /send_|legg_igjen|venteliste/.test(b.navn)) { if (String(args.mobil || "").replace(/\D/g, "").length < 8 && b.fra) args.mobil = b.fra + " (nummeret de ringer fra)"; } verktoy.push({ navn: b.navn, args, res: s.res }); } catch {} }
+    if (u.pathname === "/telefon/verktoy") { try { const b = JSON.parse(body), s = JSON.parse(svar); const args = { ...(b.args || {}) }; if (b.fra && ("mobil" in args || /send_|legg_igjen|venteliste/.test(b.navn))) { const r = sekMod.rettMobil(args.mobil, b.fra); args.mobil = r === args.mobil ? r : r + " (nummeret de ringer fra, slik sekretæren lagrer det)"; } verktoy.push({ navn: b.navn, args, res: s.res }); } catch {} }
     if (u.pathname === "/telefon/slutt") { try { slutt = JSON.parse(body); } catch {} }
     return r;
   } };
@@ -336,6 +337,11 @@ async function enSamtale(personId, oppsett, ut) {
   fs.writeFileSync(path.join(ut, "samtale.pcm"), miks);
   try { execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "s16le", "-ar", "8000", "-ac", "1", "-i", path.join(ut, "samtale.pcm"), "-b:a", "32k", path.join(ut, "samtale.mp3")]); fs.unlinkSync(path.join(ut, "samtale.pcm")); } catch {}
 
+  // Vent på etterarbeidet i sekretæren (sammendrag og sikkerhetsnettet). Sendte den en beskjed fordi ingenting annet ble
+  // sendt, telles den som et verktøykall, slik firmaet ser den.
+  for (let i = 0; i < 20 && !slutt; i++) await vent(250);
+  await Promise.allSettled(sekJobber.splice(0));
+  if (sekEnv._maal.sikkerhetsnett) verktoy.push({ navn: "legg_igjen_beskjed", args: { mobil: "+47" + person.mobil + " (nummeret de ringer fra)", beskjed: `Automatisk etter samtalen (sikkerhetsnett): kunden ville ${sekEnv._maal.sikkerhetsnett.tema}. Ring kunden tilbake.` }, res: { ok: true }, sikkerhetsnett: true });
   const samtaleLogg = slutt && Array.isArray(slutt.utskrift) && slutt.utskrift.length
     ? slutt.utskrift.map((x) => `${x[0] === "kunde" ? "Kunde" : "Sekretær"}: ${x[1]}`)
     : logg.filter((l) => /^\[\d+:\d\d\] /.test(l) || / (Kunde|Petter|Eva): /.test(l));

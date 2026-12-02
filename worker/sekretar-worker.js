@@ -394,6 +394,15 @@ const SKJEMA = `{
   "usikkert": ["Ting du ikke fant og måtte anta, så Preben kan sjekke dem"]
 }`;
 
+// Reserve når Grok-nøkkelen mangler (brukes av samtalesammendraget).
+async function openaiJson(env, system, bruker) {
+  const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST",
+    headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "gpt-4.1-mini", temperature: 0.2, response_format: { type: "json_object" },
+      messages: [{ role: "system", content: system }, { role: "user", content: bruker }] }) });
+  if (!r.ok) throw new Error(`OpenAI ${r.status}`);
+  return JSON.parse((await r.json()).choices[0].message.content);
+}
 async function grokJson(env, system, bruker, temperatur = 0.2) {
   const kall = (model) => fetch("https://api.x.ai/v1/chat/completions", {
     method: "POST",
@@ -1433,7 +1442,8 @@ export async function tilleggRunde(env, naa = Date.now()) {
       if (t.x && t.vl === 1 && !stille(naa)) { const r = await fyllHull(env, id, profil, cfg, t, naa); endret = true; ut.sendt += r.tilbudt || 0; }
       if (t.x || stille(naa)) continue;
       if (t.bv && t.s > naa) { // bekreftelse som ventet til morgenen (booket mellom 21 og 08)
-        await sendTilleggSms(env, id, cfg, "bekreftelse", t.mobil, smsTekst("bekreftelse", cfg, profil, { ...timeVerdier(t, naa), lenke: timeLenke(env, t.k), kilde }));
+        // (kilde: t.kilde) Feltet manglet 2.12 og krasjet morgenrunden for timer booket mellom 21 og 08.
+        await sendTilleggSms(env, id, cfg, "bekreftelse", t.mobil, smsTekst("bekreftelse", cfg, profil, { ...timeVerdier(t, naa), lenke: timeLenke(env, t.k), kilde: t.kilde }));
         t.bv = 0; endret = true; ut.sendt++;
         if (t.s - naa < cfg.paminnelse.timerFor * 3600e3) t.p = naa;
       } else if (t.bv) { t.bv = 0; endret = true; }
@@ -2075,15 +2085,17 @@ async function loggHendelse(env, id, r) {
 async function oppsummer(env, profil, utskrift) {
   const forste = (utskrift.find((x) => x[0] === "kunde") || [])[1] || "";
   const reserve = { tema: tekst(forste.replace(/\+?\d[\d ]{6,}/g, "[nummer]"), 120), kategori: "annet" };
-  if (!env.XAI_API_KEY || !utskrift.length) return reserve;
+  if ((!env.XAI_API_KEY && !env.OPENAI_API_KEY) || !utskrift.length) return reserve;
   try {
     const tekstUt = utskrift.map(([hvem, t]) => (hvem === "kunde" ? "Kunde: " : "Sekretær: ") + t).join("\n").slice(0, 6000);
-    const svar = await grokJson(env,
+    const svar = await (env.XAI_API_KEY ? grokJson : openaiJson)(env,
       `Du lager et kort sammendrag av en samtale mellom en kunde og den digitale sekretæren til ${profil.navn || "en bedrift"}. ` +
       `Svar med JSON: {"tema": "hva kunden ville, maks 14 ord, enkel norsk, UTEN navn, telefonnummer, adresse eller helseopplysninger", ` +
-      `"kategori": en av ${JSON.stringify(Object.keys(KATEGORIER))}}`,
+      `"kategori": en av ${JSON.stringify(Object.keys(KATEGORIER))}, ` +
+      `"oppfolging": true hvis kunden ville ha time, befaring, hjelp, tilbud eller bli ringt opp og det ikke ble ordnet i samtalen; false hvis kunden fikk svar på det de lurte på eller ikke ville noe, ` +
+      `"navn": "kundens navn slik det ble sagt, eller tom streng"}`,
       tekstUt);
-    return { tema: tekst(svar.tema, 160) || reserve.tema, kategori: KATEGORIER[svar.kategori] ? svar.kategori : "annet" };
+    return { tema: tekst(svar.tema, 160) || reserve.tema, kategori: KATEGORIER[svar.kategori] ? svar.kategori : "annet", oppfolging: svar.oppfolging === true, navn: tekst(svar.navn, 80) };
   } catch (e) {
     console.log("oppsummering feilet", e && e.message);
     return reserve;
@@ -2314,7 +2326,7 @@ async function rapportRute(request, env, ctx, url) {
     if (env._maal) { env._maal.id = id; if (kanal === "tale") env._maal.talesek += tall(b.sek, 4 * 3600); }
     const jobb = (async () => {
       const sam = await oppsummer(env, profil, utskrift);
-      await loggHendelse(env, id, { t: b.start, kanal, sek: b.sek, ...sam, bookinger: b.bookinger, beskjeder: b.beskjeder });
+      await loggHendelse(env, id, { t: b.start, kanal, sek: b.sek, tema: sam.tema, kategori: sam.kategori, bookinger: b.bookinger, beskjeder: b.beskjeder });
       // Hele samtalen til kvalitetssjekken (slettes etter SPOR_DAGER)
       // Stemmesiden krever alltid en kode (demo/prøve), så disse merkes som demo inntil telefonlinjen for kunder finnes.
       await lagreSpor(env, { id, kanal, t: b.start, prov: b.prov === false ? false : true, profil,
@@ -2975,6 +2987,7 @@ export function telefonInstruksjoner(profil, direkte, venteliste, fra) {
 - Adresse: når kunden har sagt adressen, bruk sjekk_adresse og les opp adressen du får tilbake (gate og husnummer), og spør «stemmer det?». Hørte du ikke sikkert, spør én gang til om gatenavn og husnummer.
 - Spør aldri om det samme mer enn to ganger. Er du fortsatt usikker etter to forsøk, si «Takk, da noterer jeg det slik, så sjekker firmaet det når de ringer deg», skriv det du hørte med «(usikker)» bak, og gå videre.
 - Ukedag og dato: si dem nøyaktig slik de står i «Kommende dager» eller i feltet «dag» fra finn_ledige_tider. Regn aldri ut ukedagen selv. Ber kunden om en ukedag («torsdag»), bruk datoen for den dagen fra «Kommende dager». Bytt aldri dag uten at kunden har bedt om det.
+- Hva saken gjelder: før du sender en timeforespørsel eller en beskjed, si i én kort setning hva du har forstått at saken gjelder, og spør «stemmer det?». Har du ikke forstått hva kunden vil, si det og be dem forklare med andre ord. Gjett aldri hva saken gjelder.
 - Spør om det fagfolkene trenger for å forberede seg, med ett kort spørsmål, for eksempel bilmerke og registreringsnummer hos et bilverksted, eller hva som er galt.
 - Kunden får SMS med bekreftelse når en time er booket, så du trenger ikke lese opp lenker eller e-post.
 - Når kunden er ferdig: si en kort ha det, og bruk legg_paa. Legg aldri på midt i en samtale.`;
@@ -3059,7 +3072,20 @@ async function telefonRute(request, env, ctx, url) {
       .map((x) => [x && x[0] === "kunde" ? "kunde" : "ai", tekst(x && x[1], 600)]).filter((x) => x[1]);
     const jobb = (async () => {
       const sam = utskrift.some((x) => x[0] === "kunde") ? await oppsummer(env, profil, utskrift) : { tema: "Ringte, men sa ingenting", kategori: "annet" };
-      await loggHendelse(env, id, { t: b.start, kanal: "telefon", sek, ...sam, bookinger: b.bookinger, beskjeder: b.beskjeder });
+      // Sikkerhetsnett: ville kunden noe som ikke ble sendt (ingen booking og ingen beskjed), får firmaet likevel en beskjed
+      // om å ringe tilbake. I simuleringen 2.12 endte 16 av 31 mislykkede samtaler uten at noe ble sendt.
+      const fraNr = mobilnr(b.fra);
+      if (fraNr && sam.oppfolging && !(b.bookinger || []).length && !(b.beskjeder || []).length) {
+        const kx = { env, id, profil, chat: rensChat(chatRaw || {}), prov: false, cfg, direkte: cfg.kalender.pa, ctx, url, kilde: "telefon",
+          varsler: [], handlinger: [], bookinger: [], beskjeder: [] };
+        const siste = utskrift.slice(-10).map(([h, t]) => (h === "kunde" ? "Kunde: " : "Sekretær: ") + t).join("\n");
+        await chatVerktoy("legg_igjen_beskjed", { navn: sam.navn || "(ikke oppgitt)", mobil: fraNr,
+          beskjed: `Automatisk etter telefonsamtale: kunden ville ${sam.tema || "noe"}, men samtalen endte uten booking eller beskjed. Ring kunden tilbake.\n\nSiste del av samtalen:\n${siste}` }, kx);
+        if (kx.varsler.length) await Promise.all(kx.varsler);
+        b.beskjeder = kx.beskjeder;
+        if (env._maal) env._maal.sikkerhetsnett = { tema: sam.tema, beskjeder: kx.beskjeder.length };
+      }
+      await loggHendelse(env, id, { t: b.start, kanal: "telefon", sek, tema: sam.tema, kategori: sam.kategori, bookinger: b.bookinger, beskjeder: b.beskjeder });
       if (utskrift.length) await lagreSpor(env, { id, kanal: "telefon", t: b.start, prov: false, profil, meldinger: utskrift, verktoy: Array.isArray(b.verktoy) ? b.verktoy : [],
         info: { sek, bookinger: (b.bookinger || []).length, beskjeder: (b.beskjeder || []).length } });
     })().catch((e) => console.log("telefon-logg feilet", e && e.message));
