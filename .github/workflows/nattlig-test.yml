@@ -12,7 +12,8 @@
 #   XAI_API_KEY  samme Grok-nøkkel som i Cloudflare. Uten den hoppes del 3 over.
 #   LIVE_KODE    demokoden til demo-rorlegger (k= i demolenken). Uten den hoppes de ekte samtalene over.
 #   OPENAI_API_KEY  samme OpenAI-nøkkel som i Cloudflare. Uten den hoppes del 4 og 5 over.
-#   GEMINI_API_KEY  samme Gemini-nøkkel som i Cloudflare. Uten den hoppes taledelen i del 5 over.
+#   GEMINI_API_KEY  samme Gemini-nøkkel som i Cloudflare.
+#   ELEVENLABS_API_KEY  samme ElevenLabs-nøkkel som i Cloudflare. Med den testes ElevenLabs-stemmen i del 5, ellers Gemini.
 name: Nattlig agenttest
 
 on:
@@ -146,6 +147,7 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
           if [ -z "$OPENAI_API_KEY" ]; then
             echo "## Hørsel og tale: hoppet over (OPENAI_API_KEY mangler som hemmelighet i GitHub)" >> "$GITHUB_STEP_SUMMARY"

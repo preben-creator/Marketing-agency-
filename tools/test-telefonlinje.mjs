@@ -38,7 +38,9 @@ class FakeWs {
   emit(obj) { for (const f of this.l.message || []) f({ data: this.blob ? new Blob([JSON.stringify(obj)]) : JSON.stringify(obj) }); }
 }
 let serverWs, xaiWs;
-const openaiWs = [], geminiWs = [];
+const openaiWs = [], geminiWs = [], elWs = [];
+let elFeil = false, elHold = null;
+const elSok = [];
 globalThis.WebSocketPair = function () { serverWs = new FakeWs(); return { 0: new FakeWs(), 1: serverWs }; };
 const OrigResponse = globalThis.Response;
 globalThis.Response = class extends OrigResponse {
@@ -49,6 +51,16 @@ globalThis.fetch = async (url, opt = {}) => {
   url = String(url);
   kall.push({ url, body: opt.body });
   if (url.startsWith("https://api.x.ai/v1/realtime")) { xaiWs = new FakeWs(); return { webSocket: xaiWs, status: 101 }; }
+  if (url.includes("api.elevenlabs.io/") && url.includes("/stream-input")) {
+    if (elFeil) return { status: 400 };
+    const w = new FakeWs(); elSok.push(w); return { webSocket: w, status: 101 };
+  }
+  if (url.includes("api.elevenlabs.io")) {
+    elWs.push(JSON.parse(opt.body).text);
+    if (elFeil) return new OrigResponse("feil", { status: 400 });
+    if (elHold) await elHold;
+    return new OrigResponse(new Uint8Array([1, 2, 3]), { status: 200 });
+  }
   if (url.includes("generativelanguage.googleapis.com")) { const w = new FakeWs(); geminiWs.push(w); return { webSocket: w, status: 101 }; }
   if (url.startsWith("https://api.openai.com/v1/realtime")) { const w = new FakeWs(); openaiWs.push(w); return { webSocket: w, status: 101 }; }
   if (url.includes("data.brreg.no")) {
@@ -667,6 +679,119 @@ await test("Bokstaven å: stavede bokstaver og firmanavn som begynner på «Ås�
   assert.equal(samleStaving("Å S B Y G G"), "ÅSBYGG");
   assert.equal(slugg("Ås Bygg AS"), "as-bygg");
   assert.ok(firmaScore(slugg("Ås Bygg"), "as-bygg-as") >= 0.88);
+});
+
+await test("ElevenLabs v4 (HTTP): Gemini-teksten leses opp setning for setning, Gemini-lyden brukes bare som reserve", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.ELEVENLABS_API_KEY = "e"; ringEnv.ELEVENLABS_MODELL = "eleven_v4_turbo";
+  try {
+    const r = await twilioInn({ CallSid: "CAel", From: "+4798765409", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; elWs.length = 0; kall.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAel", streamSid: "MZE", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const petter = geminiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    const gLyd = Buffer.alloc(9600).toString("base64");
+    let slipp; elHold = new Promise((ok) => { slipp = ok; });
+    petter.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: gLyd } }] } } });
+    petter.emit({ serverContent: { outputTranscription: { text: "God dag! Det er " } } });
+    petter.emit({ serverContent: { outputTranscription: { text: "Håsteinsgata 25" } } });
+    await vent(10);
+    assert.deepEqual(elWs, ["God dag!"], "første hele setning sendes med en gang");
+    const k = kall.find((x) => x.url.includes("elevenlabs"));
+    assert.ok(k.url.includes("JBFqnCBsd6RMkjVDRZzb") && k.url.includes("output_format=ulaw_8000"), "Petter = George, telefonformat");
+    assert.equal(JSON.parse(k.body).language_code, "no");
+    assert.equal(JSON.parse(k.body).model_id, "eleven_v4_turbo");
+    assert.ok(!tlf.ut.some((m) => m.event === "media"), "Gemini-lyden spilles ikke mens vi venter på ElevenLabs");
+    slipp(); elHold = null;
+    await vent(10);
+    assert.ok(tlf.ut.some((m) => m.event === "media" && m.media.payload === "AQID"), "ElevenLabs-lyden går til telefonen");
+    petter.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: gLyd } }] } } });
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(20);
+    assert.deepEqual(elWs, ["God dag!", "Det er Håsteinsgata 25"], "resten sendes når replikken er ferdig");
+    assert.equal(tlf.ut.filter((m) => m.event === "media").length, 2, "bare ElevenLabs-lyd, Gemini-lyden droppes");
+    // Neste replikk: ElevenLabs svarer med feil, så Gemini-lyden spilles i stedet.
+    elFeil = true;
+    petter.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: gLyd } }] } } });
+    petter.emit({ serverContent: { outputTranscription: { text: "Hva heter firmaet ditt? " } } });
+    await vent(20);
+    assert.ok(tlf.ut.filter((m) => m.event === "media").length > 2, "reserve: Gemini-lyden spilles når ElevenLabs svikter");
+    tlf.close();
+  } finally { elFeil = false; elHold = null; delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; delete ringEnv.ELEVENLABS_MODELL; }
+});
+
+await test("ElevenLabs v4: innringeren avbryter, og resten av replikken spilles ikke", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.ELEVENLABS_API_KEY = "e"; ringEnv.ELEVENLABS_MODELL = "eleven_v4_turbo";
+  try {
+    const r = await twilioInn({ CallSid: "CAel2", From: "+4798765410", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; elWs.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAel2", streamSid: "MZF", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const petter = geminiWs[0], lytter = openaiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    let slipp; elHold = new Promise((ok) => { slipp = ok; });
+    petter.emit({ serverContent: { outputTranscription: { text: "Vil du ha en mannlig sekretær? Eller kvinnelig? " } } });
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(10);
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    await vent(5);
+    slipp(); elHold = null;
+    await vent(20);
+    assert.ok(!tlf.ut.some((m) => m.event === "media"), "ingen lyd etter at innringeren avbrøt");
+    tlf.close();
+  } finally { elHold = null; delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; delete ringEnv.ELEVENLABS_MODELL; }
+});
+
+await test("ElevenLabs flash (standard, WebSocket): teksten strømmes, lyden spilles, reserve og avbryting virker", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.ELEVENLABS_API_KEY = "e";
+  try {
+    const r = await twilioInn({ CallSid: "CAel3", From: "+4798765411", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; elSok.length = 0; kall.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAel3", streamSid: "MZG", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const petter = geminiWs[0], lytter = openaiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    const gLyd = Buffer.alloc(9600).toString("base64");
+    petter.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: gLyd } }] } } });
+    petter.emit({ serverContent: { outputTranscription: { text: "God dag! Håsteinsgata " } } });
+    await vent(10);
+    assert.equal(elSok.length, 1, "én WebSocket per replikk");
+    const u = kall.find((k) => k.url.includes("stream-input")).url;
+    assert.ok(u.includes("JBFqnCBsd6RMkjVDRZzb") && u.includes("eleven_flash_v2_5") && u.includes("ulaw_8000") && u.includes("language_code=no"));
+    const el = elSok[0];
+    assert.ok(el.ut.some((m) => m.text === "God dag! Håsteinsgata "), "teksten strømmes uten å vente på hele setningen");
+    assert.ok(!tlf.ut.some((m) => m.event === "media"), "Gemini-lyden holdes tilbake");
+    el.emit({ audio: "AAAA" });
+    await vent(5);
+    assert.ok(tlf.ut.some((m) => m.event === "media" && m.media.payload === "AAAA"), "ElevenLabs-lyden går til telefonen");
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(10);
+    assert.ok(el.ut.some((m) => m.text === ""), "replikken avsluttes hos ElevenLabs");
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    await vent(5);
+    const for_ = tlf.ut.filter((m) => m.event === "media").length;
+    el.emit({ audio: "BBBB" });
+    await vent(5);
+    assert.equal(tlf.ut.filter((m) => m.event === "media").length, for_, "ingen lyd etter at innringeren avbrøt");
+    assert.ok(el.lukket, "forbindelsen lukkes ved avbryting");
+    elFeil = true;
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Snekker Johansen." });
+    await vent(10);
+    petter.emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: gLyd } }] } } });
+    petter.emit({ serverContent: { outputTranscription: { text: "Stemmer det?" } } });
+    await vent(20);
+    assert.ok(tlf.ut.filter((m) => m.event === "media").length > for_, "reserve: Gemini-lyden spilles når ElevenLabs svikter");
+    tlf.close();
+  } finally { elFeil = false; delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; }
 });
 
 console.log(`\n${feil ? feil + " feil" : "Alt OK"}`);
