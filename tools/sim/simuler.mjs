@@ -357,14 +357,26 @@ async function enSamtale(personId, oppsett, ut) {
     feillogg: logg.filter((l) => /feil|Feil|error|Error/.test(l)).slice(0, 30), stoppet: [...new Set(stoppet)].slice(0, 20), maal, ...(process.env.LYTT_DEBUG ? { debug: logg.slice(0, 400) } : {}) };
   res.dom = await dom(res, profil).catch((e) => ({ feil: [{ kategori: "annet", alvor: "liten", hva: "Dommeren feilet: " + e.message }] }));
   fs.writeFileSync(path.join(ut, "resultat.json"), JSON.stringify(res, null, 1));
-  console.log(`${person.id} [${oppsett}] poeng ${res.dom.poeng} mål ${res.dom.maalNaadd ? "ja" : "nei"}, ${res.dom.feil ? res.dom.feil.length : 0} feil, svartid ${maal.svartidMedian}s, pauser ${maal.pauserITale}`);
+  console.log(`${person.id} [${oppsett}] poeng ${res.dom.poeng} mål ${res.dom.maalNaadd ? "ja" : "nei"} (praktisk ${res.dom.maalPraktisk ? "ja" : "nei"}), ${res.dom.feil ? res.dom.feil.length : 0} feil, svartid ${maal.svartidMedian}s, pauser ${maal.pauserITale}`);
   process.exit(0);
 }
 
 // ---------- dommeren ----------
 export const KATEGORIER = ["hørte feil", "uttale/stemme", "stillhet/treghet", "hakking/pauser", "avbrøt/kuttet", "feil informasjon", "oppdiktet",
   "booking/beskjed", "manglende opplysninger", "gjentar seg", "unødvendig spørsmål", "tone/språk", "avslutning", "teknisk feil", "annet"];
-async function dom(res, profil) {
+// Dommeren svinger mye fra gang til gang (samme 50 samtaler 2.12: 20 % og 48 % «mål nådd»). Derfor dømmes hver
+// samtale tre ganger: flertallet avgjør målene, poengene er snittet, og feillisten er fra den midterste dommen.
+async function domFlertall(res, profil, n = Number(opsjoner.dommer) || 3) {
+  const d = (await Promise.all(Array.from({ length: n }, () => dom1(res, profil).catch(() => null)))).filter(Boolean);
+  if (!d.length) throw new Error("ingen dom");
+  const flertall = (k) => d.filter((x) => x[k]).length * 2 > d.length;
+  d.sort((a, b) => (Number(a.poeng) || 0) - (Number(b.poeng) || 0));
+  const midt = d[Math.floor(d.length / 2)];
+  return { ...midt, maalNaadd: flertall("maalNaadd"), maalPraktisk: flertall("maalPraktisk"),
+    poeng: +(d.reduce((x, y) => x + (Number(y.poeng) || 0), 0) / d.length).toFixed(1), dommer: d.map((x) => [x.maalNaadd, x.maalPraktisk, x.poeng]) };
+}
+const dom = domFlertall;
+async function dom1(res, profil) {
   const system = "Du er en streng kvalitetskontrollør for en KI-telefonsekretær som skal selges til norske småbedrifter. " +
     "Finn alle feil som en ekte kunde eller firmaeier ville reagert på. Vær konkret og sitér. Ikke finn på feil som ikke står i dataene. Svar med JSON.";
   const bruker = `FIRMAET (sekretærens instruksjoner bygger på dette):\n${JSON.stringify({ navn: profil.navn, type: profil.type, apentTekst: profil.apentTekst, tjenester: profil.tjenester, ekstra: profil.ekstra, kalender: profil.kalender })}\n\n` +
@@ -373,7 +385,9 @@ async function dom(res, profil) {
     `SAMTALEN, slik innringeren opplevde den (petterHort = det innringeren hørte, kunde = det innringeren faktisk sa, svartid = sekunder fra innringeren var ferdig til sekretæren begynte å snakke):\n${JSON.stringify(res.turer)}\n\n` +
     `VERKTØY sekretæren brukte (booking, beskjed osv.) med svar:\n${JSON.stringify(res.verktoy).slice(0, 4000)}\n\n` +
     `MÅLINGER: ${JSON.stringify(res.maal)}\n\n` +
-    `Gi JSON: {"maalNaadd": true/false (fikk kunden det den trengte, med riktige opplysninger lagret), "poeng": 0-10 (10 = like bra som en dyktig menneskelig sekretær), ` +
+    `Gi JSON: {"maalNaadd": true/false (fikk kunden det den trengte, med riktige opplysninger lagret), ` +
+    `"maalPraktisk": true/false (firmaet fikk en booking eller beskjed om RIKTIG sak, med et nummer som når kunden, riktig dag/tid hvis det ble booket, og en adresse firmaet finner fram til ved befaring; ` +
+    `små stavefeil i navn eller adresse teller ikke, fordi kunden får SMS med lenke der de retter navn og adresse, og firmaet ringer kunden uansett), "maalPraktiskHvorfor": "én kort setning", "poeng": 0-10 (10 = like bra som en dyktig menneskelig sekretær), ` +
     `"opplysninger": {"navn": "riktig/feil/mangler/ikke aktuelt", "mobil": "...", "adresse": "...", "tid": "..."}, ` +
     `"feil": [{"kategori": en av ${JSON.stringify(KATEGORIER)}, "alvor": "kritisk" (kunden ville gitt opp eller fått feil hjelp, eller feil data lagret) | "stor" (tydelig irriterende eller uprofesjonelt) | "liten", "hva": "kort beskrivelse", "sitat": "kort sitat"}], ` +
     `"bra": "én setning om hva som fungerte"}. Svartid over 3 s eller pauser midt i setninger teller som feil. Det innringeren hørte (petterHort) avslører dårlig uttale. Forskjell mellom det kunden sa og det sekretæren hørte avslører hørselsfeil.`;
@@ -419,11 +433,11 @@ async function rapport(ut) {
   const gruppe = (nokkel) => { const g = {}; for (const r of res) (g[nokkel(r)] ||= []).push(r); return g; };
   const linje = (navn, rs) => {
     const alle = rs.flatMap((r) => (r.dom && r.dom.feil) || []);
-    return `| ${navn} | ${rs.length} | ${snitt(rs.map((r) => Number(r.dom && r.dom.poeng) || 0)).toFixed(1)} | ${pst(rs.map((r) => r.dom && r.dom.maalNaadd))} | ` +
+    return `| ${navn} | ${rs.length} | ${snitt(rs.map((r) => Number(r.dom && r.dom.poeng) || 0)).toFixed(1)} | ${pst(rs.map((r) => r.dom && r.dom.maalNaadd))} | ${pst(rs.map((r) => r.dom && r.dom.maalPraktisk))} | ` +
       `${alle.filter((f) => f.alvor === "kritisk").length} | ${alle.filter((f) => f.alvor === "stor").length} | ${alle.filter((f) => f.alvor === "liten").length} | ` +
       `${median(rs.flatMap((r) => r.maal.svartider)).toFixed(1)} s | ${snitt(rs.map((r) => r.maal.pauserITale)).toFixed(1)} |`;
   };
-  const hode = "| | samtaler | poeng (0-10) | mål nådd | kritiske | store | små | svartid (median) | pauser i tale per samtale |\n|---|---|---|---|---|---|---|---|---|";
+  const hode = "| | samtaler | poeng (0-10) | mål nådd (alt riktig) | mål nådd (praktisk) | kritiske | store | små | svartid (median) | pauser i tale per samtale |\n|---|---|---|---|---|---|---|---|---|---|";
   const tabell = (tittel, g) => `### ${tittel}\n\n${hode}\n${Object.entries(g).sort().map(([k, v]) => linje(k, v)).join("\n")}\n`;
   const alleFeil = res.flatMap((r) => ((r.dom && r.dom.feil) || []).map((f) => ({ ...f, samtale: `${r.id}--${r.oppsett}` })));
   const perKat = {};
@@ -459,4 +473,15 @@ else if (kommando === "en") {
 }
 else if (kommando === "kjor") await kjor(arg[0]);
 else if (kommando === "rapport") await rapport(arg[0]);
+else if (kommando === "dom") {
+  // Dømmer ferdige samtaler på nytt (for eksempel etter at dommerens spørsmål er endret): node tools/sim/simuler.mjs dom <utmappe>
+  const profiler = lesJson(path.join(HER, "profiler.json"));
+  const mapper = fs.readdirSync(arg[0]).map((d) => path.join(arg[0], d, "resultat.json")).filter((f) => fs.existsSync(f));
+  for (let i = 0; i < mapper.length; i += 5) await Promise.all(mapper.slice(i, i + 5).map(async (f) => {
+    const res = lesJson(f), profil = profiler[res.person.bransje] || {};
+    res.dom = await dom(res, profil).catch((e) => ({ ...res.dom, domFeil: e.message }));
+    fs.writeFileSync(f, JSON.stringify(res, null, 2));
+  }));
+  await rapport(arg[0]);
+}
 else console.log("Bruk: lag | kjor <utmappe> [stemme=el,gemini] [parallelt=5] [bare=id] | rapport <utmappe>");

@@ -2092,7 +2092,7 @@ async function oppsummer(env, profil, utskrift) {
       `Du lager et kort sammendrag av en samtale mellom en kunde og den digitale sekretæren til ${profil.navn || "en bedrift"}. ` +
       `Svar med JSON: {"tema": "hva kunden ville, maks 14 ord, enkel norsk, UTEN navn, telefonnummer, adresse eller helseopplysninger", ` +
       `"kategori": en av ${JSON.stringify(Object.keys(KATEGORIER))}, ` +
-      `"oppfolging": true hvis kunden ville ha time, befaring, hjelp, tilbud eller bli ringt opp og det ikke ble ordnet i samtalen; false hvis kunden fikk svar på det de lurte på eller ikke ville noe, ` +
+      `"oppfolging": true hvis kunden ville ha time, befaring, hjelp, tilbud eller bli ringt opp og det ikke ble ordnet i samtalen; false bare hvis kunden tydelig fikk svar på det de lurte på eller tydelig ikke ville noe. Er du i tvil (for eksempel fordi samtalen er rotete eller sekretæren hørte dårlig), svar true, ` +
       `"navn": "kundens navn slik det ble sagt, eller tom streng"}`,
       tekstUt);
     return { tema: tekst(svar.tema, 160) || reserve.tema, kategori: KATEGORIER[svar.kategori] ? svar.kategori : "annet", oppfolging: svar.oppfolging === true, navn: tekst(svar.navn, 80) };
