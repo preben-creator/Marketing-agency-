@@ -1039,6 +1039,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       lytter.addEventListener("message", (m) => {
         let e;
         try { e = JSON.parse(m.data); } catch { return; }
+        if (env.LYTT_DEBUG) console.log("LYTT", e.type, e.transcript || (e.error && e.error.message) || "");
         if (e.type === "input_audio_buffer.speech_started") {
           // Innringeren begynner å snakke: stopp Petter med en gang (resten av svaret droppes).
           sisteAktivitet = Date.now();
@@ -1411,12 +1412,13 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     const loggAda = () => {
       if (/[\p{L}\d]/u.test(utTekst)) {
         logg.push(`[${tid()}] ${kunde.agent || "Petter"}: ${utTekst.trim()}${avbrutt ? " (avbrutt)" : ""}`);
-        if (lytterKlar) { try { lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde, utTekst.trim()) })); } catch {} }
+        if (lytterKlar && env.LYTT_OPPDATER !== "av") { try { lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde, utTekst.trim()) })); } catch {} }
       }
       utTekst = ""; avbrutt = false;
     };
     // Norsk lytting: teksten fra lytteren blir innringerens replikk.
     const tekstInn = async (tekst) => {
+      if (env.LYTT_DEBUG) console.log("TEKSTINN", ws !== xai ? "feil-okt" : "", hilsenVern && !forsteTurFerdig ? "i-ko" : "", tekst);
       if (ws !== xai) return;
       if (hilsenVern && !forsteTurFerdig) { hilsenKo.push(tekst); return; }
       innTekst += (innTekst ? " " : "") + tekst;

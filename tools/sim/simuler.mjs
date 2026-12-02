@@ -28,15 +28,16 @@ const lesJson = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
 const opsjoner = Object.fromEntries(arg.filter((a) => a.includes("=")).map((a) => a.split("=")));
 
 // ---------- OpenAI ----------
+let tregApi = 0; // ganger et kall til OpenAI feilet eller hang og ble prøvd på nytt (skal ikke telle mot Petter)
 async function forsok(f, n = 4) {
   for (let i = 1; ; i++) {
-    try { return await f(); } catch (e) { if (i >= n) throw e; await vent(1500 * i); }
+    try { return await f(); } catch (e) { tregApi++; if (i >= n) throw e; await vent(500 * i); }
   }
 }
 async function chat(modell, system, bruker, json = true, temperatur = 0.8) {
   return forsok(async () => {
     const r = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
+      method: "POST", signal: AbortSignal.timeout(/mini/.test(modell) ? 20000 : 120000),
       headers: { Authorization: `Bearer ${NOKKEL}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: modell, temperature: temperatur, ...(json ? { response_format: { type: "json_object" } } : {}),
         messages: [{ role: "system", content: system }, ...(Array.isArray(bruker) ? bruker : [{ role: "user", content: bruker }])] }),
@@ -48,8 +49,9 @@ async function chat(modell, system, bruker, json = true, temperatur = 0.8) {
 }
 async function opplesing(tekst, stemme, instruks) {
   return forsok(async () => {
+    // TTS kan henge i nesten et minutt (målt 57 s for «Hallo?»). Da ble innringeren stille, og Petter så ut som han var døv.
     const r = await fetch("https://api.openai.com/v1/audio/speech", {
-      method: "POST",
+      method: "POST", signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${NOKKEL}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: "gpt-4o-mini-tts", voice: stemme, input: tekst, instructions: instruks, response_format: "pcm" }),
     });
@@ -342,10 +344,10 @@ async function enSamtale(personId, oppsett, ut) {
     svartider, svartidMedian: svartider.length ? +[...svartider].sort((a, b) => a - b)[Math.floor(svartider.length / 2)].toFixed(2) : null,
     svartidMaks: svartider.length ? +Math.max(...svartider).toFixed(2) : null, pauserITale: pauser, pauseMs: Math.round(pauseMs),
     avbrudd: klarer, stillePerioder: stilleTeller, laPa, kundeSaHaDet: kundeFerdig,
-    elevenlabsFeil: logg.filter((l) => /ElevenLabs feilet/.test(l)).length,
+    elevenlabsFeil: logg.filter((l) => /ElevenLabs feilet/.test(l)).length, simForsok: tregApi,
   };
   const res = { id: person.id, oppsett, person, firma: profil.navn, turer, verktoy, utskrift: slutt && slutt.utskrift, samtaleLogg,
-    feillogg: logg.filter((l) => /feil|Feil|error|Error/.test(l)).slice(0, 30), stoppet: [...new Set(stoppet)].slice(0, 20), maal };
+    feillogg: logg.filter((l) => /feil|Feil|error|Error/.test(l)).slice(0, 30), stoppet: [...new Set(stoppet)].slice(0, 20), maal, ...(process.env.LYTT_DEBUG ? { debug: logg.slice(0, 400) } : {}) };
   res.dom = await dom(res, profil).catch((e) => ({ feil: [{ kategori: "annet", alvor: "liten", hva: "Dommeren feilet: " + e.message }] }));
   fs.writeFileSync(path.join(ut, "resultat.json"), JSON.stringify(res, null, 1));
   console.log(`${person.id} [${oppsett}] poeng ${res.dom.poeng} mål ${res.dom.maalNaadd ? "ja" : "nei"}, ${res.dom.feil ? res.dom.feil.length : 0} feil, svartid ${maal.svartidMedian}s, pauser ${maal.pauserITale}`);
