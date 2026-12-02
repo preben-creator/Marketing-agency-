@@ -227,8 +227,10 @@ function pentDato(iso) {
 
 // Gjør «Berg Rør AS» om til «berg-ror», som id-ene i KV starter med.
 export function slugg(s) {
-  return String(s || "").toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "o").replace(/å/g, "a")
-    .replace(/[^a-z0-9]+/g, " ").replace(/\b(as|asa|enk|da|ans|og|the)\b/g, " ").trim().replace(/\s+/g, "-");
+  // Selskapsform fjernes før æøå gjøres om, ellers blir «Ås» til «as» og forsvinner.
+  return String(s || "").toLowerCase().replace(/(?<![\p{L}\p{N}])(as|asa|enk|da|ans|og|the)(?![\p{L}\p{N}])/gu, " ")
+    .replace(/æ/g, "ae").replace(/ø/g, "o").replace(/å/g, "a")
+    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, "-");
 }
 function bigram(s) {
   const t = s.replace(/-/g, ""); const m = new Map();
@@ -248,7 +250,7 @@ export function likhet(a, b) {
 export const FIRMA_GRENSE = 0.88;
 // «N O R D F R A K T» eller «N-O-R-D frakt» (stavet) blir «NORDFRAKT» / «NORD frakt».
 export function samleStaving(navn) {
-  return String(navn || "").replace(/(?:\b[\p{L}]\b[\s.,-]*){3,}/gu, (m) => m.replace(/[\s.,-]+/g, "") + " ").replace(/\s+/g, " ").trim();
+  return String(navn || "").replace(/(?:(?<![\p{L}\p{N}])\p{L}(?![\p{L}\p{N}])[\s.,-]*){3,}/gu, (m) => m.replace(/[\s.,-]+/g, "") + " ").replace(/\s+/g, " ").trim();
 }
 export function firmaScore(sagt, base) {
   if (base === sagt) return 1;

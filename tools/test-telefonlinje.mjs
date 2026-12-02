@@ -661,5 +661,14 @@ await test("Fikk ikke hentet sekretæren: kort beskjed og legg på", async () =>
   serverWs.close();
 });
 
+await test("Bokstaven å: stavede bokstaver og firmanavn som begynner på «Ås»", async () => {
+  const { samleStaving, slugg, firmaScore } = await import("../worker/ringeagent-worker.js");
+  assert.equal(samleStaving("S K Å R"), "SKÅR");
+  assert.equal(samleStaving("Å S B Y G G"), "ÅSBYGG");
+  assert.equal(slugg("Ås Bygg AS"), "as-bygg");
+  assert.ok(firmaScore(slugg("Ås Bygg"), "as-bygg-as") >= 0.88);
+});
+
 console.log(`\n${feil ? feil + " feil" : "Alt OK"}`);
 process.exit(feil ? 1 : 0);
+
