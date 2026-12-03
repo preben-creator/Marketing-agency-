@@ -15,11 +15,11 @@
 //   OPENAI_MODELL        (Text,   valgfri)  standard «gpt-realtime-2.1»
 //   OPENAI_STEMME        (Text,   valgfri)  standard «cedar» (Preben valgte den 2026-11-17)
 //   OPENAI_FART          (Text,   valgfri)  taletempo 0,25–1,5, standard 0.9 (Preben ville ha roligere tale)
-//   GEMINI_API_KEY       (Secret)           Gemini Live: Petter (Puck) og Eva (Aoede). Standard når den finnes (fra 2026-11-27).
+//   GEMINI_API_KEY       (Secret)           Gemini Live: Petter (Puck) og Eva (Leda). Standard når den finnes (fra 2026-11-27).
 //   MOTOR                (Text,   valgfri)  «gemini», «openai» eller «grok». Tom = Gemini hvis nøkkelen finnes, så OpenAI, så Grok.
 //                                          Rask vei tilbake uten ny deploy: sett MOTOR til «openai» eller «grok».
 //   GEMINI_MODELL        (Text,   valgfri)  standard «gemini-3.8-live»
-//   GEMINI_PETTER_STEMME (Text,   valgfri)  Petters Gemini-stemme, standard «Puck» (valgt 2026-11-27). Eva = Aoede.
+//   GEMINI_PETTER_STEMME (Text,   valgfri)  Petters Gemini-stemme, standard «Puck» (valgt 2026-11-27). Eva = Leda (GEMINI_EVA_STEMME).
 //                                          (Den gamle GEMINI_STEMME brukes ikke lenger.)
 //   ELEVENLABS_API_KEY   (Secret, valgfri)  satt = ElevenLabs leser opp det Gemini sier (riktig uttale av æøå, valgt 2.12).
 //                                          Gemini-stemmen brukes som reserve hvis ElevenLabs svikter.
@@ -56,7 +56,7 @@ const BOOKING_URL_DEFAULT = "https://calendar.app.google/24niGvpRRwPqNqr28";
 const VARSEL_EPOST_DEFAULT = "hilleren.bedrift@gmail.com";
 const MODEL = "grok-voice-latest";
 const GEMINI_MODELL = "gemini-3.8-live";
-const GEMINI_STEMME = "Puck"; // Petter. Eva = Aoede. Valgt av Preben 2026-11-27 etter tools/test-stemmer.mjs.
+const GEMINI_STEMME = "Puck"; // Petter. Eva = Leda (fra 2026-12-03). Valgt av Preben 2026-11-27 etter tools/test-stemmer.mjs.
 // Stemmene i kundeprofilen (OpenAI-navn fra orvelo-sekretar) og Eva -> Gemini-stemme.
 // ElevenLabs som stemme (2.12: Gemini-stemmene uttalte å som a). Gemini tenker og lager teksten, ElevenLabs snakker.
 // Valgt av Preben 2026-12-02 fra stemmeprøvene i stemmeprover/aa-test-2026-12-02. ELEVENLABS_PETTER/EVA overstyrer.
@@ -64,7 +64,8 @@ export const EL_STEMME = { Petter: "JBFqnCBsd6RMkjVDRZzb", Eva: "EXAVITQu4vr4xnS
 // flash over WebSocket: like rask som før (≈2 s svartid). v4 turbo: litt bedre æøå (85 % mot 75 % i taletesten 2.12,
 // Gemini 50 %), men 1–1,5 s tregere fordi den må hentes setning for setning. Bytt med ELEVENLABS_MODELL.
 const EL_MODELL = "eleven_flash_v2_5";
-export const GEMINI_STEMME_FOR = { cedar: "Puck", marin: "Aoede", Petter: "Puck", Eva: "Aoede" };
+// Eva = Leda (sim 3.12, samme 25 samtaler, «mål nådd i praksis»: Aoede 24 %, Kore 52 %, Zephyr 56 %, Leda 56 %).
+export const GEMINI_STEMME_FOR = { cedar: "Puck", marin: "Leda", Petter: "Puck", Eva: "Leda" };
 const OPENAI_MODELL = "gpt-realtime-2.1";
 const OPENAI_STEMME = "cedar";
 const MAKS_SEK = 480; // operatøren legger på etter 8 minutter uansett
@@ -712,9 +713,9 @@ export function geminiVerktoy(verktoy) {
 // Øktoppsettet for Gemini Live: samme instruksjoner og verktøy som Grok får.
 export function geminiStemme(env, kunde) {
   const o = kunde.oppsett;
-  // GEMINI_EVA_STEMME: prøv en annen kvinnestemme uten ny deploy (Aoede ble hørt dårlig i simuleringen 3.12).
-  const eva = env.GEMINI_EVA_STEMME || "Aoede";
-  if (o && GEMINI_STEMME_FOR[o.stemme]) return GEMINI_STEMME_FOR[o.stemme] === "Aoede" ? eva : GEMINI_STEMME_FOR[o.stemme];
+  // GEMINI_EVA_STEMME: prøv en annen kvinnestemme uten ny deploy (standard Leda).
+  const eva = env.GEMINI_EVA_STEMME || GEMINI_STEMME_FOR.Eva;
+  if (o && GEMINI_STEMME_FOR[o.stemme]) return GEMINI_STEMME_FOR[o.stemme] === GEMINI_STEMME_FOR.Eva ? eva : GEMINI_STEMME_FOR[o.stemme];
   if (kunde.agent === "Eva") return eva;
   // GEMINI_PETTER_STEMME (ny variabel) i stedet for den gamle GEMINI_STEMME, som kan stå igjen som «Aoede» fra Ada-tiden.
   return env.GEMINI_PETTER_STEMME || GEMINI_STEMME;

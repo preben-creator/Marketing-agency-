@@ -4,7 +4,7 @@
 // gjøres om til telefonlyd (8 kHz μ-law, samme omregning som på telefonen, og med litt støy), og skrives ned
 // med samme modell og samme ledetekst som i en ekte samtale (lytteOppsett, med det sekretæren nettopp spurte om).
 // Tale: Petter og Eva sier setningene med stemmen telefonen bruker (ElevenLabs når ELEVENLABS_API_KEY er satt,
-// ellers Puck/Aoede i Gemini Live), lyden går gjennom telefonomregningen, og et
+// ellers Puck/Leda i Gemini Live), lyden går gjennom telefonomregningen, og et
 // uavhengig «øre» (whisper-1, uten ledetekst) skriver ned hva det hørte. Slik fant vi 2.12 at å ble uttalt som a.
 //
 //   npm i --no-save ws

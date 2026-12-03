@@ -388,7 +388,7 @@ await test("Kundens egen linje (OpenAI) spør ikke om stemme", async () => {
   } finally { delete ringEnv.OPENAI_API_KEY; }
 });
 
-await test("Demo (Gemini): Petter er Puck, sier «god dag», og Eva (Aoede) tar over i en ny økt", async () => {
+await test("Demo (Gemini): Petter er Puck, sier «god dag», og Eva (Leda) tar over i en ny økt", async () => {
   ringEnv.GEMINI_API_KEY = "g"; ringEnv.GEMINI_STEMME = "Aoede"; // gammel verdi fra Ada-tiden skal ikke gjøre Petter til kvinne
   try {
     const r = await twilioInn({ CallSid: "CAgem", From: "+4798765400", To: "+4755608323" });
@@ -422,7 +422,7 @@ await test("Demo (Gemini): Petter er Puck, sier «god dag», og Eva (Aoede) tar 
     assert.equal(geminiWs.length, 2, "ny økt for Eva");
     const eva = geminiWs[1];
     eva.blob = true;
-    assert.equal(eva.ut[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, "Aoede");
+    assert.equal(eva.ut[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, "Leda");
     assert.match(eva.ut[0].setup.systemInstruction.parts[0].text, /Du er Eva/);
     assert.match(eva.ut[0].setup.systemInstruction.parts[0].text, /Kunde: Kvinnelig/);
     assert.ok(petter.lukket && !tlf.lukket);
@@ -517,11 +517,13 @@ await test("Demo (Gemini): blir Petter stille etter et verktøysvar, dyttes han 
     tlf.close();
   } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.DYTT_MS; }
 });
-await test("Kundens linje med kvinnestemme (Gemini) får Aoede", async () => {
+await test("Kundens linje med kvinnestemme (Gemini) får Leda, og GEMINI_EVA_STEMME kan overstyre", async () => {
   ringEnv.GEMINI_API_KEY = "g";
   try {
     const { geminiStemme } = await import("../worker/ringeagent-worker.js");
-    assert.equal(geminiStemme({}, { oppsett: { stemme: "marin" } }), "Aoede");
+    assert.equal(geminiStemme({}, { oppsett: { stemme: "marin" } }), "Leda");
+    assert.equal(geminiStemme({ GEMINI_EVA_STEMME: "Kore" }, { oppsett: { stemme: "marin" } }), "Kore");
+    assert.equal(geminiStemme({ GEMINI_EVA_STEMME: "Kore" }, { agent: "Eva" }), "Kore");
     assert.equal(geminiStemme({}, { oppsett: { stemme: "cedar" } }), "Puck");
     assert.equal(geminiStemme({ GEMINI_STEMME: "Aoede" }, {}), "Puck");
   } finally { delete ringEnv.GEMINI_API_KEY; }
