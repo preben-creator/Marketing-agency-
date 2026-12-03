@@ -44,7 +44,7 @@ const REPLIKKER = {
 const SCENARIER = [];
 // PROV_STEMME=ash prøver en annen OpenAI-stemme i stedet for cedar (Petter), for å sammenligne.
 for (const agentNavn of ["Petter", "Eva"]) {
-  const stemme = agentNavn === "Eva" ? (GEMINI ? "Aoede" : "marin") : process.env.PROV_STEMME || (GEMINI ? "Puck" : "cedar");
+  const stemme = agentNavn === "Eva" ? (GEMINI ? "Leda" : "marin") : process.env.PROV_STEMME || (GEMINI ? "Puck" : "cedar");
   SCENARIER.push({ navn: `${agentNavn}-demo`, stemme, replikker: REPLIKKER.demo, start: "Si nøyaktig dette, og ikke noe mer: «Lia Frisør, god dag! Hva kan jeg hjelpe deg med?»",
     kunde: { inn: true, velgStemme: true, agent: agentNavn, rolle: rolleInstruks(profiler["demo-frisor"]) } });
   const p = normaliser(profiler["demo-rorlegger"]);
