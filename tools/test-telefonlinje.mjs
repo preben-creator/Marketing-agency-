@@ -82,6 +82,8 @@ globalThis.fetch = async (url, opt = {}) => {
   }
   if (url.includes("api.x.ai/v1/chat/completions") && String(opt.body || "").includes("Du lager en profil"))
     return OrigResponse.json({ choices: [{ message: { content: JSON.stringify({ navn: "Fjell Rør AS", kortnavn: "Fjell Rør", bransje: "rørleggerfirma", type: "befaring", tjenester: [["Rør", [["Lekkasje", "pris etter befaring"]]]], apent: {}, usikkert: [] }) } }], usage: {} });
+  if (url.includes("api.x.ai/v1/chat/completions") && String(opt.body || "").includes("Kunden ringte, og fikk en SMS"))
+    return OrigResponse.json({ choices: [{ message: { content: JSON.stringify({ navn: "Kari Nordmann", adresse: "Solheimslien 47", gjelder: "", annet: "", alt_ok: false }) } }], usage: {} });
   if (url.includes("api.x.ai/v1/chat/completions")) return OrigResponse.json({ choices: [{ message: { role: "assistant", content: '{"tema":"Bestilte dameklipp","kategori":"booking"}' } }], usage: {} });
   if (url.includes("raw.githubusercontent.com")) return new OrigResponse("<html></html>");
   if (url.includes("orvelo-sekretar")) throw new Error("Skal gå via service-bindingen, ikke workers.dev");
@@ -223,10 +225,10 @@ await test("«innringer» som mobilnummer blir nummeret kunden ringer fra", asyn
   assert.match(alt, /91234567|912 ?34 ?567/, "beskjeden har innringerens nummer");
   assert.doesNotMatch(alt, /innringer"/, "ordet «innringer» lagres ikke som nummer");
 });
-await test("Beskjed fra telefonen: kunden får SMS med lenke og retter navn og adresse selv", async () => {
+await test("Beskjed fra telefonen: kunden får SMS uten lenke, svarer med det riktige, og firma og kunde får oppdatert info", async () => {
   const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Oslo" }).format(new Date()));
   if (h < 8 || h >= 21) { console.log("     (hoppet over: SMS sendes ikke om natten)"); return; }
-  Object.assign(sekEnv, { SMS_PA: "ja", TWILIO_ACCOUNT_SID: "AC", TWILIO_FROM: "+4755000000", SMS_TEST_NUMMER: "+4790000000" });
+  Object.assign(sekEnv, { SMS_PA: "ja", TWILIO_ACCOUNT_SID: "AC", TWILIO_FROM: "+4755000000", SMS_TEST_NUMMER: "+4790000000", SMS_SVAR_NR: "+4740000000" });
   const forTillegg = await KV.get("tillegg:lia-frisor", "json");
   await admin("lia-frisor", { ...forTillegg, live: true });
   try {
@@ -236,27 +238,45 @@ await test("Beskjed fra telefonen: kunden får SMS med lenke og retter navn og a
     assert.ok(!r.feil, JSON.stringify(r));
     const sms = kall.find((k) => k.url.includes("api.twilio.com") && /Messages/.test(k.url));
     assert.ok(sms, "SMS sendt");
-    const lenke = decodeURIComponent(String(sms.body)).match(/\/b\/([a-z0-9]+)/);
-    assert.ok(lenke, "SMS-en har rettelenken: " + sms.body);
-    const side = await (await sek.fetch(new Request("https://sek.example/b/" + lenke[1]), sekEnv, ctx)).text();
-    assert.match(side, /value="Solheimslia 47"/);
-    const f = new FormData(); f.set("navn", "Kari Nordmann"); f.set("adresse", "Solheimslien 47");
-    const svar = await (await sek.fetch(new Request("https://sek.example/b/" + lenke[1], { method: "POST", body: f }), sekEnv, ctx)).text();
+    const p = new URLSearchParams(String(sms.body));
+    assert.equal(p.get("From"), "+4740000000", "sendt fra svarnummeret, så kunden kan svare");
+    assert.doesNotMatch(p.get("Body"), /https?:\/\//, "ingen lenke i SMS-en");
+    assert.match(p.get("Body"), /Navn: Kari Nordman\. Adresse: Solheimslia 47\. Gjelder: Vil bli ringt opp om farge/);
+    assert.match(p.get("Body"), /Svar på denne SMS-en med det riktige/);
+    // Kunden svarer på SMS-en (Twilio kaller webhooken).
+    const { twilioSignatur } = await import("../worker/sekretar-worker.js");
+    const svarInn = async (felt, sig) => {
+      const adr = "https://sek.example/twilio/sms";
+      const req = new Request(adr, { method: "POST", body: new URLSearchParams(felt),
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Twilio-Signature": sig || (await twilioSignatur("hemmelig", adr, felt)) } });
+      const res = await sek.fetch(req, sekEnv, ctx);
+      return { status: res.status, xml: await res.text() };
+    };
+    const feil = await svarInn({ From: "+4791234567", Body: "Kari Nordmann" }, "feil");
+    assert.equal(feil.status, 403, "uten gyldig signatur avvises svaret");
+    kall.length = 0;
+    const ut = await svarInn({ From: "+4791234567", To: "+4740000000", Body: "Det er Kari Nordmann med to n, og jeg bor i Solheimslien 47" });
     await Promise.all(ventPaa.splice(0));
-    assert.match(svar, /har fått de riktige opplysningene/);
-    const rad = (await KV.get("chatinnboks:lia-frisor", "json")).find((x) => x.k === lenke[1]);
-    assert.equal(rad.navn, "Kari Nordmann"); assert.equal(rad.adresse, "Solheimslien 47");
-    assert.ok(kall.some((k) => /rettet navn eller adresse i beskjeden/.test(k.body || "")), "firmaet får beskjed");
+    assert.equal(ut.status, 200);
+    assert.match(ut.xml, /<Message>Takk! Vi har oppdatert: Navn: Kari Nordmann\. Adresse: Solheimslien 47, 5056 Bergen\./, "kunden får oppdatert info: " + ut.xml);
+    const rad = (await KV.get("chatinnboks:lia-frisor", "json")).find((x) => x.smsSvar);
+    assert.equal(rad.navn, "Kari Nordmann"); assert.equal(rad.adresse, "Solheimslien 47, 5056 Bergen");
+    const epost = kall.find((k) => /rettet opplysningene på SMS/.test(k.body || ""));
+    assert.ok(epost, "firmaet får e-post med oppdatert info");
+    assert.match(epost.body, /Kari Nordmann, Solheimslien 47, 5056 Bergen/);
+    const ukjent = await svarInn({ From: "+4798765432", Body: "Hei" });
+    assert.equal(ukjent.xml.includes("<Message>"), false, "ukjent avsender får ikke svar");
   } finally {
-    for (const k of ["SMS_PA", "TWILIO_FROM", "SMS_TEST_NUMMER", "TWILIO_ACCOUNT_SID"]) delete sekEnv[k];
+    for (const k of ["SMS_PA", "TWILIO_FROM", "SMS_TEST_NUMMER", "TWILIO_ACCOUNT_SID", "SMS_SVAR_NR"]) delete sekEnv[k];
     await KV.put("tillegg:lia-frisor", JSON.stringify(forTillegg));
   }
   const { telefonInstruksjoner, kanRetteSms } = await import("../worker/sekretar-worker.js");
   const p = { ...demo["demo-rorlegger"] };
-  assert.match(telefonInstruksjoner(p, false, false, "+4791234567", true), /Du får en SMS der du kan rette navn og adresse selv/);
+  assert.match(telefonInstruksjoner(p, false, false, "+4791234567", true), /Du får en SMS med det jeg noterte. Er noe feil, svarer du bare på den/);
   assert.match(telefonInstruksjoner(p, false, false, "+4791234567", false), /så sjekker firmaet det når de ringer deg/, "uten SMS lover sekretæren ikke SMS");
   assert.match(telefonInstruksjoner(p, false, false, "+4791234567"), /aldri send_timeforesporsel/);
-  assert.equal(kanRetteSms({ SMS_PA: "ja" }, { live: false }), false, "ikke før kunden er live");
+  assert.equal(kanRetteSms({ SMS_PA: "ja", SMS_SVAR_NR: "+4740000000" }, { live: false }), false, "ikke før kunden er live");
+  assert.equal(kanRetteSms({ SMS_PA: "ja" }, { live: true }), false, "ikke uten et nummer som kan ta imot svar");
 });
 await test("Hørt nummer som ligner innringerens nummer, blir innringerens nummer; et helt annet nummer beholdes", async () => {
   const { rettMobil } = await import("../worker/sekretar-worker.js");
