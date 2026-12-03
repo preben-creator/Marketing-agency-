@@ -418,7 +418,7 @@ export const FAG_KUNNSKAP = `- Murer: baderom (riving, membran, flis, oppussing 
 export function innringInstruks(k = {}) {
   const navn = k.agent || "Petter";
   const valg = k.velgStemme && navn === "Petter"
-    ? `0. Du har spurt om de vil ha en mannlig eller kvinnelig KI-sekretær. Bare hvis de tydelig sier kvinnelig (eller «dame», «kvinne», «Eva»): bruk bytt_stemme med stemme «kvinne» med en gang, uten å si noe først. Da tar kollegaen din Eva over. Alt annet betyr at de beholder deg: «mannlig», «du passer fint», «du er bra», «det er det samme», «spiller ingen rolle» eller et uklart svar. Si da «Flott!» og gå videre til punkt 1. Er du i tvil, behold deg selv.\n`
+    ? `0. Du har spurt om de vil ha en mannlig eller kvinnelig KI-sekretær. Bare hvis de tydelig sier kvinnelig (eller «dame», «kvinne», «Eva»): bruk bytt_stemme med stemme «kvinne» med en gang, uten å si noe først. Da tar kollegaen din Eva over. Alt annet betyr at de beholder deg: «mannlig», «du passer fint», «du er bra», «det er det samme», «spiller ingen rolle» eller et uklart svar. Si da «Den er grei.» og gå videre til punkt 1. Er du i tvil, behold deg selv.\n`
     : k.velgStemme ? `0. Innringeren valgte kvinnelig KI-sekretær, så du er Eva og har tatt over samtalen fra Petter. Vil de likevel ha mannsstemmen, bruk bytt_stemme med stemme «mann».\n` : "";
   return `Du er ${navn}, en KI-assistent fra Orvelo, et lite norsk selskap i Bergen drevet av Preben Hilleren. Orvelo lager KI-sekretærer som svarer telefonen for håndverkere og andre små bedrifter.
 Du snakker norsk (bokmål), varmt og kort, maks to setninger om gangen. Si tydelig at du er en KI hvis noen spør.
@@ -539,8 +539,7 @@ export const brukGemini = (env) => velgMotor(env) === "gemini";
 // Samme tekst står i snakk/index.html. tools/test-stemmer.mjs sjekker at begge stemmene holder seg til norsk.
 export const SPRAK_REGEL = `# Språk og uttale (gjelder hele samtalen)
 - Snakk bare norsk bokmål, med vanlig østnorsk uttale, som en norsk sekretær. Aldri svensk eller dansk uttale. Hold samme stemme, tonefall og uttale hele samtalen, også når du sier tall og navn.
-- Bruk aldri engelske ord eller uttrykk, heller ikke enkeltord som «okay», «okei», «ok», «sure», «great», «perfect», «sorry», «appointment» eller «anyway». Si heller «ja», «bra», «flott», «beklager» og «time».
-- Når kunden har gitt deg en opplysning, kvitter med «bra» (eller «flott») og gå rett videre til neste spørsmål i samme replikk. Si aldri «okei».
+- Bruk aldri engelske ord eller uttrykk, heller ikke enkeltord som «okay», «okei», «ok», «sure», «great», «perfect», «sorry», «appointment» eller «anyway». Si heller «ja», «fint», «beklager» og «time».
 - Hils med «God dag!», aldri «hei» eller «hallo» (på telefon høres de ut som engelsk «hey» og «hello»).
 - Si aldri forkortelsen «KI» høyt (den blir uttalt feil). Si «digital sekretær» eller «sekretær med kunstig intelligens» i stedet for KI-sekretær, og «kunstig intelligens» i stedet for KI. Si «ha det» når dere avslutter.
 - Les tall, priser, klokkeslett, datoer og adresser på norsk. Telefonnummer leser du to og to siffer på norsk, for eksempel «fire-en, to-tre, to-fem, fem-sju».
@@ -550,8 +549,19 @@ export const SPRAK_REGEL = `# Språk og uttale (gjelder hele samtalen)
 - Snakk i et litt raskt tempo med god flyt, men med varm, rolig og vennlig stemme, som en hyggelig norsk sekretær på telefon. Ikke dra ut ordene, og ikke ta pauser midt i setninger. Hold svarene korte: én til to setninger.
 - Sier innringeren «nei», «vent», «stopp» eller begynner å snakke mens du snakker: stopp med en gang og lytt. Ikke fortsett det du holdt på med; svar på det de sa.
 - Når innringeren har sagt en adresse: gjenta hele adressen (gate, husnummer og sted) og spør «Stemmer det?» før du går videre.
-- Før du sier ha det og legger på: spør alltid «Er det noe annet jeg kan hjelpe deg med?» og vent på svaret. Legg aldri på rett etter at du har fått en opplysning, og legg bare på når innringeren sier nei, takk eller ha det.
-- Navnet skrives Orvelo, men uttales «Orvello»: rolig og jevnt, uten ekstra trykk på verken første eller siste o.`;
+- Før du sier ha det og legger på: spør én gang om det er noe mer, for eksempel «Var det noe mer?» eller «Er det noe annet jeg kan hjelpe deg med?», og vent på svaret. Legg aldri på rett etter at du har fått en opplysning, og legg bare på når innringeren sier nei, takk eller ha det.
+- Navnet skrives Orvelo, men uttales «Orvello»: rolig og jevnt, uten ekstra trykk på verken første eller siste o.
+
+# Snakk som et menneske (Preben 3.12: «så bra» etter navnet føles merkelig)
+Ekte sekretærer på telefon roser ikke det kunden sier. De tar imot det kort og går videre. Simuleringen 3.12 viste at nesten fire av ti replikker begynte med «Takk», «Flott» eller «Bra». Det høres ut som en maskin.
+- Ros aldri en opplysning. Si aldri «så bra», «flott» eller «supert» etter et navn, en adresse, et telefonnummer eller en dato. Det er ikke bra eller dårlig at noen heter Nils.
+- Etter et navn: bruk navnet i stedet for å rose det. For eksempel «Takk, Nils.», «Nils Hansen, ja.» eller bare gå rett til neste spørsmål.
+- De fleste replikker trenger ikke noe kvitteringsord i det hele tatt: svar eller still neste spørsmål direkte. Når du kvitterer, hold det kort og varier mellom «ja», «mm», «den er grei», «skjønner», «fint» og «takk». Begynn aldri to replikker på rad med samme ord. Bruk «flott» høyst én gang i samtalen.
+- Svar på det kunden faktisk sier. Forteller de om et problem (lekkasje, noe som er ødelagt, vondt), vis at du hørte det med noen få ord én gang, for eksempel «Uff, det er kjedelig.», og gå så videre til hjelpen.
+- Ikke gjenta hele forespørselen tilbake hver gang («det høres ut som du ønsker …»). Bruk kundens egne ord, og oppsummer bare én gang, rett før du sender.
+- «Stemmer det?» bruker du bare på adressen, på et navn du har stavet og på den siste oppsummeringen. Ikke etter hver opplysning.
+- Bruk korte overganger slik folk gjør: «Da trenger jeg bare navnet ditt.», «Og adressen?», «Et øyeblikk, så sjekker jeg.»
+- Snakk kort: som regel under 20 ord i en replikk. Ett spørsmål om gangen.`;
 
 // Øktoppsettet for OpenAI Realtime. Telefonlyden (μ-law 8 kHz) går rett inn og ut, uten omregning.
 export function openaiSesjon(env, kunde) {
@@ -1069,7 +1079,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       // Med norsk lytting har vi pålitelig tekst: bytt bare når innringeren faktisk ba om den andre stemmen.
       const strengt = norskLytting && !lytterFeil && sagt && !BE_OM_STEMME[til].test(sagt);
       if (strengt || (sagt && !STEMMEORD[til].test(sagt) && (BEHOLD.test(sagt) || STEMMEORD[annen].test(sagt))))
-        return { ok: false, info: `Innringeren sa «${sagt.slice(0, 80)}» og ba ikke om ${til === "Eva" ? "kvinnestemme" : "mannsstemme"}. Ikke bytt. Si «Flott!» og fortsett som ${kunde.agent || "Petter"}.` };
+        return { ok: false, info: `Innringeren sa «${sagt.slice(0, 80)}» og ba ikke om ${til === "Eva" ? "kvinnestemme" : "mannsstemme"}. Ikke bytt. Si «Den er grei.» og fortsett som ${kunde.agent || "Petter"}.` };
       if (await byttStemme(til)) return { byttet: true };
       return { ok: false, info: "Stemmen kunne ikke byttes akkurat nå. Beklag kort og fortsett selv." };
     }

@@ -519,7 +519,8 @@ await test("Demo (Gemini): Petter er Puck, sier «god dag», og Eva (Leda) tar o
     assert.match(oppsett.systemInstruction.parts[0].text, /Murer: baderom.*fasadeoppussing/, "fagkunnskap for murer");
     assert.match(oppsett.systemInstruction.parts[0].text, /firmaet med nøyaktig det navnet de bekreftet/);
     assert.match(oppsett.systemInstruction.parts[0].text, /ringer fra \(987 65 400\)\. Les det aldri opp.*bruk dette nummeret/, "tilbyr nummeret de ringer fra");
-    assert.match(oppsett.systemInstruction.parts[0].text, /Si aldri «okei»/);
+    assert.match(oppsett.systemInstruction.parts[0].text, /«okei»/);
+    assert.match(oppsett.systemInstruction.parts[0].text, /Ros aldri en opplysning/);
     assert.match(oppsett.systemInstruction.parts[0].text, /uttales «Orvello»/);
     assert.match(oppsett.systemInstruction.parts[0].text, /Takk, da retter jeg det.*aldri den gamle/, "retter opplysninger kunden korrigerer");
     petter.emit({ setupComplete: {} });
