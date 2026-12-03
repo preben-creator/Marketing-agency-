@@ -798,6 +798,47 @@ await test("Adressesjekk: bare samme gate teller, og utenfor kommunen bare samme
     assert.deepEqual(b.treff.map((t) => t.adresse), ["Florvågvegen 12, 5000 Florvåg"]);
   } finally { globalThis.fetch = gammel; }
 });
+await test("Adresser nær firmaet: lytteren får gatenavnene, og adressesjekken foretrekker en gate i nærheten", async () => {
+  const { finnAdresse, naerGater, hentNaerGater } = await import("../worker/sekretar-worker.js");
+  const { lytteOppsett } = await import("../worker/ringeagent-worker.js");
+  const gammel = globalThis.fetch;
+  const rad = (navn, nr, kommune, sted) => ({ adressenavn: navn, adressetekst: `${navn} ${nr}`, nummer: String(nr), bokstav: "", postnummer: "5257", poststed: sted, kommunenavn: kommune, kommunenummer: "4601",
+    representasjonspunkt: { lat: 60.29, lon: 5.26 } });
+  let punktKall = 0;
+  globalThis.fetch = async (url) => {
+    const u = new URL(String(url)); const q = u.searchParams;
+    if (u.pathname.endsWith("/punktsok")) { punktKall++; return OrigResponse.json({ adresser: [rad("Kokstadvegen", 1, "BERGEN"), rad("Kokstadvegen", 3, "BERGEN"), rad("Breiholten", 2, "BERGEN"), rad("Hjellestadvegen", 9, "BERGEN")] }); }
+    if (q.get("adressenavn") === "Kokstadvegen" && q.get("nummer") === "55") return OrigResponse.json({ adresser: [rad("Kokstadvegen", 55, "BERGEN", "KOKSTAD")] });
+    // Hele landet gir en lik gate langt unna; nærlisten skal vinne.
+    if (q.get("sok")) return OrigResponse.json({ adresser: [rad("Hjelmåsvegen", 9, "BERGEN", "BERGEN")] });
+    if (q.get("adressenavn") === "Hjellestadvegen") return OrigResponse.json({ adresser: [rad("Hjellestadvegen", 9, "BERGEN", "BLOMSTERDALEN")] });
+    if (q.get("adressenavn") === "Hjelmåsvegen") return OrigResponse.json({ adresser: [rad("Hjelmåsvegen", 9, "BERGEN", "BERGEN")] });
+    return OrigResponse.json({ adresser: [] });
+  };
+  try {
+    const profil = { adresse: "Kokstadvegen 55, 5257 Kokstad", omraade: "Bergen og Sotra" };
+    const naer = await naerGater(profil);
+    assert.deepEqual(naer.map((g) => g.navn), ["Kokstadvegen", "Breiholten", "Hjellestadvegen"], "ett navn per gate, nærmeste først");
+    const r = await finnAdresse("Hjellestadveien 9", "Bergen", naer);
+    assert.equal(r.treff[0].adresse, "Hjellestadvegen 9, 5257 Blomsterdalen");
+    // Lagres per sekretær, og hentes ikke på nytt før adressen endres.
+    const lager = new Map();
+    const env = { KUNDER: { get: async (k) => (lager.has(k) ? JSON.parse(lager.get(k)) : null), put: async (k, v) => lager.set(k, v) } };
+    const for1 = punktKall;
+    await hentNaerGater(env, "x", profil);
+    await hentNaerGater(env, "x", profil);
+    assert.equal(punktKall - for1, 1);
+    const p = lytteOppsett({}, { oppsett: { gater: ["Kokstadvegen", "Breiholten"], steder: ["Bergen", "Sotra"] } }).audio.input.transcription.prompt;
+    assert.match(p, /Gatenavn i nærheten: Kokstadvegen, Breiholten\./);
+    assert.match(p, /Steder firmaet dekker: Bergen, Sotra\./);
+    assert.doesNotMatch(lytteOppsett({}, {}).audio.input.transcription.prompt, /i nærheten/);
+    // OpenAI avviser ledetekster over 1024 tegn, så listene kortes ned (spørsmålet beholdes).
+    const mange = Array.from({ length: 80 }, (_, i) => `Langtgatenavnvegen ${i}`.replace(/\d+/, (d) => "abcdefghij"[d % 10].repeat(3)));
+    const lang = lytteOppsett({}, { lytteord: mange.slice(0, 60), oppsett: { gater: mange, steder: ["Bergen"] } }, "x".repeat(300)).audio.input.transcription.prompt;
+    assert.ok(lang.length <= 1024, `for lang: ${lang.length}`);
+    assert.ok(lang.endsWith("x".repeat(50) + "»"), "spørsmålet kommer med");
+  } finally { globalThis.fetch = gammel; }
+});
 await test("Nummer som ligner innringerens blir «[samme nummer som de ringer fra]» før Gemini får teksten", async () => {
   const { merkInnringerNr } = await import("../worker/ringeagent-worker.js");
   assert.equal(merkInnringerNr("Nei, det riktige er 20918234.", "+4746918234"), "Nei, det riktige er [samme nummer som de ringer fra].");

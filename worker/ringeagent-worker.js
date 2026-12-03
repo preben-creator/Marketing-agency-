@@ -759,13 +759,29 @@ export function geminiOppsett(env, kunde) {
 }
 
 // Norsk lytting: OpenAI-transkripsjon av telefonlyden (μ-law 8 kHz). Navnene hjelper den å skrive firmanavn riktig.
+export const MAKS_LYTTEPROMPT = 1000;
 export function lytteOppsett(env, kunde = {}, sporsmal = "") {
   const navn = [kunde.firma, kunde.oppsett && kunde.oppsett.firma, "Orvelo", "Petter", "Eva"].filter(Boolean).join(", ");
   // Det sekretæren nettopp spurte om, hjelper talegjenkjenningen å gjette riktig ord (30.11: «kvinnelig» ble
   // «Det gjør jeg du», «Nordfrakt» ble «God frakt»).
   const spurt = sporsmal ? ` Sekretæren spurte nettopp: «${String(sporsmal).slice(-200)}»` : "";
+  // OpenAI godtar høyst 1024 tegn i ledeteksten (3.12: med 80 gatenavn ble den 1882 tegn, og lytteren startet ikke).
+  // Grunnteksten og spørsmålet kommer først; så lytteord, steder og gatenavn (nærmeste først) så langt det er plass.
+  const o = kunde.oppsett || {};
+  let prompt = `Telefonsamtale på norsk (mange dialekter) med en sekretær. Første svar er ofte «mannlig» eller «kvinnelig». Innringeren sier firmanavn (ofte med ord som Nord, Sør, Vest, Øst, Bygg, Rør, Rørlegger, Elektro, Maler, Snekker, Murmester, Tak, Frakt, Transport, Service, AS), kan stave navn bokstav for bokstav, og sier adresser, telefonnumre, dager og klokkeslett. Navn: ${navn}.`;
+  const plass = MAKS_LYTTEPROMPT - spurt.length;
+  if (prompt.length > plass) prompt = prompt.slice(0, Math.max(0, plass));
+  const legg = (tittel, ord) => {
+    const med = [];
+    for (const w of ord || []) { if (prompt.length + ` ${tittel}: ${[...med, w].join(", ")}.`.length > plass) break; med.push(w); }
+    if (med.length) prompt += ` ${tittel}: ${med.join(", ")}.`;
+  };
   // Ord som er hørt feil i tidligere samtaler (gatenavn, stedsnavn, firmanavn, fagord), se lytteord nedenfor.
-  const lart = (kunde.lytteord || []).length ? ` Ord innringere ofte sier: ${kunde.lytteord.slice(0, 60).join(", ")}.` : "";
+  legg("Ord innringere ofte sier", (kunde.lytteord || []).slice(0, 60));
+  // Gater og steder nær firmaet (fra Kartverket, nærmeste først): innringerne bor oftest i nærheten (Preben 3.12).
+  legg("Steder firmaet dekker", (o.steder || []).slice(0, 15));
+  legg("Gatenavn i nærheten", (o.gater || []).slice(0, 80));
+  prompt += spurt;
   return {
     type: "transcription",
     audio: {
@@ -775,7 +791,7 @@ export function lytteOppsett(env, kunde = {}, sporsmal = "") {
         transcription: {
           model: env.LYTTE_MODELL || "gpt-4o-transcribe",
           language: "no",
-          prompt: `Telefonsamtale på norsk (mange dialekter) med en sekretær. Første svar er ofte «mannlig» eller «kvinnelig». Innringeren sier firmanavn (ofte med ord som Nord, Sør, Vest, Øst, Bygg, Rør, Rørlegger, Elektro, Maler, Snekker, Murmester, Tak, Frakt, Transport, Service, AS), kan stave navn bokstav for bokstav, og sier adresser, telefonnumre, dager og klokkeslett. Navn: ${navn}.${lart}${spurt}`,
+          prompt,
         },
         turn_detection: {
           type: "server_vad",

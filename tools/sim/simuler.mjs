@@ -167,6 +167,24 @@ function wav8k(int16) {
 }
 
 // ---------- en: én samtale ----------
+// En ekte adresse nær firmaet: gatene i nærlisten prøves i en fast rekkefølge per innringer (hopper over firmaets egen gate),
+// og den første som har samme husnummer som i personer.json, brukes. «Breiholten 52, Kokstad».
+async function naerAdresse(naer, person, fetchFn) {
+  const nr = (String(person.adresse).match(/\b(\d{1,4})\b/) || [])[1] || "1";
+  const start = parseInt(crypto.createHash("sha1").update(person.id).digest("hex").slice(0, 8), 16);
+  const kandidater = naer.slice(1, 80);
+  for (let i = 0; i < Math.min(kandidater.length, 25); i++) {
+    const g = kandidater[(start + i * 7) % kandidater.length];
+    const u = new URL("https://ws.geonorge.no/adresser/v1/sok");
+    for (const [k, v] of Object.entries({ adressenavn: g.navn, nummer: nr, kommunenavn: g.kommune, treffPerSide: 5, filtrer: "adresser.adressenavn,adresser.adressetekst,adresser.poststed" })) u.searchParams.set(k, v);
+    try {
+      const a = ((await (await fetchFn(u)).json()).adresser || []).find((x) => x.adressenavn === g.navn && x.adressetekst === `${g.navn} ${nr}`);
+      if (a) return `${a.adressetekst}, ${String(a.poststed).toLowerCase().replace(/(^|[\s-])\p{L}/gu, (x) => x.toUpperCase())}`;
+    } catch {}
+  }
+  return null;
+}
+
 async function enSamtale(personId, oppsett, ut) {
   const WebSocket = (await import(path.join(ROT, "node_modules/ws/index.js"))).default;
   const { HttpsProxyAgent } = await import(path.join(ROT, "node_modules/https-proxy-agent/dist/index.js"));
@@ -204,6 +222,25 @@ async function enSamtale(personId, oppsett, ut) {
   };
   const kid = "sim-" + person.bransje;
   await kv.put("kunde:" + kid, JSON.stringify(profil));
+  // Preben 3.12: hver bedrift tester med adresser nær sin egen. Innringeren får en ekte adresse i nærheten av firmaet
+  // (samme husnummer som i personer.json, så retting-scenariene stemmer), unntatt «utenfor», som skal ligge utenfor
+  // området. SIM_NAER=av bruker adressene i personer.json. Gatelisten legges i KV, som for en kunde som har hatt samtaler før.
+  if (process.env.SIM_NAER !== "av") {
+    const sekM = await import(path.join(ROT, "worker/sekretar-worker.js"));
+    const naer = await sekM.naerGater(profil).catch(() => []);
+    if (naer.length) {
+      await kv.put("naergater:" + kid, JSON.stringify({ adr: `${profil.adresse || ""}|${profil.omraade || ""}`, gater: naer }));
+      if (person.scenario !== "utenfor") {
+        const ny = await naerAdresse(naer, person, ekteFetch);
+        if (ny) {
+          // Saken nevner av og til gaten («ga først feil husnummer i Solheimsgaten»): bytt gatenavnet der også.
+          const gml = String(person.adresse).split(/\s*\d/)[0].trim(), nyGate = ny.split(/\s*\d/)[0].trim();
+          for (const f of ["sak", "feil", "forventet", "tid"]) if (typeof person[f] === "string") person[f] = person[f].split(gml).join(nyGate);
+          person.opprinneligAdresse = person.adresse; person.adresse = ny;
+        }
+      }
+    }
+  }
   await kv.put("tillegg:" + kid, JSON.stringify({ telefon: { nummer: "+4755000001" }, kalender: { pa: !!profil.kalender } }));
   await kv.put("chat:" + kid, JSON.stringify({ aktiv: true }));
 
