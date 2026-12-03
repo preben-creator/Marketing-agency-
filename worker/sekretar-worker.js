@@ -1680,6 +1680,11 @@ export const kanRetteSms = (env, cfg) => env.SMS_PA === "ja" && !!(cfg && cfg.li
 const beskjedLenke = (env, k) => `${env.SEKRETAR_URL || SEKRETAR_URL_DEFAULT}/b/${k}`;
 async function forberedRettelenke(kx, rad) {
   if (kx.kilde !== "telefon" || kx.prov || !kanRetteSms(kx.env, kx.cfg) || !mobilnr(rad.mobil)) return false;
+  // Én rettelenke per innringer i samme samtale (sim 3.12: to beskjeder gav to like SMS-er).
+  const sperre = `rsms:${kx.id}:${await hashMobil(kx.id, mobilnr(rad.mobil))}`;
+  if (kx.rettSendt || (await kx.env.KUNDER.get(sperre))) return false;
+  kx.rettSendt = true;
+  await kx.env.KUNDER.put(sperre, "1", { expirationTtl: 15 * 60 });
   rad.k = tilfeldig(10);
   await kx.env.KUNDER.put("bk:" + rad.k, JSON.stringify({ id: kx.id, tid: rad.tid }), { expirationTtl: 30 * 864e2 });
   return true;
