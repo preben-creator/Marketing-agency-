@@ -712,8 +712,10 @@ export function geminiVerktoy(verktoy) {
 // Øktoppsettet for Gemini Live: samme instruksjoner og verktøy som Grok får.
 export function geminiStemme(env, kunde) {
   const o = kunde.oppsett;
-  if (o && GEMINI_STEMME_FOR[o.stemme]) return GEMINI_STEMME_FOR[o.stemme];
-  if (kunde.agent === "Eva") return "Aoede";
+  // GEMINI_EVA_STEMME: prøv en annen kvinnestemme uten ny deploy (Aoede ble hørt dårlig i simuleringen 3.12).
+  const eva = env.GEMINI_EVA_STEMME || "Aoede";
+  if (o && GEMINI_STEMME_FOR[o.stemme]) return GEMINI_STEMME_FOR[o.stemme] === "Aoede" ? eva : GEMINI_STEMME_FOR[o.stemme];
+  if (kunde.agent === "Eva") return eva;
   // GEMINI_PETTER_STEMME (ny variabel) i stedet for den gamle GEMINI_STEMME, som kan stå igjen som «Aoede» fra Ada-tiden.
   return env.GEMINI_PETTER_STEMME || GEMINI_STEMME;
 }
