@@ -313,6 +313,15 @@ await test("Sveve: rette-SMS-en sendes med svarmulighet, og svaret retter beskje
     await KV.put("tillegg:lia-frisor", JSON.stringify(forTillegg));
   }
 });
+await test("Sveve-svar leses både som skjema, JSON og multipart", async () => {
+  const { lesSveveKropp } = await import("../worker/sekretar-worker.js");
+  const u = "https://sek.example/sveve/svar";
+  assert.deepEqual(await lesSveveKropp(new Request(u, { method: "POST", body: new URLSearchParams({ msg: "Hei", number: "4791", id: "7" }) })), { msg: "Hei", number: "4791", id: "7" });
+  assert.deepEqual(await lesSveveKropp(new Request(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ msg: "Hei", number: "4791", id: 7 }) })), { msg: "Hei", number: "4791", id: 7 });
+  const fd = new FormData(); fd.set("msg", "Hei"); fd.set("number", "4791");
+  assert.deepEqual(await lesSveveKropp(new Request(u, { method: "POST", body: fd })), { msg: "Hei", number: "4791" });
+  assert.deepEqual(await lesSveveKropp(new Request(u + "?msg=Hei")), {});
+});
 await test("Hørt nummer som ligner innringerens nummer, blir innringerens nummer; et helt annet nummer beholdes", async () => {
   const { rettMobil } = await import("../worker/sekretar-worker.js");
   assert.equal(rettMobil("94814167", "+4794821763"), "+4794821763");
@@ -519,7 +528,8 @@ await test("Demo (Gemini): Petter er Puck, sier «god dag», og Eva (Leda) tar o
     assert.match(oppsett.systemInstruction.parts[0].text, /Murer: baderom.*fasadeoppussing/, "fagkunnskap for murer");
     assert.match(oppsett.systemInstruction.parts[0].text, /firmaet med nøyaktig det navnet de bekreftet/);
     assert.match(oppsett.systemInstruction.parts[0].text, /ringer fra \(987 65 400\)\. Les det aldri opp.*bruk dette nummeret/, "tilbyr nummeret de ringer fra");
-    assert.match(oppsett.systemInstruction.parts[0].text, /Si aldri «okei»/);
+    assert.match(oppsett.systemInstruction.parts[0].text, /«okei»/);
+    assert.match(oppsett.systemInstruction.parts[0].text, /Ros aldri en opplysning/);
     assert.match(oppsett.systemInstruction.parts[0].text, /uttales «Orvello»/);
     assert.match(oppsett.systemInstruction.parts[0].text, /Takk, da retter jeg det.*aldri den gamle/, "retter opplysninger kunden korrigerer");
     petter.emit({ setupComplete: {} });

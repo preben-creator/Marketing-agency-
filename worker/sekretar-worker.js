@@ -1791,10 +1791,21 @@ async function sveveSms(env, til, body, replyId) {
 }
 async function sveveSvarRute(request, env, ctx, url) {
   if (!brukSveve(env) || url.searchParams.get("k") !== env.SVEVE_SVAR_KODE) return new Response("Ikke tillatt", { status: 403 });
-  const p = request.method === "POST" ? Object.fromEntries(((await request.formData().catch(() => null)) || new FormData()).entries()) : Object.fromEntries(url.searchParams);
+  const p = { ...Object.fromEntries(url.searchParams), ...(await lesSveveKropp(request)) };
+  console.log("sveve-svar mottatt", request.method, request.headers.get("content-type") || "-", Object.keys(p).join(","));
   const fra = sveveMobil(p.number), ut = await behandleSmsSvar(env, ctx, fra, tekst(String(p.msg || ""), 1000));
   if (ut && fra) await sveveSms(env, fra, ut, p.id).catch((e) => console.log("sveve-svar feilet", e && e.message));
   return new Response("OK");
+}
+
+// Sveve sender skjema (POST) eller spørreparametre (GET); vi tåler også JSON og tekst som ligner skjema.
+export async function lesSveveKropp(request) {
+  if (request.method !== "POST") return {};
+  if (/multipart\/form-data/i.test(request.headers.get("content-type") || "")) return Object.fromEntries(((await request.formData().catch(() => null)) || new FormData()).entries());
+  const raa = await request.text().catch(() => "");
+  if (!raa) return {};
+  try { const j = JSON.parse(raa); if (j && typeof j === "object") return j; } catch {}
+  return Object.fromEntries(new URLSearchParams(raa));
 }
 
 // Felles for Twilio og Sveve: tolker kundens svar, retter beskjeden/timen, varsler firmaet. Gir teksten kunden skal få tilbake ("" = ingen).
