@@ -2562,11 +2562,95 @@ export async function firmaKommune(profil) {
   for (const k of ord) { try { if ((await adrSok({ kommunenavn: k, treffPerSide: 1 })).length) return k; } catch {} }
   return ord[0] || "";
 }
-export async function finnAdresse(tekst, kommune) {
+// Gater nær firmaet (Preben 3.12: «hver bedrift bruker egen adresse … vi leter først etter nærliggende og relevante
+// adresser»). Kartverkets punktsøk gir adressene sortert etter avstand fra firmaet. Navnene går til lytteren (så den
+// vet hvilke gatenavn den kan vente seg) og til adressesjekken (som foretrekker en gate i nærheten).
+const PUNKT_URL = "https://ws.geonorge.no/adresser/v1/punktsok";
+const STED_URL = "https://ws.geonorge.no/stedsnavn/v1/sted";
+export const NAER_RADIUS = 6000, MAKS_NAERGATER = 120;
+export async function firmaPunkt(profil) {
+  const adr = String(profil.adresse || "");
+  const { gate, nummer } = delAdresse(adr);
+  const postnr = (adr.match(/\b(\d{4})\b/) || [])[1];
+  const f = "adresser.representasjonspunkt,adresser.kommunenavn";
+  // Bare en ekte gateadresse (med husnummer) slås opp som gate: «Bergen» alene traff en gate i Telemark.
+  const forsok = [];
+  if (gate && nummer) { forsok.push({ adressenavn: gate, nummer, postnummer: postnr }); forsok.push({ adressenavn: gate, postnummer: postnr }); }
+  if (postnr) forsok.push({ postnummer: postnr });
+  for (const q of forsok) {
+    try { const a = (await adrSok({ ...q, treffPerSide: 1, filtrer: f }))[0]; if (a && a.representasjonspunkt) return { lat: a.representasjonspunkt.lat, lon: a.representasjonspunkt.lon }; } catch {}
+  }
+  // «Bergen sentrum», «Fyllingsdalen, Bergen»: et stedsnavn i stedet for en gateadresse, søkt i firmaets kommune
+  // («Fyllingsdalen» alene gav en dal i Oslo).
+  const deler = adr.split(",").map((x) => x.replace(/\bsentrum\b/i, "").replace(/\d{4}/, "").trim()).filter((x) => x.length >= 3);
+  const kommune = deler.length > 1 ? deler[deler.length - 1] : String(profil.kommune || String(profil.omraade || "").split(/,| og /)[0] || deler[0] || "").trim();
+  const steder = deler.length ? deler : [kommune].filter(Boolean);
+  const STEDTYPER = /^(By|Bydel|Tettsted|Tettbebyggelse|Tettstaddel|Grend|Boligfelt|Bygdelag)/;
+  for (const navn of steder) {
+    for (const k of [kommune, ""]) {
+      try {
+        const u = new URL(STED_URL);
+        for (const [x, v] of Object.entries({ sok: navn, treffPerSide: 10, utkoordsys: "4258", ...(k ? { kommunenavn: k } : {}) })) u.searchParams.set(x, String(v));
+        const r = await fetch(u, { signal: AbortSignal.timeout(2500) });
+        const liste = r.ok ? (await r.json()).navn || [] : [];
+        const p = liste.find((n) => STEDTYPER.test(n.navneobjekttype || "")) || liste[0];
+        const rp = p && p.representasjonspunkt;
+        if (rp && rp.nord) return { lat: rp.nord, lon: rp["øst"] };
+      } catch {}
+    }
+  }
+  return null;
+}
+export async function naerGater(profil, maks = MAKS_NAERGATER) {
+  const punkt = await firmaPunkt(profil);
+  if (!punkt) return [];
+  const gater = new Map();
+  for (let side = 0; side < 4 && gater.size < maks; side++) {
+    let rader = [];
+    try {
+      const u = new URL(PUNKT_URL);
+      for (const [k, v] of Object.entries({ lat: punkt.lat, lon: punkt.lon, radius: NAER_RADIUS, treffPerSide: 1000, side, filtrer: "adresser.adressenavn,adresser.kommunenavn" })) u.searchParams.set(k, String(v));
+      const r = await fetch(u, { signal: AbortSignal.timeout(4000) });
+      if (!r.ok) break;
+      rader = (await r.json()).adresser || [];
+    } catch { break; }
+    for (const a of rader) {
+      const n = String(a.adressenavn || "").trim();
+      if (n && !gater.has(n.toLowerCase())) gater.set(n.toLowerCase(), { navn: n, kommune: titel(a.kommunenavn) });
+    }
+    if (rader.length < 1000) break;
+  }
+  return [...gater.values()].slice(0, maks);
+}
+// Lagret per sekretær i 30 dager, og laget på nytt når firmaets adresse endres.
+export async function hentNaerGater(env, id, profil, { vent = true, maksMs = 0, ctx } = {}) {
+  const nokkel = "naergater:" + id;
+  let lagret = null;
+  try { lagret = await env.KUNDER.get(nokkel, "json"); } catch {}
+  const adr = `${profil.adresse || ""}|${profil.omraade || ""}`;
+  if (lagret && lagret.adr === adr && Array.isArray(lagret.gater)) return lagret.gater;
+  const lag = naerGater(profil).then(async (gater) => {
+    if (gater.length) await env.KUNDER.put(nokkel, JSON.stringify({ adr, gater }), { expirationTtl: 30 * 86400 });
+    return gater;
+  }).catch(() => []);
+  if (vent) return lag;
+  if (ctx && ctx.waitUntil) ctx.waitUntil(lag);
+  // Første samtale for en ny kunde: vent litt på Kartverket, men aldri så lenge at hilsenen blir forsinket mye.
+  return maksMs ? Promise.race([lag, new Promise((ok) => setTimeout(() => ok([]), maksMs))]) : [];
+}
+export async function finnAdresse(tekst, kommune, naer = []) {
   const { gate, nummer, bokstav, rest } = delAdresse(tekst);
   if (!gate || gate.length < 3) return { treff: [] };
   const sok = gate; // bare gatenavnet: med husnummeret i et OR-søk kommer alle adresser med det nummeret
   const gater = new Map();
+  // Gater nær firmaet først: en innringer bor oftest i nærheten, så en nesten lik gate der slår en lik gate langt unna.
+  const naerSett = new Set();
+  for (const g of naer || []) {
+    if (!g || !g.navn) continue;
+    naerSett.add(adrNorm(g.navn));
+    const poeng = likhet(gate, g.navn);
+    if (poeng >= 0.7) gater.set(`${g.navn}|${String(g.kommune || "").toUpperCase()}`, { navn: g.navn, kommune: g.kommune || kommune, poeng: poeng + 0.1 });
+  }
   let fylke = ""; // de to første sifrene i kommunenummeret: utenfor firmaets kommune leter vi bare i samme fylke
   for (const k of [kommune, ""]) {
     let rader = [];
@@ -2578,8 +2662,8 @@ export async function finnAdresse(tekst, kommune) {
     }
     for (const a of rader) {
       if (!k && fylke && String(a.kommunenummer || "").slice(0, 2) !== fylke) continue;
-      const nokkel = `${a.adressenavn}|${a.kommunenavn}`;
-      if (!gater.has(nokkel)) gater.set(nokkel, { navn: a.adressenavn, kommune: a.kommunenavn, poeng: likhet(gate, a.adressenavn) + (rest && likhet(rest, a.poststed) > 0.7 ? 0.1 : 0) });
+      const nokkel = `${a.adressenavn}|${String(a.kommunenavn || "").toUpperCase()}`;
+      if (!gater.has(nokkel)) gater.set(nokkel, { navn: a.adressenavn, kommune: a.kommunenavn, poeng: likhet(gate, a.adressenavn) + (rest && likhet(rest, a.poststed) > 0.7 ? 0.1 : 0) + (naerSett.has(adrNorm(a.adressenavn)) ? 0.1 : 0) });
     }
     if ([...gater.values()].some((g) => g.poeng >= 0.75)) break;
   }
@@ -2591,8 +2675,8 @@ export async function finnAdresse(tekst, kommune) {
     // Kartverket gir også gater som inneholder navnet («Lille Damsgårdsveien» for «Damsgårdsveien»): bare samme gate teller.
     husnr = husnr.filter((x) => adrNorm(x.adressenavn) === adrNorm(g.navn));
     const a = husnr.find((x) => !bokstav || String(x.bokstav || "").toUpperCase() === bokstav) || husnr[0];
-    if (a) treff.push({ adresse: `${a.adressetekst}, ${a.postnummer} ${titel(a.poststed)}`, finnesNummer: !!nummer && String(a.nummer) === nummer, likhet: +g.poeng.toFixed(2) });
-    else treff.push({ adresse: `${g.navn}${nummer ? " " + nummer + bokstav : ""}, ${titel(g.kommune)}`, finnesNummer: false, likhet: +g.poeng.toFixed(2) });
+    if (a) treff.push({ adresse: `${a.adressetekst}, ${a.postnummer} ${titel(a.poststed)}`, finnesNummer: !!nummer && String(a.nummer) === nummer, likhet: +Math.min(1, g.poeng).toFixed(2) });
+    else treff.push({ adresse: `${g.navn}${nummer ? " " + nummer + bokstav : ""}, ${titel(g.kommune)}`, finnesNummer: false, likhet: +Math.min(1, g.poeng).toFixed(2) });
   }
   return { hort: tekst, treff };
 }
@@ -3052,7 +3136,12 @@ async function telefonRute(request, env, ctx, url) {
   if (env._maal) env._maal.id = id;
 
   if (p === "/telefon/oppsett") {
+    // Samtalen skal ikke vente lenge på Kartverket: finnes ikke listen ennå, venter vi høyst 1,2 s, ellers lages den
+    // i bakgrunnen til neste samtale (og adressesjekken lager den uansett når den trengs).
+    const gater = (await hentNaerGater(env, id, profil, { vent: false, maksMs: 1200, ctx }).catch(() => [])).map((g) => g.navn);
+    const steder = String(profil.omraade || "").split(/,| og /).map((x) => x.replace(/\bomegn\b/i, "").trim()).filter((x) => x.length >= 2);
     return json({
+      gater: gater.slice(0, 80), steder: steder.slice(0, 15),
       firma: profil.navn, kortnavn: profil.kortnavn || profil.navn,
       instruksjoner: telefonInstruksjoner(profil, cfg.kalender.pa, venteliste, b.fra),
       verktoy: telefonVerktoy(venteliste),
@@ -3065,8 +3154,8 @@ async function telefonRute(request, env, ctx, url) {
   if (p === "/telefon/verktoy") {
     const navn = String(b.navn || "");
     if (navn === "sjekk_adresse") {
-      const kommune = await firmaKommune(profil);
-      const r = await finnAdresse(String((b.args && b.args.adresse) || ""), kommune).catch(() => ({ treff: [] }));
+      const [kommune, naer] = await Promise.all([firmaKommune(profil), hentNaerGater(env, id, profil).catch(() => [])]);
+      const r = await finnAdresse(String((b.args && b.args.adresse) || ""), kommune, naer).catch(() => ({ treff: [] }));
       const t = r.treff[0];
       const res = !t ? { info: "Fant ingen slik adresse i adresseregisteret. Gjenta adressen slik du hørte den og spør om den stemmer. Skriv den med «(usikker)» bak." }
         : { beste: t.adresse, andre: r.treff.slice(1).map((x) => x.adresse),

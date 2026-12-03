@@ -766,6 +766,10 @@ export function lytteOppsett(env, kunde = {}, sporsmal = "") {
   const spurt = sporsmal ? ` Sekretæren spurte nettopp: «${String(sporsmal).slice(-200)}»` : "";
   // Ord som er hørt feil i tidligere samtaler (gatenavn, stedsnavn, firmanavn, fagord), se lytteord nedenfor.
   const lart = (kunde.lytteord || []).length ? ` Ord innringere ofte sier: ${kunde.lytteord.slice(0, 60).join(", ")}.` : "";
+  // Gater og steder nær firmaet (fra Kartverket, nærmeste først): innringerne bor oftest i nærheten (Preben 3.12).
+  const o = kunde.oppsett || {};
+  const steder = (o.steder || []).length ? ` Steder firmaet dekker: ${o.steder.slice(0, 15).join(", ")}.` : "";
+  const gater = (o.gater || []).length ? ` Gatenavn i nærheten: ${o.gater.slice(0, 80).join(", ")}.` : "";
   return {
     type: "transcription",
     audio: {
@@ -775,7 +779,7 @@ export function lytteOppsett(env, kunde = {}, sporsmal = "") {
         transcription: {
           model: env.LYTTE_MODELL || "gpt-4o-transcribe",
           language: "no",
-          prompt: `Telefonsamtale på norsk (mange dialekter) med en sekretær. Første svar er ofte «mannlig» eller «kvinnelig». Innringeren sier firmanavn (ofte med ord som Nord, Sør, Vest, Øst, Bygg, Rør, Rørlegger, Elektro, Maler, Snekker, Murmester, Tak, Frakt, Transport, Service, AS), kan stave navn bokstav for bokstav, og sier adresser, telefonnumre, dager og klokkeslett. Navn: ${navn}.${lart}${spurt}`,
+          prompt: `Telefonsamtale på norsk (mange dialekter) med en sekretær. Første svar er ofte «mannlig» eller «kvinnelig». Innringeren sier firmanavn (ofte med ord som Nord, Sør, Vest, Øst, Bygg, Rør, Rørlegger, Elektro, Maler, Snekker, Murmester, Tak, Frakt, Transport, Service, AS), kan stave navn bokstav for bokstav, og sier adresser, telefonnumre, dager og klokkeslett. Navn: ${navn}.${steder}${gater}${lart}${spurt}`,
         },
         turn_detection: {
           type: "server_vad",
