@@ -97,7 +97,7 @@ ringEnv.SEKRETAR = { fetch: (req) => sek.fetch(req, sekEnv, ctx) };
 let feil = 0;
 async function test(navn, f) {
   try { await f(); console.log("OK   " + navn); }
-  catch (e) { feil++; console.log("FEIL " + navn + "\n     " + (e && e.message)); }
+  catch (e) { feil++; console.log("FEIL " + navn + "\n     " + (e && e.message) + (process.env.STACK ? "\n" + e.stack : "")); }
 }
 async function sekKall(sti, body, hoder = {}) {
   const r = await sek.fetch(new Request("https://sek.example" + sti, { method: "POST", headers: { "Content-Type": "application/json", ...hoder }, body: JSON.stringify(body) }), sekEnv, ctx);
@@ -223,6 +223,41 @@ await test("«innringer» som mobilnummer blir nummeret kunden ringer fra", asyn
   assert.match(alt, /91234567|912 ?34 ?567/, "beskjeden har innringerens nummer");
   assert.doesNotMatch(alt, /innringer"/, "ordet «innringer» lagres ikke som nummer");
 });
+await test("Beskjed fra telefonen: kunden får SMS med lenke og retter navn og adresse selv", async () => {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Oslo" }).format(new Date()));
+  if (h < 8 || h >= 21) { console.log("     (hoppet over: SMS sendes ikke om natten)"); return; }
+  Object.assign(sekEnv, { SMS_PA: "ja", TWILIO_ACCOUNT_SID: "AC", TWILIO_FROM: "+4755000000", SMS_TEST_NUMMER: "+4790000000" });
+  const forTillegg = await KV.get("tillegg:lia-frisor", "json");
+  await admin("lia-frisor", { ...forTillegg, live: true });
+  try {
+    kall.length = 0;
+    const r = await verktoy("legg_igjen_beskjed", { navn: "Kari Nordman", mobil: "innringer", adresse: "Solheimslia 47", beskjed: "Vil bli ringt opp om farge" });
+    await Promise.all(ventPaa.splice(0));
+    assert.ok(!r.feil, JSON.stringify(r));
+    const sms = kall.find((k) => k.url.includes("api.twilio.com") && /Messages/.test(k.url));
+    assert.ok(sms, "SMS sendt");
+    const lenke = decodeURIComponent(String(sms.body)).match(/\/b\/([a-z0-9]+)/);
+    assert.ok(lenke, "SMS-en har rettelenken: " + sms.body);
+    const side = await (await sek.fetch(new Request("https://sek.example/b/" + lenke[1]), sekEnv, ctx)).text();
+    assert.match(side, /value="Solheimslia 47"/);
+    const f = new FormData(); f.set("navn", "Kari Nordmann"); f.set("adresse", "Solheimslien 47");
+    const svar = await (await sek.fetch(new Request("https://sek.example/b/" + lenke[1], { method: "POST", body: f }), sekEnv, ctx)).text();
+    await Promise.all(ventPaa.splice(0));
+    assert.match(svar, /har fått de riktige opplysningene/);
+    const rad = (await KV.get("chatinnboks:lia-frisor", "json")).find((x) => x.k === lenke[1]);
+    assert.equal(rad.navn, "Kari Nordmann"); assert.equal(rad.adresse, "Solheimslien 47");
+    assert.ok(kall.some((k) => /rettet navn eller adresse i beskjeden/.test(k.body || "")), "firmaet får beskjed");
+  } finally {
+    for (const k of ["SMS_PA", "TWILIO_FROM", "SMS_TEST_NUMMER", "TWILIO_ACCOUNT_SID"]) delete sekEnv[k];
+    await KV.put("tillegg:lia-frisor", JSON.stringify(forTillegg));
+  }
+  const { telefonInstruksjoner, kanRetteSms } = await import("../worker/sekretar-worker.js");
+  const p = { ...demo["demo-rorlegger"] };
+  assert.match(telefonInstruksjoner(p, false, false, "+4791234567", true), /Du får en SMS der du kan rette navn og adresse selv/);
+  assert.match(telefonInstruksjoner(p, false, false, "+4791234567", false), /så sjekker firmaet det når de ringer deg/, "uten SMS lover sekretæren ikke SMS");
+  assert.match(telefonInstruksjoner(p, false, false, "+4791234567"), /aldri send_timeforesporsel/);
+  assert.equal(kanRetteSms({ SMS_PA: "ja" }, { live: false }), false, "ikke før kunden er live");
+});
 await test("Hørt nummer som ligner innringerens nummer, blir innringerens nummer; et helt annet nummer beholdes", async () => {
   const { rettMobil } = await import("../worker/sekretar-worker.js");
   assert.equal(rettMobil("94814167", "+4794821763"), "+4794821763");
@@ -244,7 +279,8 @@ await test("Etter samtalen: logg til ukesrapport og kvalitetssjekk, uten nummere
   xaiWs.emit({ type: "response.output_audio_transcript.done", transcript: "Timen er booket." });
   tlf.emit({ event: "stop" });
   for (let i = 0; i < 100 && ![...lager.keys()].some((k) => k.startsWith("spor:")); i++) { await vent(10); await Promise.all(ventPaa.splice(0)); }
-  const logg = [...lager.entries()].filter(([k]) => k.startsWith("logg:lia-frisor:")).map(([, v]) => JSON.parse(v));
+  // (SMS-er logges også, for eksempel rettelenken etter en beskjed; her teller bare selve samtalen.)
+  const logg = [...lager.entries()].filter(([k]) => k.startsWith("logg:lia-frisor:")).map(([, v]) => JSON.parse(v)).filter((x) => x.kanal !== "sms");
   assert.equal(logg.length, 1);
   assert.equal(logg[0].kanal, "telefon");
   assert.equal(logg[0].bookinger.length, 1);

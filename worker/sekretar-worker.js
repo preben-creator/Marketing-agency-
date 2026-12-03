@@ -277,6 +277,7 @@ async function hovedFetch(request, env, ctx) {
       return avtaleRute(request, env, ctx, url);
     }
 
+    if (url.pathname.startsWith("/b/") && env.KUNDER) return beskjedRute(request, env, ctx, url);
     if ((url.pathname.startsWith("/t/") || url.pathname.startsWith("/kal/")) && env.KUNDER) {
       return timeRute(request, env, ctx, url);
     }
@@ -1674,6 +1675,49 @@ async function kalenderNokkel(env, id) {
 }
 const kalenderFeed = (origin, id, k) => `${origin}/kal/${id}/${k}.ics`;
 
+// Rettelenke for en beskjed fra telefonen: /b/<kode>. Kunden skriver navn og adresse selv når sekretæren hørte feil.
+export const kanRetteSms = (env, cfg) => env.SMS_PA === "ja" && !!(cfg && cfg.live) && !stille();
+const beskjedLenke = (env, k) => `${env.SEKRETAR_URL || SEKRETAR_URL_DEFAULT}/b/${k}`;
+async function beskjedRute(request, env, ctx, url) {
+  const k = url.pathname.slice(3).replace(/[^a-z0-9]/g, "").slice(0, 12);
+  const rec = k && (await env.KUNDER.get("bk:" + k, "json"));
+  const innboks = rec ? (await env.KUNDER.get("chatinnboks:" + rec.id, "json")) || [] : [];
+  const rad = innboks.find((x) => x && x.k === k);
+  const profil = rad && (await env.KUNDER.get("kunde:" + rec.id, "json"));
+  if (!profil) return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><p style="font:17px system-ui;margin:10vh auto;max-width:420px;padding:0 20px">Fant ikke beskjeden. Lenken kan være utløpt.</p>`, { status: 404, headers: HTML_HODER });
+  const navn = profil.kortnavn || profil.navn;
+  let rettet = false;
+  if (request.method === "POST") {
+    const skjema = await request.formData().catch(() => null);
+    const nyNavn = tekst(skjema && skjema.get("navn"), 80) || rad.navn, nyAdr = tekst(skjema && skjema.get("adresse"), 120) || rad.adresse || "";
+    if (nyNavn !== rad.navn || nyAdr !== (rad.adresse || "")) {
+      const gml = [rad.navn, rad.adresse].filter(Boolean).join(", ");
+      rad.navn = nyNavn; if (nyAdr) rad.adresse = nyAdr; rad.rettet = new Date().toISOString();
+      await env.KUNDER.put("chatinnboks:" + rec.id, JSON.stringify(innboks));
+      const chat = rensChat((await env.KUNDER.get("chat:" + rec.id, "json")) || {});
+      const varsel = varsle(env, `Kunden rettet opplysningene i en beskjed (${rad.navn})`, [
+        "Kunden har rettet navn eller adresse i beskjeden fra telefonen via lenken i SMS-en:", "",
+        `«${rad.beskjed}»`, "", `Før: ${gml || "(ingenting)"}`, `Nå: ${[rad.navn, rad.adresse].filter(Boolean).join(", ")}`, `Mobil: ${rad.mobil}`, "", "Sendt av KI-sekretæren fra Orvelo."], chat.varselEpost);
+      if (ctx && ctx.waitUntil) ctx.waitUntil(varsel); else await varsel;
+    }
+    rettet = true;
+  }
+  return new Response(`<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Beskjeden din til ${esc(navn)}</title>
+<style>:root{color-scheme:light}body{margin:0;font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f7f5;color:#1d2420}
+main{max-width:480px;margin:6vh auto;padding:24px 20px;background:#fff;border-radius:18px;box-shadow:0 2px 16px rgba(0,0,0,.07)}
+h1{font-size:22px;margin:0 0 8px}.liten{color:#5b6660;font-size:15px}label{display:block;margin:10px 0;font-size:15px}
+input{display:block;width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c9d3cd;border-radius:10px;margin-top:4px}
+.btn{display:block;width:100%;font:inherit;font-weight:600;padding:13px 16px;border-radius:12px;border:1px solid #1f7a5c;background:#1f7a5c;color:#fff;cursor:pointer;margin-top:14px}
+.st{font-weight:600;color:#1f7a5c}footer{color:#7a857f;font-size:13px;margin-top:22px}</style></head>
+<body><main><h1>Beskjeden din til ${esc(navn)}</h1>
+<p class="liten">«${esc(rad.beskjed)}»</p>
+${rettet ? `<p class="st">Takk! ${esc(navn)} har fått de riktige opplysningene.</p>` : `<p>Sekretæren kan ha hørt feil i telefonen. Stemmer ikke navn eller adresse, rett det her.</p>`}
+<form method="post"><label>Navn<input name="navn" value="${esc(rad.navn || "")}" maxlength="80" autocomplete="name"></label>
+<label>Adresse<input name="adresse" value="${esc(rad.adresse || "")}" maxlength="120" autocomplete="street-address"></label>
+<button class="btn">Lagre</button></form>
+<footer>Sendt via den digitale sekretæren til ${esc(navn)}, levert av Orvelo.</footer></main></body></html>`, { headers: HTML_HODER });
+}
+
 async function finnTime(env, kode) {
   const k = String(kode || "").replace(/[^a-z0-9]/g, "").slice(0, 12);
   const rec = k && (await env.KUNDER.get("tk:" + k, "json"));
@@ -2014,7 +2058,7 @@ async function tilleggRute(request, env, ctx, url) {
   return new Response("Ikke funnet", { status: 404 });
 }
 
-const SMS_TEMA = { bekreftelse: "Bekreftelse på SMS", paminnelse: "Påminnelse på SMS", sammedag: "Påminnelse samme dag", tapt: "SMS etter tapt anrop", anmeldelse: "Spurt om anmeldelse", venteliste: "Ledig time tilbudt fra ventelisten" };
+const SMS_TEMA = { beskjed: "Rettelenke etter beskjed på telefon", bekreftelse: "Bekreftelse på SMS", paminnelse: "Påminnelse på SMS", sammedag: "Påminnelse samme dag", tapt: "SMS etter tapt anrop", anmeldelse: "Spurt om anmeldelse", venteliste: "Ledig time tilbudt fra ventelisten" };
 // Ukesrapporten (egen PR) har loggHendelse(). Finnes den ikke ennå, hopper vi bare over.
 async function rapportHendelse(env, id, h) {
   try { if (typeof loggHendelse === "function") await loggHendelse(env, id, h); } catch (e) { console.log("rapport-logg feilet", e && e.message); }
@@ -2699,7 +2743,7 @@ const CHAT_VERKTOY = [
       required: ["navn", "mobil"] } } },
   { type: "function", function: { name: "legg_igjen_beskjed",
     description: "Send en beskjed til bedriften: noe du ikke kan svare på, avbestilling, flytting, tilbud, akutte saker, klager, eller at kunden vil bli ringt opp.",
-    parameters: { type: "object", properties: { navn: { type: "string" }, mobil: { type: "string" }, epost: { type: "string" }, beskjed: { type: "string" } }, required: ["beskjed"] } } },
+    parameters: { type: "object", properties: { navn: { type: "string" }, mobil: { type: "string" }, epost: { type: "string" }, adresse: { type: "string", description: "Adressen saken gjelder, hvis kunden har sagt den" }, beskjed: { type: "string" } }, required: ["beskjed"] } } },
 ];
 
 function chatInstruksjoner(profil, prov, direkte = false, venteliste = false) {
@@ -2967,7 +3011,7 @@ async function chatVerktoy(navn, a, kx) {
 
   if (navn === "legg_igjen_beskjed") {
     const beskjed = String(a.beskjed || "").replace(/^\s*(haster|akutt|hastesak)\s*[:!.-]?\s*/i, "HASTER: ");
-    const rad = { type: "beskjed", tid: new Date().toISOString(), navn: tekst(a.navn, 80), mobil: tekst(a.mobil, 30), epost: tekst(a.epost, 120), beskjed: tekst(beskjed, 1000) };
+    const rad = { type: "beskjed", tid: new Date().toISOString(), navn: tekst(a.navn, 80), mobil: tekst(a.mobil, 30), epost: tekst(a.epost, 120), beskjed: tekst(beskjed, 1000), ...(a.adresse ? { adresse: tekst(a.adresse, 120) } : {}) };
     if (!rad.beskjed) return { feil: "Beskjeden er tom." };
     // Modellen legger av og til nummer/e-post bare inne i beskjedteksten. Hent dem derfra, så en hastebeskjed ikke blir stoppet.
     if (!/\d{8,}/.test(rad.mobil.replace(/\D/g, ""))) {
@@ -2982,9 +3026,22 @@ async function chatVerktoy(navn, a, kx) {
     if (!/\d{8,}/.test(rad.mobil.replace(/\D/g, "")) && !/@/.test(rad.epost))
       return { feil: "Beskjeden er IKKE sendt ennå. I svaret ditt nå: haster det, gi først det korte sikkerhetsrådet og si hva som skjer videre slik firmaet har beskrevet det. Spør så om navn og mobilnummer" + (profil.type === "befaring" ? " og adressen" : "") + " i samme setning, og send beskjeden når du har dem." };
     if (prov) return { ok: true, prov: true, info: `Beskjeden er registrert. ${sted} tar kontakt.` };
+    // Fra telefonen kan navn og adresse være hørt feil: kunden får en SMS med lenke der de retter det selv (Preben 3.12, mot 95 %).
+    const rettSms = kx.kilde === "telefon" && kanRetteSms(env, kx.cfg) && mobilnr(rad.mobil);
+    if (rettSms) {
+      rad.k = tilfeldig(10);
+      await env.KUNDER.put("bk:" + rad.k, JSON.stringify({ id, tid: rad.tid }), { expirationTtl: 30 * 864e2 });
+    }
     innboks.unshift(rad);
     await env.KUNDER.put("chatinnboks:" + id, JSON.stringify(innboks.slice(0, 300)));
     await chatStat(env, id, "beskjeder");
+    if (rettSms) {
+      const notert = [rad.navn, rad.adresse].filter(Boolean).join(", ");
+      const sms = sendTilleggSms(env, id, kx.cfg, "beskjed", mobilnr(rad.mobil),
+        `Takk for at du ringte ${profil.kortnavn || profil.navn}. Vi tar kontakt.${notert ? ` Vi noterte: ${notert}.` : ""} Stemmer ikke navn eller adresse? Rett her: ${beskjedLenke(env, rad.k)}`)
+        .catch((e) => console.log("beskjed-sms feilet", e && e.message));
+      kx.varsler.push(sms);
+    }
     kx.beskjeder.push({ tekst: rad.beskjed, navn: rad.navn, mobil: rad.mobil });
     const haster = /^\s*haster/i.test(rad.beskjed);
     kx.varsler.push(varsle(env, `${haster ? "HASTER: " : ""}Beskjed fra ${fraKanal}${rad.navn ? " fra " + rad.navn : ""}`, [
@@ -3071,8 +3128,9 @@ export function rettMobil(skrevet, fra) {
 }
 const tlfNrTekst = (nr) => { const d = String(nr || "").replace(/^\+47/, ""); return d.length === 8 ? `${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5)}` : ""; };
 
-export function telefonInstruksjoner(profil, direkte, venteliste, fra) {
+export function telefonInstruksjoner(profil, direkte, venteliste, fra, smsRett = false) {
   const nr = mobilnr(fra);
+  const befaring = profil.type === "befaring";
   const grunn = chatInstruksjoner(profil, false, direkte, venteliste)
     .replace("Du svarer i chatten på nettsiden deres, døgnet rundt.", "Du svarer telefonen deres når de ikke kan ta den selv.")
     // I telefonen går det galt når kunden skal si alt på én gang (simuleringen 2.12): én ting om gangen.
@@ -3088,7 +3146,12 @@ export function telefonInstruksjoner(profil, direkte, venteliste, fra) {
 - ${nr ? `Vi har allerede nummeret kunden ringer fra. Les det aldri opp. Trenger du mobilnummeret, spør bare «Kan vi ringe deg på nummeret du ringer fra?». Sier de ja, skriv «innringer» i mobil-feltet. Står det «[samme nummer som de ringer fra]» i det kunden sa, har de sagt nummeret de ringer fra: skriv «innringer» og les ikke opp noen sifre. Gir de et annet nummer, gjenta det to og to siffer og la kunden bekrefte det.` : "Trenger du mobilnummeret, spør etter det. Gjenta det to og to siffer og la kunden bekrefte det."}
 - Navn: spør «Hva er navnet ditt?». Fornavn og etternavn holder. Etternavn blir ofte hørt feil på telefon: be alltid kunden stave etternavnet («Kan du stave etternavnet?»), med mindre det er et svært vanlig navn som Hansen, Olsen, Johansen, Larsen eller Berg. Si så hele navnet slik du har skrevet det og spør «stemmer det?». Gjett aldri navn, nummer eller adresse.
 - Adresse: når kunden har sagt adressen, bruk sjekk_adresse og les opp adressen du får tilbake (gate og husnummer), og spør «stemmer det?». Hørte du ikke sikkert, spør én gang til om gatenavn og husnummer.
-- Spør aldri om det samme mer enn to ganger. Er du fortsatt usikker etter to forsøk, si «Takk, da noterer jeg det slik, så sjekker firmaet det når de ringer deg», skriv det du hørte med «(usikker)» bak, og gå videre.
+- Spør aldri om det samme mer enn to ganger. ${smsRett
+    ? "Sier kunden nei to ganger til navnet eller adressen, eller er du fortsatt usikker, si «Takk, da skriver jeg det slik. Du får en SMS der du kan rette navn og adresse selv.», skriv det du hørte med «(usikker)» bak, og gå videre. Gjenta det ikke en tredje gang."
+    : "Er du fortsatt usikker etter to forsøk, si «Takk, da noterer jeg det slik, så sjekker firmaet det når de ringer deg», skriv det du hørte med «(usikker)» bak, og gå videre."}${befaring ? " Ta med adressen i adresse-feltet når du sender en beskjed." : ""}
+- Bare det kunden ber om: vil kunden bli ringt opp, ha et tilbud eller sier de ikke vil bestille nå, bruk legg_igjen_beskjed, aldri send_timeforesporsel. Book aldri en time eller befaring kunden ikke har bedt om.
+- Noe firmaet ikke gjør: spør kunden om en tjeneste firmaet ikke tilbyr, si det tydelig og vennlig med én setning, og spør om det er noe annet du kan hjelpe med. Book det aldri som en annen tjeneste.${befaring && profil.omraade ? `
+- Område: firmaet dekker ${profil.omraade}. Ligger jobben et annet sted, si at det er utenfor området firmaet vanligvis dekker, ikke book befaring der, og tilby å sende en beskjed så firmaet selv kan svare om de kan ta jobben. Er du usikker på om stedet er innenfor, send beskjed i stedet for å booke.` : ""}
 - Ukedag og dato: si dem nøyaktig slik de står i «Kommende dager» eller i feltet «dag» fra finn_ledige_tider. Regn aldri ut ukedagen selv. Ber kunden om en ukedag («torsdag»), bruk datoen for den dagen fra «Kommende dager». Bytt aldri dag uten at kunden har bedt om det.
 - Hva saken gjelder: før du sender en timeforespørsel eller en beskjed, si i én kort setning hva du har forstått at saken gjelder, og spør «stemmer det?». Har du ikke forstått hva kunden vil, si det og be dem forklare med andre ord. Gjett aldri hva saken gjelder.
 - Hastesaker: høres det ut som noe haster (vannlekkasje, vann i taket, strømmen borte, gnister, innelåst, knust vindu eller dør, bil som har stoppet, sterke smerter), følg firmaets regler for akutte saker med en gang, ikke vanlig timebestilling. Er du i tvil, spør «Haster det?».
@@ -3143,7 +3206,7 @@ async function telefonRute(request, env, ctx, url) {
     return json({
       gater: gater.slice(0, 80), steder: steder.slice(0, 15),
       firma: profil.navn, kortnavn: profil.kortnavn || profil.navn,
-      instruksjoner: telefonInstruksjoner(profil, cfg.kalender.pa, venteliste, b.fra),
+      instruksjoner: telefonInstruksjoner(profil, cfg.kalender.pa, venteliste, b.fra, kanRetteSms(env, cfg)),
       verktoy: telefonVerktoy(venteliste),
       forste: `${profil.kortnavn || profil.navn}, god dag! Du snakker med den digitale assistenten. Hva kan jeg hjelpe deg med?`,
       keyterms: [profil.navn, profil.kortnavn, ...profil.ansatte].filter(Boolean).slice(0, 10),
