@@ -798,6 +798,14 @@ await test("Adressesjekk: bare samme gate teller, og utenfor kommunen bare samme
     assert.deepEqual(b.treff.map((t) => t.adresse), ["Florvågvegen 12, 5000 Florvåg"]);
   } finally { globalThis.fetch = gammel; }
 });
+await test("Nummer som ligner innringerens blir «[samme nummer som de ringer fra]» før Gemini får teksten", async () => {
+  const { merkInnringerNr } = await import("../worker/ringeagent-worker.js");
+  assert.equal(merkInnringerNr("Nei, det riktige er 20918234.", "+4746918234"), "Nei, det riktige er [samme nummer som de ringer fra].");
+  assert.equal(merkInnringerNr("Det er 46 91 82 34", "+4746918234"), "Det er [samme nummer som de ringer fra]");
+  assert.equal(merkInnringerNr("Ring meg på 99 88 77 66", "+4746918234"), "Ring meg på 99 88 77 66", "et annet nummer beholdes");
+  assert.equal(merkInnringerNr("Kolltveitvegen 8", "+4746918234"), "Kolltveitvegen 8");
+  assert.equal(merkInnringerNr("Det er 20918234", "ukjent"), "Det er 20918234", "uten innringernummer endres ingenting");
+});
 await test("Etter spørsmål om adresse venter lytteren lenger på pauser; merker som <no speech> leses ikke opp", async () => {
   const { lytteOppsett, lagMerkefilter } = await import("../worker/ringeagent-worker.js");
   const stille = (spm) => lytteOppsett({}, {}, spm).audio.input.turn_detection.silence_duration_ms;
