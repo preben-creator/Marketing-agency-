@@ -208,7 +208,8 @@ async function enSamtale(personId, oppsett, ut) {
   const person = lesJson(path.join(HER, "personer.json")).find((p) => p.id === personId);
   const profiler = lesJson(path.join(HER, "profiler.json"));
   // SIM_EVA=halv: annenhver samtale (partall) med kvinnestemmen Eva, slik kunden kan velge i profilen («stemme: kvinne»).
-  const eva = process.env.SIM_EVA === "alle" || (process.env.SIM_EVA === "halv" && parseInt(personId, 10) % 2 === 0);
+  const eva = process.env.SIM_EVA === "alle" || (process.env.SIM_EVA === "halv" && parseInt(personId, 10) % 2 === 0)
+    || (process.env.SIM_EVA === "odde" && parseInt(personId, 10) % 2 === 1); // odde: motsatt av halv, for å skille stemme fra oppgave
   const profil = { ...profiler[person.bransje], ...(eva ? { stemme: "kvinne" } : {}) };
   fs.mkdirSync(ut, { recursive: true });
 
@@ -241,11 +242,14 @@ async function enSamtale(personId, oppsett, ut) {
       }
     }
   }
-  await kv.put("tillegg:" + kid, JSON.stringify({ telefon: { nummer: "+4755000001" }, kalender: { pa: !!profil.kalender } }));
+  // SMS som hos en kunde som er live (bekreftelse og rettelenke). SIM_SMS=av: uten SMS, som før 3.12.
+  const medSms = process.env.SIM_SMS !== "av";
+  await kv.put("tillegg:" + kid, JSON.stringify({ telefon: { nummer: "+4755000001" }, kalender: { pa: !!profil.kalender }, ...(medSms ? { live: true } : {}) }));
   await kv.put("chat:" + kid, JSON.stringify({ aktiv: true }));
 
   const sekMod = await import(path.join(ROT, "worker/sekretar-worker.js")), sek = sekMod.default;
-  const sekEnv = { KUNDER: kv, TWILIO_AUTH_TOKEN: "test", OPENAI_API_KEY: NOKKEL, _maal: { talesek: 0, vent: [] } };
+  const sekEnv = { KUNDER: kv, TWILIO_AUTH_TOKEN: "test", OPENAI_API_KEY: NOKKEL, _maal: { talesek: 0, vent: [] },
+    ...(medSms ? { SMS_PA: "ja", TWILIO_ACCOUNT_SID: "ACsim", TWILIO_FROM: "+4755000001", SEKRETAR_URL: "https://sekretar.sim" } : {}) };
   const verktoy = []; let slutt = null;
   const sekJobber = [];
   const SEKRETAR = { fetch: async (req) => {
@@ -395,7 +399,28 @@ async function enSamtale(personId, oppsett, ut) {
     avbrudd: klarer, stillePerioder: stilleTeller, laPa, kundeSaHaDet: kundeFerdig,
     elevenlabsFeil: logg.filter((l) => /ElevenLabs feilet/.test(l)).length, simForsok: tregApi,
   };
-  const res = { id: person.id, oppsett, sekretar: eva ? "Eva" : "Petter", person, firma: profil.navn, turer, verktoy, utskrift: slutt && slutt.utskrift, samtaleLogg,
+  // Etter samtalen: innringeren får SMS med rettelenke. 8 av 10 sjekker den og retter feil navn/adresse (fast per innringer),
+  // slik en ekte kunde kanskje gjør. Resultatet viser både før og etter rettingen.
+  const etterSms = { sms: [], rettet: [] };
+  if (medSms) {
+    await Promise.allSettled(sekJobber.splice(0));
+    etterSms.sms = (((await kv.get("smslogg:" + kid, "json")) || {}).siste || []).map((x) => x.tekst);
+    const inn = (await kv.get("chatinnboks:" + kid, "json")) || [], timer = (await kv.get("timer:" + kid, "json")) || [];
+    const lenker = [...inn.filter((x) => x.k).map((x) => ({ sti: "/b/" + x.k, navn: x.navn, adresse: x.adresse })),
+      ...timer.filter((t) => t.k && t.kilde === "telefon").map((t) => ({ sti: "/t/" + t.k, navn: t.navn, adresse: t.adresse, time: true }))];
+    const sjekker = parseInt(crypto.createHash("sha1").update("sms" + person.id).digest("hex").slice(0, 6), 16) % 10 < 8;
+    const lik = (a, b) => String(a || "").toLowerCase().replace(/[^\p{L}\d]/gu, "") === String(b || "").toLowerCase().replace(/[^\p{L}\d]/gu, "");
+    const gate = (a) => String(a || "").split(",")[0];
+    for (const l of etterSms.sms.length && sjekker ? lenker : []) {
+      const befaring = profil.type === "befaring";
+      if (lik(l.navn, person.navn) && (!befaring || lik(gate(l.adresse), gate(person.adresse)))) continue;
+      const f = new FormData(); if (l.time) f.set("gjor", "rett");
+      f.set("navn", person.navn); f.set("adresse", befaring ? person.adresse : l.adresse || "");
+      await sek.fetch(new Request("https://sekretar.sim" + l.sti, { method: "POST", body: f }), sekEnv, { waitUntil: (p) => sekJobber.push(p) }).catch(() => {});
+      etterSms.rettet.push({ for: [l.navn, l.adresse].filter(Boolean).join(", "), etter: [person.navn, befaring ? person.adresse : l.adresse].filter(Boolean).join(", ") });
+    }
+  }
+  const res = { id: person.id, oppsett, sekretar: eva ? "Eva" : "Petter", person, etterSms, firma: profil.navn, turer, verktoy, utskrift: slutt && slutt.utskrift, samtaleLogg,
     feillogg: logg.filter((l) => /feil|Feil|error|Error/.test(l)).slice(0, 30), stoppet: [...new Set(stoppet)].slice(0, 20), maal, ...(process.env.LYTT_DEBUG ? { debug: logg.slice(0, 400) } : {}) };
   res.dom = await dom(res, profil).catch((e) => ({ feil: [{ kategori: "annet", alvor: "liten", hva: "Dommeren feilet: " + e.message }] }));
   fs.writeFileSync(path.join(ut, "resultat.json"), JSON.stringify(res, null, 1));
@@ -427,6 +452,7 @@ async function dom1(res, profil) {
     `SAMTALEN, slik innringeren opplevde den (petterHort = det innringeren hørte, kunde = det innringeren faktisk sa, svartid = sekunder fra innringeren var ferdig til sekretæren begynte å snakke):\n${JSON.stringify(res.turer)}\n\n` +
     `VERKTØY sekretæren brukte (booking, beskjed osv.) med svar:\n${JSON.stringify(res.verktoy).slice(0, 4000)}\n\n` +
     `MÅLINGER: ${JSON.stringify(res.maal)}\n\n` +
+    (res.etterSms ? `ETTER SAMTALEN: SMS-er innringeren fikk: ${JSON.stringify(res.etterSms.sms)}. Innringeren rettet selv via lenken i SMS-en: ${JSON.stringify(res.etterSms.rettet)} (det som står under «etter» er det firmaet nå har lagret).\n\n` : "") +
     `Gi JSON: {"maalNaadd": true/false (fikk kunden det den trengte, med riktige opplysninger lagret), ` +
     `"maalPraktisk": true/false (firmaet fikk en booking eller beskjed om RIKTIG sak, med et nummer som når kunden, riktig dag/tid hvis det ble booket, og en adresse firmaet finner fram til ved befaring; ` +
     `små stavefeil i navn eller adresse teller ikke, fordi kunden får SMS med lenke der de retter navn og adresse, og firmaet ringer kunden uansett), "maalPraktiskHvorfor": "én kort setning", "poeng": 0-10 (10 = like bra som en dyktig menneskelig sekretær), ` +

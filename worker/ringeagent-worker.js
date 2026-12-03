@@ -931,13 +931,15 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   };
   const tilXai = (obj) => { if (xai && xai.readyState === 1) xai.send(JSON.stringify(obj)); };
   // Gemini: xai er da WebSocket-en til Gemini, og geminiKlar blir satt når oppsettet er godtatt.
-  const motor = velgMotor(env);
-  const gemini = motor === "gemini", openai = motor === "openai";
+  // let: får Gemini ikke startet (3.12: «You exceeded your current quota»), tar OpenAI over samtalen (reserve).
+  let motor = velgMotor(env);
+  let gemini = motor === "gemini", openai = motor === "openai";
+  let reserveBrukt = false, sekretaerHarSnakket = false;
   const funksjonsnavn = {}; // OpenAI: call_id -> verktøynavn
   let geminiKlar = false;
   // Norsk lytting (Preben 30.11): Gemini hører norsk telefonlyd dårlig. OpenAI gpt-4o-transcribe gjør talen om til
   // tekst, og Gemini får teksten og svarer med samme stemme. LYTTING=gemini gir den gamle måten (Gemini hører selv).
-  const norskLytting = gemini && env.LYTTING !== "gemini" && !!env.OPENAI_API_KEY;
+  let norskLytting = gemini && env.LYTTING !== "gemini" && !!env.OPENAI_API_KEY;
   let lytter = null, lytterKlar = false, lytterFeil = false, lytterFerdig = false, lytterForsok = 0;
   // Lyden fra innringeren de siste 30 sekundene, så ett svar kan skrives ned på nytt av Scribe.
   const lydBiter = []; let lydForste = 0, taleStart = -1, sistSpurt = "";
@@ -1516,6 +1518,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       if (/[\p{L}\d]/u.test(utTekst)) {
         logg.push(`[${tid()}] ${kunde.agent || "Petter"}: ${utTekst.trim()}${avbrutt ? " (avbrutt)" : ""}`);
         sistSpurt = utTekst.trim();
+        sekretaerHarSnakket = true;
         if (lytterKlar && env.LYTT_OPPDATER !== "av") { try { lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde, utTekst.trim()) })); } catch {} }
       }
       utTekst = ""; avbrutt = false;
@@ -1623,6 +1626,18 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     ws.addEventListener("close", (c) => {
       if (ws !== xai) return;
       if (c && c.code && c.code !== 1000) console.log("Gemini lukket", c.code, String(c.reason || "").slice(0, 200));
+      // Lukket Gemini før sekretæren har sagt noe (kvote brukt opp, feil nøkkel, nedetid): OpenAI tar over samtalen,
+      // med sin egen stemme og lytting, i stedet for at innringeren møter stillhet. RESERVE=av slår det av.
+      if (c && c.code !== 1000 && !sekretaerHarSnakket && !reserveBrukt && env.OPENAI_API_KEY && env.RESERVE !== "av") {
+        reserveBrukt = true;
+        console.log("Gemini feilet før første replikk, bytter til OpenAI");
+        logg.push(`[${tid()}] (Gemini feilet: ${String((c && c.reason) || c.code).slice(0, 80)}, OpenAI tar over)`);
+        motor = "openai"; gemini = false; openai = true;
+        if (norskLytting) { norskLytting = false; lytterFerdig = true; try { lytter && lytter.close(1000, "reserve"); } catch {} }
+        xai = null;
+        startGrok().catch((e) => { console.log("reserve feilet", e && e.message); try { tlfWs.close(1000, "reserve feilet"); } catch {} });
+        return;
+      }
       clearInterval(stilleSjekk); try { tlfWs.close(1000, "gemini lukket"); } catch {}
     });
   }
