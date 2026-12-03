@@ -779,6 +779,7 @@ await test("Adressesjekk: bare samme gate teller, og utenfor kommunen bare samme
   const rad = (navn, nr, kommune, knr, sted) => ({ adressenavn: navn, adressetekst: `${navn} ${nr}`, nummer: String(nr), bokstav: "", postnummer: "5000", poststed: sted, kommunenavn: kommune, kommunenummer: knr });
   globalThis.fetch = async (url) => {
     const q = new URL(String(url)).searchParams;
+    if (q.get("postnummer") === "5257") return OrigResponse.json({ adresser: [rad("Kokstadvegen", 55, "BERGEN", "4601", "KOKSTAD")] });
     if (q.get("sok") && q.get("kommunenavn") === "Bergen") return OrigResponse.json({ adresser: [rad("Damsgårdsveien", 1, "BERGEN", "4601", "BERGEN")] });
     if (q.get("sok") && q.get("sok").startsWith("Jord")) return OrigResponse.json({ adresser: [rad("Nordvågveien", 12, "NORDKAPP", "5603", "HONNINGSVÅG"), rad("Florvågvegen", 12, "ASKØY", "4627", "FLORVÅG")] });
     if (q.get("adressenavn") === "Damsgårdsveien") return OrigResponse.json({ adresser: [rad("Lille Damsgårdsveien", 44, "BERGEN", "4601", "BERGEN")] });
@@ -786,6 +787,8 @@ await test("Adressesjekk: bare samme gate teller, og utenfor kommunen bare samme
     return OrigResponse.json({ adresser: [] });
   };
   try {
+    const { firmaKommune } = await import("../worker/sekretar-worker.js");
+    assert.equal(await firmaKommune({ adresse: "Kokstadvegen 55, 5257 Kokstad" }), "Bergen", "kommunen fra postnummeret, ikke gatenavnet");
     const a = await finnAdresse("Damsgårdsveien 44, Laksevåg", "Bergen");
     assert.equal(a.treff[0].adresse, "Damsgårdsveien 44, Bergen");
     assert.equal(a.treff[0].finnesNummer, false);

@@ -2552,6 +2552,16 @@ async function adrSok(params) {
   return (await r.json()).adresser || [];
 }
 // Finn de ekte adressene som ligner mest på det sekretæren hørte. kommune: firmaets kommune først (vanligst), så hele landet.
+// Firmaets kommune for adressesjekken. «Kokstadvegen 55, 5257 Kokstad» gav før «Kokstadvegen» som kommune, så søket
+// fant ingenting i kommunen og falt tilbake til hele landet (sim 3.12: Hadsel, Ørland, Kristiansund).
+export async function firmaKommune(profil) {
+  if (profil.kommune) return String(profil.kommune);
+  const postnr = (String(profil.adresse || "").match(/\b(\d{4})\b/) || [])[1];
+  if (postnr) { try { const a = (await adrSok({ postnummer: postnr, treffPerSide: 1 }))[0]; if (a && a.kommunenavn) return titel(a.kommunenavn); } catch {} }
+  const ord = [String(profil.omraade || "").split(/,| og /)[0], String(profil.adresse || "").split(",").pop()].map((x) => x.trim()).filter(Boolean);
+  for (const k of ord) { try { if ((await adrSok({ kommunenavn: k, treffPerSide: 1 })).length) return k; } catch {} }
+  return ord[0] || "";
+}
 export async function finnAdresse(tekst, kommune) {
   const { gate, nummer, bokstav, rest } = delAdresse(tekst);
   if (!gate || gate.length < 3) return { treff: [] };
@@ -3054,7 +3064,7 @@ async function telefonRute(request, env, ctx, url) {
   if (p === "/telefon/verktoy") {
     const navn = String(b.navn || "");
     if (navn === "sjekk_adresse") {
-      const kommune = String(profil.kommune || profil.adresse || "").split(/[ ,]/)[0];
+      const kommune = await firmaKommune(profil);
       const r = await finnAdresse(String((b.args && b.args.adresse) || ""), kommune).catch(() => ({ treff: [] }));
       const t = r.treff[0];
       const res = !t ? { info: "Fant ingen slik adresse i adresseregisteret. Gjenta adressen slik du hørte den og spør om den stemmer. Skriv den med «(usikker)» bak." }
