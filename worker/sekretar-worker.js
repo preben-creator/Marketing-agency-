@@ -277,6 +277,8 @@ async function hovedFetch(request, env, ctx) {
       return avtaleRute(request, env, ctx, url);
     }
 
+    if (url.pathname === "/twilio/sms" && env.KUNDER) return smsSvarRute(request, env, ctx, url);
+    if (url.pathname === "/sveve/svar" && env.KUNDER) return sveveSvarRute(request, env, ctx, url);
     if (url.pathname.startsWith("/b/") && env.KUNDER) return beskjedRute(request, env, ctx, url);
     if ((url.pathname.startsWith("/t/") || url.pathname.startsWith("/kal/")) && env.KUNDER) {
       return timeRute(request, env, ctx, url);
@@ -1373,7 +1375,7 @@ async function smsLogg(env, id, rad) {
 
 const sendtIDag = new Map();
 // Sender (eller later som den sender) én SMS for kunden id. Returnerer { status, feil }.
-async function sendTilleggSms(env, id, cfg, type, mottaker, body, { test = false } = {}) {
+async function sendTilleggSms(env, id, cfg, type, mottaker, body, { test = false, fra = "" } = {}) {
   const ekte = cfg.live && !test;
   let til = mottaker, tekstUt = body;
   if (!ekte) {
@@ -1383,13 +1385,14 @@ async function sendTilleggSms(env, id, cfg, type, mottaker, body, { test = false
   const rad = { type, til: skjult(mottaker), tekst: body };
   if (env.SMS_PA !== "ja") return smsLogg(env, id, { ...rad, status: "av", feil: "SMS er ikke slått på (SMS_PA)." }).then(() => ({ status: "av" }));
   if (!til) return smsLogg(env, id, { ...rad, status: "feil", feil: "Mangler SMS_TEST_NUMMER." }).then(() => ({ status: "feil" }));
-  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN) return smsLogg(env, id, { ...rad, status: "feil", feil: "Mangler Twilio-nøkler." }).then(() => ({ status: "feil" }));
+  if (fra !== "sveve" && (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN)) return smsLogg(env, id, { ...rad, status: "feil", feil: "Mangler Twilio-nøkler." }).then(() => ({ status: "feil" }));
   const dag = osloDeler(Date.now()).dato, n = (sendtIDag.get(id + dag) || 0) + 1;
   if (n > tilTall(env.SMS_MAKS_DAG, 1, 5000, 200)) return smsLogg(env, id, { ...rad, status: "feil", feil: "Maks antall SMS i dag er nådd." }).then(() => ({ status: "feil" }));
   sendtIDag.set(id + dag, n); if (sendtIDag.size > 2000) sendtIDag.clear();
 
-  let r = cfg.avsender ? await twilioSms(env, til, cfg.avsender, tekstUt) : { ok: false };
-  if (!r.ok && env.TWILIO_FROM) r = await twilioSms(env, til, env.TWILIO_FROM, tekstUt);
+  // Med fra (svarnummeret) sendes SMS-en bare derfra, så kunden kan svare på den. Bokstav-avsender kan ikke ta imot svar.
+  let r = fra === "sveve" ? await sveveSms(env, til, tekstUt) : fra ? await twilioSms(env, til, fra, tekstUt) : cfg.avsender ? await twilioSms(env, til, cfg.avsender, tekstUt) : { ok: false };
+  if (!r.ok && !fra && env.TWILIO_FROM) r = await twilioSms(env, til, env.TWILIO_FROM, tekstUt);
   const status = r.ok ? (ekte ? "sendt" : "test") : "feil";
   await smsLogg(env, id, { ...rad, status, feil: r.feil || "" });
   if (ekte && r.ok) await rapportHendelse(env, id, { kanal: "sms", tema: SMS_TEMA[type] || type, kategori: "sms-" + type });
@@ -1409,7 +1412,9 @@ function smsTekst(type, cfg, profil, v) {
   // Booking med kalender: bekreftelsen får alltid lenken til timen (legg i kalender / avbestill).
   if (type === "bekreftelse" && v.lenke && !mal.includes("{lenke}"))
     // Fra telefonen kan navn eller adresse være hørt feil: kunden kan rette det selv på lenken.
-    mal += v.kilde === "telefon" ? " Sjekk at navn og adresse stemmer, legg i kalender eller avbestill: {lenke}" : " Legg i kalender eller avbestill: {lenke}";
+    mal += " Legg i kalender eller avbestill: {lenke}";
+  // Fra telefonen kan navn eller adresse være hørt feil: kunden svarer på SMS-en med det riktige (ingen rettelenke, Preben 3.12).
+  if (type === "bekreftelse" && v.kilde === "telefon" && v.svar) mal += " Er navn eller adresse feil? Svar på denne SMS-en med det riktige.";
   return fyllInn(mal, {
     firma: profil.kortnavn || profil.navn || "oss",
     telefon: profil.telefon || "oss",
@@ -1444,7 +1449,8 @@ export async function tilleggRunde(env, naa = Date.now()) {
       if (t.x || stille(naa)) continue;
       if (t.bv && t.s > naa) { // bekreftelse som ventet til morgenen (booket mellom 21 og 08)
         // (kilde: t.kilde) Feltet manglet 2.12 og krasjet morgenrunden for timer booket mellom 21 og 08.
-        await sendTilleggSms(env, id, cfg, "bekreftelse", t.mobil, smsTekst("bekreftelse", cfg, profil, { ...timeVerdier(t, naa), lenke: timeLenke(env, t.k), kilde: t.kilde }));
+        const svar = await registrerSvar(env, id, cfg, t.mobil, t.kilde, { t: t.id });
+        await sendTilleggSms(env, id, cfg, "bekreftelse", t.mobil, smsTekst("bekreftelse", cfg, profil, { ...timeVerdier(t, naa), lenke: timeLenke(env, t.k), kilde: t.kilde, svar }), { fra: svar });
         t.bv = 0; endret = true; ut.sendt++;
         if (t.s - naa < cfg.paminnelse.timerFor * 3600e3) t.p = naa;
       } else if (t.bv) { t.bv = 0; endret = true; }
@@ -1519,7 +1525,10 @@ async function leggInnTime(env, id, profil, cfg, inn, kilde) {
   let bekreftet = null;
   if (s > naa && ((cfg.paminnelse.pa && cfg.paminnelse.bekreftelse) || cfg.kalender.pa)) {
     if (stille(naa)) { t.bv = 1; bekreftet = { status: "venter" }; } // sendes kl. 08 av cron-runden
-    else bekreftet = await sendTilleggSms(env, id, cfg, "bekreftelse", mobil, smsTekst("bekreftelse", cfg, profil, { ...timeVerdier(t, naa), lenke: timeLenke(env, t.k), kilde }));
+    else {
+      const svar = await registrerSvar(env, id, cfg, mobil, kilde, { t: t.id });
+      bekreftet = await sendTilleggSms(env, id, cfg, "bekreftelse", mobil, smsTekst("bekreftelse", cfg, profil, { ...timeVerdier(t, naa), lenke: timeLenke(env, t.k), kilde, svar }), { fra: svar });
+    }
     // Er timen så snart at påminnelsen ville kommet nesten samtidig, holder bekreftelsen.
     if (!t.bv && s - naa < cfg.paminnelse.timerFor * 3600e3) t.p = naa;
   }
@@ -1675,28 +1684,186 @@ async function kalenderNokkel(env, id) {
 }
 const kalenderFeed = (origin, id, k) => `${origin}/kal/${id}/${k}.ics`;
 
-// Rettelenke for en beskjed fra telefonen: /b/<kode>. Kunden skriver navn og adresse selv når sekretæren hørte feil.
-export const kanRetteSms = (env, cfg) => env.SMS_PA === "ja" && !!(cfg && cfg.live) && !stille();
-const beskjedLenke = (env, k) => `${env.SEKRETAR_URL || SEKRETAR_URL_DEFAULT}/b/${k}`;
+// Retting på SMS (Preben 3.12): etter en samtale får innringeren en SMS med det sekretæren noterte, fra et nummer som
+// kan ta imot SMS (SMS_SVAR_NR). Er noe feil, svarer kunden på SMS-en. /twilio/sms tolker svaret, retter beskjeden eller
+// timen og sender oppdatert informasjon til firmaet (e-post) og kunden (SMS). Gamle /b/-lenker virker fortsatt.
+const svarNr = (env) => brukSveve(env) ? "sveve" : mobilnr(env.SMS_SVAR_NR) || (/^\+\d{8,15}$/.test(String(env.SMS_SVAR_NR || "")) ? String(env.SMS_SVAR_NR) : "");
+export const kanRetteSms = (env, cfg) => env.SMS_PA === "ja" && !!svarNr(env) && !!(cfg && cfg.live) && !stille();
+const SVAR_TTL = 3 * 864e2;
+async function svarNokkel(mobil) { return "rsvar:" + (await sha256("svar|" + mobil)).slice(0, 24); }
+// Husker hvilken beskjed eller time et svar fra dette nummeret gjelder. Nøkkelen er den som faktisk får SMS-en
+// (testnummeret når kunden ikke er live), så Preben kan teste ved å svare selv. Gir svarnummeret, eller "" når det ikke brukes.
+async function registrerSvar(env, id, cfg, mobil, kilde, ref) {
+  if (kilde !== "telefon" || !svarNr(env) || env.SMS_PA !== "ja" || !env.KUNDER) return "";
+  const til = cfg && cfg.live ? mobilnr(mobil) : mobilnr(env.SMS_TEST_NUMMER);
+  if (!til) return "";
+  await env.KUNDER.put(await svarNokkel(til), JSON.stringify({ id, ...ref, sendt: new Date().toISOString(), n: 0 }), { expirationTtl: SVAR_TTL });
+  return svarNr(env);
+}
 async function forberedRettelenke(kx, rad) {
   if (kx.kilde !== "telefon" || kx.prov || !kanRetteSms(kx.env, kx.cfg) || !mobilnr(rad.mobil)) return false;
-  // Én rettelenke per innringer i samme samtale (sim 3.12: to beskjeder gav to like SMS-er).
+  // Én SMS per innringer i samme samtale (sim 3.12: to beskjeder gav to like SMS-er).
   const sperre = `rsms:${kx.id}:${await hashMobil(kx.id, mobilnr(rad.mobil))}`;
   if (kx.rettSendt || (await kx.env.KUNDER.get(sperre))) return false;
   kx.rettSendt = true;
   await kx.env.KUNDER.put(sperre, "1", { expirationTtl: 15 * 60 });
   rad.k = tilfeldig(10);
-  await kx.env.KUNDER.put("bk:" + rad.k, JSON.stringify({ id: kx.id, tid: rad.tid }), { expirationTtl: 30 * 864e2 });
   return true;
 }
 function sendRettelenke(kx, rad, start) {
   const { env, id, profil } = kx;
-  const notert = [rad.navn, rad.adresse].filter(Boolean).join(", ");
-  kx.varsler.push(sendTilleggSms(env, id, kx.cfg, "beskjed", mobilnr(rad.mobil),
-    `Takk for at du ringte ${profil.kortnavn || profil.navn}. ${start}${notert ? ` Vi noterte: ${notert}.` : ""} Stemmer ikke navn eller adresse? Rett her: ${beskjedLenke(env, rad.k)}`)
-    .catch((e) => console.log("rettelenke-sms feilet", e && e.message)));
+  kx.varsler.push((async () => {
+    const fra = await registrerSvar(env, id, kx.cfg, rad.mobil, "telefon", { k: rad.k });
+    if (!fra) return;
+    const ren = (v) => String(v || "").replace(/\s*\(usikker\)/gi, "").trim();
+    const notert = [rad.navn && `Navn: ${ren(rad.navn)}`, rad.adresse && `Adresse: ${ren(rad.adresse)}`, `Gjelder: ${kortSak(radSak(rad))}`].filter(Boolean).join(". ");
+    return sendTilleggSms(env, id, kx.cfg, "beskjed", mobilnr(rad.mobil),
+      `Takk for at du ringte ${profil.kortnavn || profil.navn}. ${start} Vi noterte: ${notert}. Er noe feil? Svar på denne SMS-en med det riktige.`, { fra });
+  })().catch((e) => console.log("rette-sms feilet", e && e.message)));
+}
+// Kort sak til SMS-en: første setning, uten «HASTER:», maks ca. 80 tegn.
+export function kortSak(t) {
+  let s = String(t || "").replace(/^\s*HASTER:\s*/i, "").replace(/\s+/g, " ").trim();
+  s = s.split(/(?<=[.!?])\s(?=\p{Lu})/u)[0].replace(/[.!?\s]+$/, "");
+  if (s.length > 80) s = s.slice(0, 80).replace(/\s+\S*$/, "") + " …";
+  return s;
 }
 const radSak = (rad) => rad.beskjed || [rad.hva, rad.dato ? `${chatDato(rad.dato)} kl. ${rad.klokkeslett}` : ""].filter(Boolean).join(", ");
+// Twilio signerer hver webhook: HMAC-SHA1 av URL + parametre sortert på navn, med auth-token som nøkkel.
+export async function twilioSignatur(token, url, params) {
+  const data = url + Object.keys(params).sort().map((k) => k + params[k]).join("");
+  const nkl = await crypto.subtle.importKey("raw", new TextEncoder().encode(token), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", nkl, new TextEncoder().encode(data)));
+  return btoa(String.fromCharCode(...sig));
+}
+const twiml = (svar) => new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${svar ? `<Message>${esc(svar)}</Message>` : ""}</Response>`, { headers: { "Content-Type": "text/xml; charset=utf-8" } });
+const RETT_SYSTEM = `Du hjelper KI-sekretæren til et norsk firma. Kunden ringte, og fikk en SMS med det sekretæren noterte (navn, adresse og hva det gjelder). Nå har kunden svart på SMS-en.
+Finn ut hva kunden retter. Svar med JSON: {"navn": "", "adresse": "", "gjelder": "", "annet": "", "alt_ok": false}
+- navn: det riktige navnet hvis kunden retter navnet, ellers "". Stor forbokstav.
+- adresse: den riktige adressen hvis kunden retter adressen (gate, husnummer, gjerne postnummer og sted), ellers "".
+- gjelder: kort ny beskrivelse hvis kunden retter hva saken gjelder, ellers "".
+- annet: annen beskjed til firmaet (f.eks. tidspunkt, telefonnummer, ønsker), ellers "".
+- alt_ok: true bare hvis kunden sier at alt stemmer og ikke retter noe.
+Ta bare med det kunden faktisk skriver. Gjett aldri.`;
+async function tolkRetting(env, notert, svar) {
+  const bruker = JSON.stringify({ notert, kundens_svar: svar });
+  try {
+    const r = env.XAI_API_KEY ? await grokJson(env, RETT_SYSTEM, bruker, 0) : env.OPENAI_API_KEY ? await openaiJson(env, RETT_SYSTEM, bruker) : null;
+    if (r && typeof r === "object") return { navn: tekst(r.navn, 80), adresse: tekst(r.adresse, 120), gjelder: tekst(r.gjelder, 300), annet: tekst(r.annet, 500), alt_ok: r.alt_ok === true };
+  } catch (e) { console.log("tolkRetting feilet", e && e.message); }
+  // Uten KI: send hele svaret videre til firmaet som en beskjed.
+  return { navn: "", adresse: "", gjelder: "", annet: tekst(svar, 500), alt_ok: false };
+}
+// Retter skrivemåten mot Kartverket når vi finner adressen sikkert (samme gate og husnummer).
+async function rensAdresse(env, id, profil, adr) {
+  try {
+    const [kommune, naer] = await Promise.all([firmaKommune(profil), hentNaerGater(env, id, profil, { maksMs: 1500 }).catch(() => [])]);
+    const r = await finnAdresse(adr, kommune, naer);
+    const t = r.treff && r.treff[0];
+    if (t && t.finnesNummer && t.likhet >= 0.85) return t.adresse;
+  } catch {}
+  return adr;
+}
+
+// POST /twilio/sms: kunden svarer på SMS-en med det sekretæren noterte. Settes som «A message comes in» på svarnummeret.
+async function smsSvarRute(request, env, ctx, url) {
+  if (request.method !== "POST") return new Response("Bruk POST", { status: 405 });
+  const skjema = await request.formData().catch(() => null);
+  if (!skjema) return new Response("Ugyldig", { status: 400 });
+  const params = Object.fromEntries([...skjema.entries()].map(([k, v]) => [k, String(v)]));
+  if (!env.TWILIO_AUTH_TOKEN) return new Response("Mangler Twilio-nøkkel", { status: 503 });
+  const sig = request.headers.get("X-Twilio-Signature") || "";
+  if (!sig || sig !== (await twilioSignatur(env.TWILIO_AUTH_TOKEN, request.url, params))) return new Response("Feil signatur", { status: 403 });
+  return twiml(await behandleSmsSvar(env, ctx, mobilnr(params.From), tekst(params.Body, 1000)));
+}
+
+// Sveve (norsk SMS-leverandør, Preben 3.12: Twilio har ingen norske numre som tar imot SMS). Rette-SMS-en sendes med
+// reply=true, og svaret kommer hit: POST /sveve/svar?k=<SVEVE_SVAR_KODE> med number, msg og id (satt under API → Innstillinger).
+const brukSveve = (env) => !!(env.SVEVE_USER && env.SVEVE_PASSWD && env.SVEVE_SVAR_KODE);
+const sveveMobil = (v) => { const d = String(v || "").replace(/\D/g, ""); return mobilnr(d.length === 10 && d.startsWith("47") ? "+" + d : d); };
+async function sveveSms(env, til, body, replyId) {
+  const r = await fetch("https://sveve.no/SMS/SendMessage", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8" },
+    body: JSON.stringify({ user: env.SVEVE_USER, passwd: env.SVEVE_PASSWD, to: til.replace(/^\+47/, ""), msg: body, reply: true, ...(replyId ? { reply_id: Number(replyId) } : {}), f: "json" }) });
+  let d = {}; try { d = await r.json(); } catch {}
+  const svar = d.response || {};
+  const ok = r.ok && svar.msgOkCount > 0;
+  return { ok, feil: ok ? "" : `Sveve: ${svar.fatalError || (svar.errors && svar.errors[0] && svar.errors[0].message) || "HTTP " + r.status}`, id: (svar.ids || [])[0] };
+}
+async function sveveSvarRute(request, env, ctx, url) {
+  if (!brukSveve(env) || url.searchParams.get("k") !== env.SVEVE_SVAR_KODE) return new Response("Ikke tillatt", { status: 403 });
+  const p = request.method === "POST" ? Object.fromEntries(((await request.formData().catch(() => null)) || new FormData()).entries()) : Object.fromEntries(url.searchParams);
+  const fra = sveveMobil(p.number), ut = await behandleSmsSvar(env, ctx, fra, tekst(String(p.msg || ""), 1000));
+  if (ut && fra) await sveveSms(env, fra, ut, p.id).catch((e) => console.log("sveve-svar feilet", e && e.message));
+  return new Response("OK");
+}
+
+// Felles for Twilio og Sveve: tolker kundens svar, retter beskjeden/timen, varsler firmaet. Gir teksten kunden skal få tilbake ("" = ingen).
+async function behandleSmsSvar(env, ctx, fra, svar) {
+  if (!fra || !svar) return "";
+  const nokkel = await svarNokkel(fra);
+  const ref = await env.KUNDER.get(nokkel, "json");
+  if (!ref) return ""; // ukjent avsender eller for gammelt: ingen svar (unngår SMS-løkker)
+  const profil = await env.KUNDER.get("kunde:" + ref.id, "json");
+  if (!profil) return "";
+  const firma = profil.kortnavn || profil.navn;
+  const cfg = await hentTillegg(env, ref.id, profil);
+  const ekteTil = cfg.live ? fra : ""; // i testmodus er avsenderen testnummeret
+  if (/^\s*(stopp?|stop)\s*[.!]?\s*$/i.test(svar)) {
+    if (ekteTil) await env.KUNDER.put("stopp:" + ref.id + ":" + (await hashMobil(ref.id, fra)), "1");
+    await env.KUNDER.delete(nokkel);
+    return `Du får ikke flere SMS fra ${firma}.`;
+  }
+  if ((ref.n || 0) >= 5) return ""; // maks fem svar per SMS
+  ref.n = (ref.n || 0) + 1;
+  await env.KUNDER.put(nokkel, JSON.stringify(ref), { expirationTtl: SVAR_TTL });
+
+  // Finn beskjeden (k) eller timen (t) svaret gjelder.
+  let rad = null, lagre = null, sak = "";
+  if (ref.k) {
+    const innboks = (await env.KUNDER.get("chatinnboks:" + ref.id, "json")) || [];
+    rad = innboks.find((x) => x && x.k === ref.k);
+    lagre = () => env.KUNDER.put("chatinnboks:" + ref.id, JSON.stringify(innboks));
+    sak = rad ? radSak(rad) : "";
+  } else if (ref.t) {
+    const timer = (await env.KUNDER.get("timer:" + ref.id, "json")) || [];
+    rad = timer.find((x) => x && x.id === ref.t);
+    lagre = () => env.KUNDER.put("timer:" + ref.id, JSON.stringify(timer));
+    if (rad) { const d = osloDeler(rad.s); sak = `${rad.hva || "Time"} ${dagTekst(rad.s)} kl. ${d.tid}`; }
+  }
+  if (!rad) return "";
+  const r = await tolkRetting(env, { navn: rad.navn || "", adresse: rad.adresse || "", gjelder: sak }, svar);
+  if (r.alt_ok && !r.navn && !r.adresse && !r.gjelder && !r.annet) return `Takk! Da stemmer alt. Hilsen ${firma}.`;
+  if (r.adresse) r.adresse = await rensAdresse(env, ref.id, profil, r.adresse);
+
+  const gml = { navn: rad.navn || "", adresse: rad.adresse || "" };
+  const endret = [];
+  if (r.navn && r.navn !== rad.navn) { rad.navn = r.navn; endret.push(`Navn: ${r.navn}`); }
+  if (r.adresse && r.adresse !== rad.adresse) { rad.adresse = r.adresse; endret.push(`Adresse: ${r.adresse}`); }
+  if (r.gjelder) { rad.rettetSak = r.gjelder; endret.push(`Gjelder: ${r.gjelder}`); }
+  if (r.annet) endret.push(`Beskjed: ${r.annet}`);
+  rad.rettet = new Date().toISOString();
+  rad.smsSvar = [...(rad.smsSvar || []), svar].slice(-5);
+  await lagre();
+
+  const chat = rensChat((await env.KUNDER.get("chat:" + ref.id, "json")) || {});
+  const varsel = varsle(env, `Kunden rettet opplysningene på SMS${rad.navn ? " (" + rad.navn + ")" : ""}`, [
+    `Kunden svarte på SMS-en fra ${firma} etter telefonsamtalen:`, "", `«${svar}»`, "",
+    `Gjelder: ${r.gjelder || sak}`,
+    `Før: ${[gml.navn, gml.adresse].filter(Boolean).join(", ") || "(ingenting)"}`,
+    `Nå: ${[rad.navn, rad.adresse].filter(Boolean).join(", ") || "(ingenting)"}`,
+    r.annet ? `Beskjed fra kunden: ${r.annet}` : null,
+    `Mobil: ${rad.mobil || fra}`, "", "Sendt av KI-sekretæren fra Orvelo.",
+  ].filter((x) => x !== null), chat.varselEpost);
+  if (ctx && ctx.waitUntil) ctx.waitUntil(varsel); else await varsel;
+
+  const ut = endret.length
+    ? `Takk! Vi har oppdatert: ${endret.join(". ")}. ${firma} har fått den nye informasjonen.`
+    : `Takk! Beskjeden er sendt til ${firma}.`;
+  await smsLogg(env, ref.id, { type: "rettet", til: skjult(rad.mobil || fra), tekst: ut, status: ekteTil ? "sendt" : "test" }).catch(() => {});
+  if (ekteTil) await rapportHendelse(env, ref.id, { kanal: "sms", tema: SMS_TEMA.rettet, kategori: "sms-rettet" }).catch(() => {});
+  return ut;
+}
+
 async function beskjedRute(request, env, ctx, url) {
   const k = url.pathname.slice(3).replace(/[^a-z0-9]/g, "").slice(0, 12);
   const rec = k && (await env.KUNDER.get("bk:" + k, "json"));
@@ -2077,7 +2244,7 @@ async function tilleggRute(request, env, ctx, url) {
   return new Response("Ikke funnet", { status: 404 });
 }
 
-const SMS_TEMA = { beskjed: "Rettelenke etter beskjed på telefon", bekreftelse: "Bekreftelse på SMS", paminnelse: "Påminnelse på SMS", sammedag: "Påminnelse samme dag", tapt: "SMS etter tapt anrop", anmeldelse: "Spurt om anmeldelse", venteliste: "Ledig time tilbudt fra ventelisten" };
+const SMS_TEMA = { beskjed: "SMS med det sekretæren noterte", rettet: "Kunden rettet på SMS", bekreftelse: "Bekreftelse på SMS", paminnelse: "Påminnelse på SMS", sammedag: "Påminnelse samme dag", tapt: "SMS etter tapt anrop", anmeldelse: "Spurt om anmeldelse", venteliste: "Ledig time tilbudt fra ventelisten" };
 // Ukesrapporten (egen PR) har loggHendelse(). Finnes den ikke ennå, hopper vi bare over.
 async function rapportHendelse(env, id, h) {
   try { if (typeof loggHendelse === "function") await loggHendelse(env, id, h); } catch (e) { console.log("rapport-logg feilet", e && e.message); }
@@ -3158,7 +3325,7 @@ export function telefonInstruksjoner(profil, direkte, venteliste, fra, smsRett =
 - Navn: spør «Hva er navnet ditt?». Fornavn og etternavn holder. Etternavn blir ofte hørt feil på telefon: be alltid kunden stave etternavnet («Kan du stave etternavnet?»), med mindre det er et svært vanlig navn som Hansen, Olsen, Johansen, Larsen eller Berg. Si så hele navnet slik du har skrevet det og spør «stemmer det?». Gjett aldri navn, nummer eller adresse.
 - Adresse: når kunden har sagt adressen, bruk sjekk_adresse og les opp adressen du får tilbake (gate og husnummer), og spør «stemmer det?». Hørte du ikke sikkert, spør én gang til om gatenavn og husnummer.
 - Spør aldri om det samme mer enn to ganger. ${smsRett
-    ? "Sier kunden nei to ganger til navnet eller adressen, eller er du fortsatt usikker, si «Takk, da skriver jeg det slik. Du får en SMS der du kan rette navn og adresse selv.», skriv det du hørte med «(usikker)» bak, og gå videre. Gjenta det ikke en tredje gang."
+    ? "Sier kunden nei to ganger til navnet eller adressen, eller er du fortsatt usikker, si «Takk, da skriver jeg det slik. Du får en SMS med det jeg noterte. Er noe feil, svarer du bare på den.», skriv det du hørte med «(usikker)» bak, og gå videre. Gjenta det ikke en tredje gang."
     : "Er du fortsatt usikker etter to forsøk, si «Takk, da noterer jeg det slik, så sjekker firmaet det når de ringer deg», skriv det du hørte med «(usikker)» bak, og gå videre."}${befaring ? " Ta med adressen i adresse-feltet når du sender en beskjed." : ""}
 - Bare det kunden ber om: vil kunden bli ringt opp, ha et tilbud eller sier de ikke vil bestille nå, bruk legg_igjen_beskjed, aldri send_timeforesporsel. Book aldri en time eller befaring kunden ikke har bedt om.
 - Noe firmaet ikke gjør: spør kunden om en tjeneste firmaet ikke tilbyr, si det tydelig og vennlig med én setning, og spør om det er noe annet du kan hjelpe med. Book det aldri som en annen tjeneste.${befaring && profil.omraade ? `

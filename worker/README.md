@@ -138,6 +138,17 @@ Slås på per kunde på `/lag` → «4. Tilleggstjenester» → «Booking med ka
 
 Samme sikkerhet som SMS-tilleggene: ingenting sendes før `SMS_PA = ja`, og så lenge «Ekte utsending» er av, går SMS-en til `SMS_TEST_NUMMER`. Bookes det mellom 21 og 08, sendes bekreftelsen kl. 08 av cron-runden (`*/15 * * * *`). Med demokode (prøvemodus) lagres og sendes ingenting. Er mobilnummeret ikke norsk, blir det en vanlig forespørsel som før.
 
+### Retting ved å svare på SMS (etter telefonsamtaler)
+
+Etter en beskjed eller timeforespørsel på telefonen får innringeren en SMS **uten lenke** med det sekretæren noterte (navn, adresse, hva det gjelder) og «Er noe feil? Svar på denne SMS-en med det riktige». Svaret tolkes av KI, beskjeden/timen rettes (adressen sjekkes mot Kartverket), firmaet får e-post med før/nå og kunden får en SMS-kvittering. «STOPP» stopper SMS fra firmaet.
+
+Krever et Twilio-nummer som **kan ta imot SMS** (de norske lokalnumrene +47 55… er bare tale, og bokstav-avsender kan ikke få svar):
+1. Kjøp/aktiver et SMS-nummer i Twilio og sett det som Text `SMS_SVAR_NR` (f.eks. `+47…`) på orvelo-sekretar.
+2. I Twilio → Phone Numbers → nummeret → Messaging → «A message comes in»: Webhook `https://orvelo-sekretar.preben-m-hilleren.workers.dev/twilio/sms`, HTTP POST.
+**Med Sveve (anbefalt, Twilio har ingen norske SMS-numre):** sett secrets `SVEVE_USER`, `SVEVE_PASSWD` (API-passord fra sveve.no → API → API-nøkkel) og `SVEVE_SVAR_KODE` (en lang tilfeldig kode). På sveve.no → API → Innstillinger: svar-URL `https://orvelo-sekretar.preben-m-hilleren.workers.dev/sveve/svar?k=<SVEVE_SVAR_KODE>`, metode POST. Rette-SMS-en sendes da med svarmulighet (avsender blir et 14-sifret nummer). Sveve brukes framfor `SMS_SVAR_NR` når begge er satt.
+
+3. Uten Sveve eller `SMS_SVAR_NR` sendes ingen rette-SMS, og sekretæren sier som før at firmaet sjekker opplysningene når de ringer.
+
 Telefonsekretæren kan bruke samme `leggInnTime(env, id, profil, cfg, {...}, "telefon")` når den går live.
 
 ## Ukesrapport til kundene (`/rapport`)
