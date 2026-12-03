@@ -99,6 +99,14 @@ export function rettMobil(skrevet, fra) {
   for (let i = 0; i < 8; i++) if (d[i] === f[i]) like++;
   return like >= 4 ? fra : skrevet;
 }
+// Sier innringeren et mobilnummer som ligner nummeret de ringer fra (≥4 like sifre), får Gemini vite at det er det
+// samme nummeret i stedet for sifrene lytteren hørte. Ellers leste Petter opp et feilhørt nummer (sim 3.12:
+// «46918234» ble «20 91 82 34»). Lagringen bruker uansett innringerens nummer (rettMobil).
+export function merkInnringerNr(tekst, fra) {
+  const f = String(fra || "").replace(/^\+47/, "");
+  if (!/^\d{8}$/.test(f)) return tekst;
+  return String(tekst).replace(/(?:\+?47[\s.-]*)?\d(?:[\s.-]*\d){7}/g, (m) => rettMobil(m, fra) === fra ? "[samme nummer som de ringer fra]" : m);
+}
 export function normaliserNummer(input) {
   let s = String(input || "").replace(/[\s\-().]/g, "");
   if (s.startsWith("0047")) s = "+47" + s.slice(4);
@@ -1512,7 +1520,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       // Et nytt svar kommer: det forrige er avbrutt eller ferdig, så lyden skal ikke lenger holdes tilbake.
       // (Ellers ble hele neste svar droppet når innringeren avbrøt etter at Gemini var ferdig med replikken.)
       lokalStopp = false; tur = null;
-      tilXai({ clientContent: { turns: [{ role: "user", parts: [{ text: tekst }] }], turnComplete: true } });
+      tilXai({ clientContent: { turns: [{ role: "user", parts: [{ text: merkInnringerNr(tekst, kunde.til) }] }], turnComplete: true } });
     };
     geminiTekst = tekstInn;
     const dek = new TextDecoder();
