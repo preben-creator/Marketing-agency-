@@ -278,6 +278,7 @@ async function hovedFetch(request, env, ctx) {
     }
 
     if (url.pathname === "/twilio/sms" && env.KUNDER) return smsSvarRute(request, env, ctx, url);
+    if (url.pathname === "/sveve/svar" && env.KUNDER) return sveveSvarRute(request, env, ctx, url);
     if (url.pathname.startsWith("/b/") && env.KUNDER) return beskjedRute(request, env, ctx, url);
     if ((url.pathname.startsWith("/t/") || url.pathname.startsWith("/kal/")) && env.KUNDER) {
       return timeRute(request, env, ctx, url);
@@ -1384,13 +1385,13 @@ async function sendTilleggSms(env, id, cfg, type, mottaker, body, { test = false
   const rad = { type, til: skjult(mottaker), tekst: body };
   if (env.SMS_PA !== "ja") return smsLogg(env, id, { ...rad, status: "av", feil: "SMS er ikke slått på (SMS_PA)." }).then(() => ({ status: "av" }));
   if (!til) return smsLogg(env, id, { ...rad, status: "feil", feil: "Mangler SMS_TEST_NUMMER." }).then(() => ({ status: "feil" }));
-  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN) return smsLogg(env, id, { ...rad, status: "feil", feil: "Mangler Twilio-nøkler." }).then(() => ({ status: "feil" }));
+  if (fra !== "sveve" && (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN)) return smsLogg(env, id, { ...rad, status: "feil", feil: "Mangler Twilio-nøkler." }).then(() => ({ status: "feil" }));
   const dag = osloDeler(Date.now()).dato, n = (sendtIDag.get(id + dag) || 0) + 1;
   if (n > tilTall(env.SMS_MAKS_DAG, 1, 5000, 200)) return smsLogg(env, id, { ...rad, status: "feil", feil: "Maks antall SMS i dag er nådd." }).then(() => ({ status: "feil" }));
   sendtIDag.set(id + dag, n); if (sendtIDag.size > 2000) sendtIDag.clear();
 
   // Med fra (svarnummeret) sendes SMS-en bare derfra, så kunden kan svare på den. Bokstav-avsender kan ikke ta imot svar.
-  let r = fra ? await twilioSms(env, til, fra, tekstUt) : cfg.avsender ? await twilioSms(env, til, cfg.avsender, tekstUt) : { ok: false };
+  let r = fra === "sveve" ? await sveveSms(env, til, tekstUt) : fra ? await twilioSms(env, til, fra, tekstUt) : cfg.avsender ? await twilioSms(env, til, cfg.avsender, tekstUt) : { ok: false };
   if (!r.ok && !fra && env.TWILIO_FROM) r = await twilioSms(env, til, env.TWILIO_FROM, tekstUt);
   const status = r.ok ? (ekte ? "sendt" : "test") : "feil";
   await smsLogg(env, id, { ...rad, status, feil: r.feil || "" });
@@ -1686,7 +1687,7 @@ const kalenderFeed = (origin, id, k) => `${origin}/kal/${id}/${k}.ics`;
 // Retting på SMS (Preben 3.12): etter en samtale får innringeren en SMS med det sekretæren noterte, fra et nummer som
 // kan ta imot SMS (SMS_SVAR_NR). Er noe feil, svarer kunden på SMS-en. /twilio/sms tolker svaret, retter beskjeden eller
 // timen og sender oppdatert informasjon til firmaet (e-post) og kunden (SMS). Gamle /b/-lenker virker fortsatt.
-const svarNr = (env) => mobilnr(env.SMS_SVAR_NR) || (/^\+\d{8,15}$/.test(String(env.SMS_SVAR_NR || "")) ? String(env.SMS_SVAR_NR) : "");
+const svarNr = (env) => brukSveve(env) ? "sveve" : mobilnr(env.SMS_SVAR_NR) || (/^\+\d{8,15}$/.test(String(env.SMS_SVAR_NR || "")) ? String(env.SMS_SVAR_NR) : "");
 export const kanRetteSms = (env, cfg) => env.SMS_PA === "ja" && !!svarNr(env) && !!(cfg && cfg.live) && !stille();
 const SVAR_TTL = 3 * 864e2;
 async function svarNokkel(mobil) { return "rsvar:" + (await sha256("svar|" + mobil)).slice(0, 24); }
@@ -1773,22 +1774,46 @@ async function smsSvarRute(request, env, ctx, url) {
   if (!env.TWILIO_AUTH_TOKEN) return new Response("Mangler Twilio-nøkkel", { status: 503 });
   const sig = request.headers.get("X-Twilio-Signature") || "";
   if (!sig || sig !== (await twilioSignatur(env.TWILIO_AUTH_TOKEN, request.url, params))) return new Response("Feil signatur", { status: 403 });
-  const fra = mobilnr(params.From), svar = tekst(params.Body, 1000);
-  if (!fra || !svar) return twiml("");
+  return twiml(await behandleSmsSvar(env, ctx, mobilnr(params.From), tekst(params.Body, 1000)));
+}
+
+// Sveve (norsk SMS-leverandør, Preben 3.12: Twilio har ingen norske numre som tar imot SMS). Rette-SMS-en sendes med
+// reply=true, og svaret kommer hit: POST /sveve/svar?k=<SVEVE_SVAR_KODE> med number, msg og id (satt under API → Innstillinger).
+const brukSveve = (env) => !!(env.SVEVE_USER && env.SVEVE_PASSWD && env.SVEVE_SVAR_KODE);
+const sveveMobil = (v) => { const d = String(v || "").replace(/\D/g, ""); return mobilnr(d.length === 10 && d.startsWith("47") ? "+" + d : d); };
+async function sveveSms(env, til, body, replyId) {
+  const r = await fetch("https://sveve.no/SMS/SendMessage", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8" },
+    body: JSON.stringify({ user: env.SVEVE_USER, passwd: env.SVEVE_PASSWD, to: til.replace(/^\+47/, ""), msg: body, reply: true, ...(replyId ? { reply_id: Number(replyId) } : {}), f: "json" }) });
+  let d = {}; try { d = await r.json(); } catch {}
+  const svar = d.response || {};
+  const ok = r.ok && svar.msgOkCount > 0;
+  return { ok, feil: ok ? "" : `Sveve: ${svar.fatalError || (svar.errors && svar.errors[0] && svar.errors[0].message) || "HTTP " + r.status}`, id: (svar.ids || [])[0] };
+}
+async function sveveSvarRute(request, env, ctx, url) {
+  if (!brukSveve(env) || url.searchParams.get("k") !== env.SVEVE_SVAR_KODE) return new Response("Ikke tillatt", { status: 403 });
+  const p = request.method === "POST" ? Object.fromEntries(((await request.formData().catch(() => null)) || new FormData()).entries()) : Object.fromEntries(url.searchParams);
+  const fra = sveveMobil(p.number), ut = await behandleSmsSvar(env, ctx, fra, tekst(String(p.msg || ""), 1000));
+  if (ut && fra) await sveveSms(env, fra, ut, p.id).catch((e) => console.log("sveve-svar feilet", e && e.message));
+  return new Response("OK");
+}
+
+// Felles for Twilio og Sveve: tolker kundens svar, retter beskjeden/timen, varsler firmaet. Gir teksten kunden skal få tilbake ("" = ingen).
+async function behandleSmsSvar(env, ctx, fra, svar) {
+  if (!fra || !svar) return "";
   const nokkel = await svarNokkel(fra);
   const ref = await env.KUNDER.get(nokkel, "json");
-  if (!ref) return twiml(""); // ukjent avsender eller for gammelt: ingen svar (unngår SMS-løkker)
+  if (!ref) return ""; // ukjent avsender eller for gammelt: ingen svar (unngår SMS-løkker)
   const profil = await env.KUNDER.get("kunde:" + ref.id, "json");
-  if (!profil) return twiml("");
+  if (!profil) return "";
   const firma = profil.kortnavn || profil.navn;
   const cfg = await hentTillegg(env, ref.id, profil);
   const ekteTil = cfg.live ? fra : ""; // i testmodus er avsenderen testnummeret
   if (/^\s*(stopp?|stop)\s*[.!]?\s*$/i.test(svar)) {
     if (ekteTil) await env.KUNDER.put("stopp:" + ref.id + ":" + (await hashMobil(ref.id, fra)), "1");
     await env.KUNDER.delete(nokkel);
-    return twiml(`Du får ikke flere SMS fra ${firma}.`);
+    return `Du får ikke flere SMS fra ${firma}.`;
   }
-  if ((ref.n || 0) >= 5) return twiml(""); // maks fem svar per SMS
+  if ((ref.n || 0) >= 5) return ""; // maks fem svar per SMS
   ref.n = (ref.n || 0) + 1;
   await env.KUNDER.put(nokkel, JSON.stringify(ref), { expirationTtl: SVAR_TTL });
 
@@ -1805,9 +1830,9 @@ async function smsSvarRute(request, env, ctx, url) {
     lagre = () => env.KUNDER.put("timer:" + ref.id, JSON.stringify(timer));
     if (rad) { const d = osloDeler(rad.s); sak = `${rad.hva || "Time"} ${dagTekst(rad.s)} kl. ${d.tid}`; }
   }
-  if (!rad) return twiml("");
+  if (!rad) return "";
   const r = await tolkRetting(env, { navn: rad.navn || "", adresse: rad.adresse || "", gjelder: sak }, svar);
-  if (r.alt_ok && !r.navn && !r.adresse && !r.gjelder && !r.annet) return twiml(`Takk! Da stemmer alt. Hilsen ${firma}.`);
+  if (r.alt_ok && !r.navn && !r.adresse && !r.gjelder && !r.annet) return `Takk! Da stemmer alt. Hilsen ${firma}.`;
   if (r.adresse) r.adresse = await rensAdresse(env, ref.id, profil, r.adresse);
 
   const gml = { navn: rad.navn || "", adresse: rad.adresse || "" };
@@ -1836,7 +1861,7 @@ async function smsSvarRute(request, env, ctx, url) {
     : `Takk! Beskjeden er sendt til ${firma}.`;
   await smsLogg(env, ref.id, { type: "rettet", til: skjult(rad.mobil || fra), tekst: ut, status: ekteTil ? "sendt" : "test" }).catch(() => {});
   if (ekteTil) await rapportHendelse(env, ref.id, { kanal: "sms", tema: SMS_TEMA.rettet, kategori: "sms-rettet" }).catch(() => {});
-  return twiml(ut);
+  return ut;
 }
 
 async function beskjedRute(request, env, ctx, url) {

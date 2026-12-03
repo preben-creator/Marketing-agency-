@@ -85,6 +85,7 @@ globalThis.fetch = async (url, opt = {}) => {
   if (url.includes("api.x.ai/v1/chat/completions") && String(opt.body || "").includes("Kunden ringte, og fikk en SMS"))
     return OrigResponse.json({ choices: [{ message: { content: JSON.stringify({ navn: "Kari Nordmann", adresse: "Solheimslien 47", gjelder: "", annet: "", alt_ok: false }) } }], usage: {} });
   if (url.includes("api.x.ai/v1/chat/completions")) return OrigResponse.json({ choices: [{ message: { role: "assistant", content: '{"tema":"Bestilte dameklipp","kategori":"booking"}' } }], usage: {} });
+  if (url.startsWith("https://sveve.no/SMS/SendMessage")) return OrigResponse.json({ response: { msgOkCount: 1, stdSMSCount: 1, ids: [4242] } });
   if (url.includes("raw.githubusercontent.com")) return new OrigResponse("<html></html>");
   if (url.includes("orvelo-sekretar")) throw new Error("Skal gå via service-bindingen, ikke workers.dev");
   return new OrigResponse("{}", { status: 200, headers: { "Content-Type": "application/json" } });
@@ -277,6 +278,40 @@ await test("Beskjed fra telefonen: kunden får SMS uten lenke, svarer med det ri
   assert.match(telefonInstruksjoner(p, false, false, "+4791234567"), /aldri send_timeforesporsel/);
   assert.equal(kanRetteSms({ SMS_PA: "ja", SMS_SVAR_NR: "+4740000000" }, { live: false }), false, "ikke før kunden er live");
   assert.equal(kanRetteSms({ SMS_PA: "ja" }, { live: true }), false, "ikke uten et nummer som kan ta imot svar");
+});
+await test("Sveve: rette-SMS-en sendes med svarmulighet, og svaret retter beskjeden", async () => {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Oslo" }).format(new Date()));
+  if (h < 8 || h >= 21) { console.log("     (hoppet over: SMS sendes ikke om natten)"); return; }
+  Object.assign(sekEnv, { SMS_PA: "ja", SMS_TEST_NUMMER: "+4790000000", SVEVE_USER: "orvelo", SVEVE_PASSWD: "p", SVEVE_SVAR_KODE: "hemmeligkode" });
+  const forTillegg = await KV.get("tillegg:lia-frisor", "json");
+  await admin("lia-frisor", { ...forTillegg, live: true });
+  try {
+    kall.length = 0;
+    const r = await verktoy("legg_igjen_beskjed", { navn: "Kari Nordman", mobil: "92345678", adresse: "Solheimslia 47", beskjed: "Vil ha tilbud på nytt bad" });
+    await Promise.all(ventPaa.splice(0));
+    assert.ok(!r.feil, JSON.stringify(r));
+    const sms = kall.find((k) => k.url.startsWith("https://sveve.no/SMS/SendMessage"));
+    assert.ok(sms, "SMS sendt via Sveve");
+    const b = JSON.parse(sms.body);
+    assert.equal(b.reply, true, "kunden kan svare"); assert.equal(b.to, "92345678");
+    assert.doesNotMatch(b.msg, /https?:\/\//);
+    const feil = await sek.fetch(new Request("https://sek.example/sveve/svar?k=feil", { method: "POST", body: new URLSearchParams({ number: "4792345678", msg: "x", id: "4242" }) }), sekEnv, ctx);
+    assert.equal(feil.status, 403, "feil kode avvises");
+    kall.length = 0;
+    const ut = await sek.fetch(new Request("https://sek.example/sveve/svar?k=hemmeligkode", { method: "POST",
+      body: new URLSearchParams({ number: "4792345678", msg: "Jeg heter Kari Nordmann og bor i Solheimslien 47", id: "4242" }) }), sekEnv, ctx);
+    await Promise.all(ventPaa.splice(0));
+    assert.equal(ut.status, 200);
+    const kvit = kall.find((k) => k.url.startsWith("https://sveve.no/SMS/SendMessage"));
+    assert.ok(kvit, "kunden får kvittering");
+    const kb = JSON.parse(kvit.body);
+    assert.match(kb.msg, /Vi har oppdatert: Navn: Kari Nordmann\. Adresse: Solheimslien 47, 5056 Bergen/);
+    assert.equal(kb.reply_id, 4242, "samme meldingstråd");
+    assert.ok(kall.some((k) => /rettet opplysningene på SMS/.test(k.body || "")), "firmaet får e-post");
+  } finally {
+    for (const k of ["SMS_PA", "SMS_TEST_NUMMER", "SVEVE_USER", "SVEVE_PASSWD", "SVEVE_SVAR_KODE"]) delete sekEnv[k];
+    await KV.put("tillegg:lia-frisor", JSON.stringify(forTillegg));
+  }
 });
 await test("Hørt nummer som ligner innringerens nummer, blir innringerens nummer; et helt annet nummer beholdes", async () => {
   const { rettMobil } = await import("../worker/sekretar-worker.js");
