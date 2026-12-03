@@ -1678,6 +1678,20 @@ const kalenderFeed = (origin, id, k) => `${origin}/kal/${id}/${k}.ics`;
 // Rettelenke for en beskjed fra telefonen: /b/<kode>. Kunden skriver navn og adresse selv når sekretæren hørte feil.
 export const kanRetteSms = (env, cfg) => env.SMS_PA === "ja" && !!(cfg && cfg.live) && !stille();
 const beskjedLenke = (env, k) => `${env.SEKRETAR_URL || SEKRETAR_URL_DEFAULT}/b/${k}`;
+async function forberedRettelenke(kx, rad) {
+  if (kx.kilde !== "telefon" || kx.prov || !kanRetteSms(kx.env, kx.cfg) || !mobilnr(rad.mobil)) return false;
+  rad.k = tilfeldig(10);
+  await kx.env.KUNDER.put("bk:" + rad.k, JSON.stringify({ id: kx.id, tid: rad.tid }), { expirationTtl: 30 * 864e2 });
+  return true;
+}
+function sendRettelenke(kx, rad, start) {
+  const { env, id, profil } = kx;
+  const notert = [rad.navn, rad.adresse].filter(Boolean).join(", ");
+  kx.varsler.push(sendTilleggSms(env, id, kx.cfg, "beskjed", mobilnr(rad.mobil),
+    `Takk for at du ringte ${profil.kortnavn || profil.navn}. ${start}${notert ? ` Vi noterte: ${notert}.` : ""} Stemmer ikke navn eller adresse? Rett her: ${beskjedLenke(env, rad.k)}`)
+    .catch((e) => console.log("rettelenke-sms feilet", e && e.message)));
+}
+const radSak = (rad) => rad.beskjed || [rad.hva, rad.dato ? `${chatDato(rad.dato)} kl. ${rad.klokkeslett}` : ""].filter(Boolean).join(", ");
 async function beskjedRute(request, env, ctx, url) {
   const k = url.pathname.slice(3).replace(/[^a-z0-9]/g, "").slice(0, 12);
   const rec = k && (await env.KUNDER.get("bk:" + k, "json"));
@@ -1697,7 +1711,7 @@ async function beskjedRute(request, env, ctx, url) {
       const chat = rensChat((await env.KUNDER.get("chat:" + rec.id, "json")) || {});
       const varsel = varsle(env, `Kunden rettet opplysningene i en beskjed (${rad.navn})`, [
         "Kunden har rettet navn eller adresse i beskjeden fra telefonen via lenken i SMS-en:", "",
-        `«${rad.beskjed}»`, "", `Før: ${gml || "(ingenting)"}`, `Nå: ${[rad.navn, rad.adresse].filter(Boolean).join(", ")}`, `Mobil: ${rad.mobil}`, "", "Sendt av KI-sekretæren fra Orvelo."], chat.varselEpost);
+        `«${radSak(rad)}»`, "", `Før: ${gml || "(ingenting)"}`, `Nå: ${[rad.navn, rad.adresse].filter(Boolean).join(", ")}`, `Mobil: ${rad.mobil}`, "", "Sendt av KI-sekretæren fra Orvelo."], chat.varselEpost);
       if (ctx && ctx.waitUntil) ctx.waitUntil(varsel); else await varsel;
     }
     rettet = true;
@@ -1710,7 +1724,7 @@ input{display:block;width:100%;box-sizing:border-box;font:inherit;padding:10px;b
 .btn{display:block;width:100%;font:inherit;font-weight:600;padding:13px 16px;border-radius:12px;border:1px solid #1f7a5c;background:#1f7a5c;color:#fff;cursor:pointer;margin-top:14px}
 .st{font-weight:600;color:#1f7a5c}footer{color:#7a857f;font-size:13px;margin-top:22px}</style></head>
 <body><main><h1>Beskjeden din til ${esc(navn)}</h1>
-<p class="liten">«${esc(rad.beskjed)}»</p>
+<p class="liten">«${esc(radSak(rad))}»</p>
 ${rettet ? `<p class="st">Takk! ${esc(navn)} har fått de riktige opplysningene.</p>` : `<p>Sekretæren kan ha hørt feil i telefonen. Stemmer ikke navn eller adresse, rett det her.</p>`}
 <form method="post"><label>Navn<input name="navn" value="${esc(rad.navn || "")}" maxlength="80" autocomplete="name"></label>
 <label>Adresse<input name="adresse" value="${esc(rad.adresse || "")}" maxlength="120" autocomplete="street-address"></label>
@@ -2981,9 +2995,11 @@ async function chatVerktoy(navn, a, kx) {
         console.log("direkte booking feilet, sender forespørsel", e && e.message);
       }
     }
+    const rettSms = await forberedRettelenke(kx, rad);
     innboks.unshift(rad);
     await env.KUNDER.put("chatinnboks:" + id, JSON.stringify(innboks.slice(0, 300)));
     await chatStat(env, id, "timer");
+    if (rettSms) sendRettelenke(kx, rad, `Vi har fått forespørselen om ${chatDato(iso)} kl. ${t}, og bekrefter tiden.`);
     kx.bookinger.push({ hva: rad.hva, dato: iso, kl: t, navn: rad.navn, mobil: rad.mobil });
     kx.varsler.push(varsle(env, `Ny timeforespørsel fra ${fraKanal}: ${rad.hva}, ${chatDato(iso)} kl. ${t}`, [
       `${profil.navn} har fått en ny forespørsel ${viaKanal}:`, "",
@@ -3027,21 +3043,11 @@ async function chatVerktoy(navn, a, kx) {
       return { feil: "Beskjeden er IKKE sendt ennå. I svaret ditt nå: haster det, gi først det korte sikkerhetsrådet og si hva som skjer videre slik firmaet har beskrevet det. Spør så om navn og mobilnummer" + (profil.type === "befaring" ? " og adressen" : "") + " i samme setning, og send beskjeden når du har dem." };
     if (prov) return { ok: true, prov: true, info: `Beskjeden er registrert. ${sted} tar kontakt.` };
     // Fra telefonen kan navn og adresse være hørt feil: kunden får en SMS med lenke der de retter det selv (Preben 3.12, mot 95 %).
-    const rettSms = kx.kilde === "telefon" && kanRetteSms(env, kx.cfg) && mobilnr(rad.mobil);
-    if (rettSms) {
-      rad.k = tilfeldig(10);
-      await env.KUNDER.put("bk:" + rad.k, JSON.stringify({ id, tid: rad.tid }), { expirationTtl: 30 * 864e2 });
-    }
+    const rettSms = await forberedRettelenke(kx, rad);
     innboks.unshift(rad);
     await env.KUNDER.put("chatinnboks:" + id, JSON.stringify(innboks.slice(0, 300)));
     await chatStat(env, id, "beskjeder");
-    if (rettSms) {
-      const notert = [rad.navn, rad.adresse].filter(Boolean).join(", ");
-      const sms = sendTilleggSms(env, id, kx.cfg, "beskjed", mobilnr(rad.mobil),
-        `Takk for at du ringte ${profil.kortnavn || profil.navn}. Vi tar kontakt.${notert ? ` Vi noterte: ${notert}.` : ""} Stemmer ikke navn eller adresse? Rett her: ${beskjedLenke(env, rad.k)}`)
-        .catch((e) => console.log("beskjed-sms feilet", e && e.message));
-      kx.varsler.push(sms);
-    }
+    if (rettSms) sendRettelenke(kx, rad, "Vi tar kontakt.");
     kx.beskjeder.push({ tekst: rad.beskjed, navn: rad.navn, mobil: rad.mobil });
     const haster = /^\s*haster/i.test(rad.beskjed);
     kx.varsler.push(varsle(env, `${haster ? "HASTER: " : ""}Beskjed fra ${fraKanal}${rad.navn ? " fra " + rad.navn : ""}`, [
