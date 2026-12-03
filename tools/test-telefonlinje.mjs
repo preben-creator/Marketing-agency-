@@ -832,6 +832,11 @@ await test("Adresser nær firmaet: lytteren får gatenavnene, og adressesjekken 
     assert.match(p, /Gatenavn i nærheten: Kokstadvegen, Breiholten\./);
     assert.match(p, /Steder firmaet dekker: Bergen, Sotra\./);
     assert.doesNotMatch(lytteOppsett({}, {}).audio.input.transcription.prompt, /i nærheten/);
+    // OpenAI avviser ledetekster over 1024 tegn, så listene kortes ned (spørsmålet beholdes).
+    const mange = Array.from({ length: 80 }, (_, i) => `Langtgatenavnvegen ${i}`.replace(/\d+/, (d) => "abcdefghij"[d % 10].repeat(3)));
+    const lang = lytteOppsett({}, { lytteord: mange.slice(0, 60), oppsett: { gater: mange, steder: ["Bergen"] } }, "x".repeat(300)).audio.input.transcription.prompt;
+    assert.ok(lang.length <= 1024, `for lang: ${lang.length}`);
+    assert.ok(lang.endsWith("x".repeat(50) + "»"), "spørsmålet kommer med");
   } finally { globalThis.fetch = gammel; }
 });
 await test("Nummer som ligner innringerens blir «[samme nummer som de ringer fra]» før Gemini får teksten", async () => {
