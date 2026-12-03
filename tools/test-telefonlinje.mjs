@@ -424,6 +424,28 @@ await test("Kundens egen linje (OpenAI) spør ikke om stemme", async () => {
   } finally { delete ringEnv.OPENAI_API_KEY; }
 });
 
+await test("Gemini-kvoten brukt opp før første replikk: OpenAI tar over samtalen i stedet for stillhet", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o";
+  try {
+    const r = await twilioInn({ CallSid: "CAres", From: "+4798765401", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; kall.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAres", streamSid: "MZr", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const g = geminiWs[0];
+    assert.ok(g, "Gemini først");
+    for (const f of g.l.close || []) f({ code: 1011, reason: "You exceeded your current quota" });
+    await vent(30);
+    const ai = kall.filter((k) => k.url.startsWith("https://api.openai.com/v1/realtime?model="));
+    assert.equal(ai.length, 1, "kobler til OpenAI-stemmen");
+    const okt = openaiWs[openaiWs.length - 1];
+    assert.ok(okt.ut.some((m) => m.type === "session.update"), "OpenAI-økten settes opp");
+    assert.ok(okt.ut.some((m) => m.type === "response.create" && /God dag/.test(m.response.instructions)), "hilsenen sies av OpenAI");
+    assert.ok(!tlf.lukket, "telefonen er ikke lagt på");
+    tlf.close();
+  } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; }
+});
 await test("Demo (Gemini): Petter er Puck, sier «god dag», og Eva (Leda) tar over i en ny økt", async () => {
   ringEnv.GEMINI_API_KEY = "g"; ringEnv.GEMINI_STEMME = "Aoede"; // gammel verdi fra Ada-tiden skal ikke gjøre Petter til kvinne
   try {
