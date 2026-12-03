@@ -768,13 +768,20 @@ await test("Demo (Gemini) med norsk lytting: OpenAI skriver ned talen, Gemini f�
     petter.emit({ serverContent: { outputTranscription: { text: "God dag! Vil du ha en mannlig eller kvinnelig sekretær?" } } });
     petter.emit({ serverContent: { turnComplete: true } });
     await vent(10);
+    // Et kort «ja» mens Petter snakker kutter ham ikke (Preben 3.12: «ja flott» kuttet adressespørsmålet).
     lytter.emit({ type: "input_audio_buffer.speech_started" });
-    await vent(5);
-    assert.ok(tlf.ut.some((m) => m.event === "clear" && m.streamSid === "MZL"), "stopper Petter når innringeren snakker");
+    lytter.emit({ type: "input_audio_buffer.speech_stopped" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Ja." });
+    await vent(10);
+    assert.ok(!tlf.ut.some((m) => m.event === "clear" && m.streamSid === "MZL"), "«ja» stopper ikke Petter");
+    assert.ok(!petter.ut.some((m) => m.clientContent && /^Ja\.$/.test(m.clientContent.turns[0].parts[0].text)), "«ja» sendes ikke til Gemini mens han snakker");
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
     lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Mannlig er fint. Jeg ringer fra Rørlegger Jensen." });
     await vent(10);
+    assert.ok(tlf.ut.some((m) => m.event === "clear" && m.streamSid === "MZL"), "stopper Petter når innringeren sier noe ekte");
+    assert.ok(petter.ut.some((m) => m.clientContent && m.clientContent.turns[0].parts[0].text.startsWith("(Kunden snakket mens du snakket")), "Gemini får vite at kunden ikke hørte slutten");
     const tekst = petter.ut.filter((m) => m.clientContent).map((m) => m.clientContent.turns[0].parts[0].text);
-    assert.ok(tekst.includes("Mannlig er fint. Jeg ringer fra Rørlegger Jensen."), "Gemini får teksten");
+    assert.ok(tekst.some((x) => x.endsWith("Mannlig er fint. Jeg ringer fra Rørlegger Jensen.")), "Gemini får teksten");
     assert.equal(geminiWs.length, 1, "bytter ikke til Eva");
     // Teksting feilet for én replikk: Petter ber dem si det igjen i stedet for å bli stille.
     lytter.emit({ type: "conversation.item.input_audio_transcription.failed", error: { message: "x" } });
@@ -1078,6 +1085,7 @@ await test("ElevenLabs v4: innringeren avbryter, og resten av replikken spilles 
     petter.emit({ serverContent: { turnComplete: true } });
     await vent(10);
     lytter.emit({ type: "input_audio_buffer.speech_started" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Nei, vent litt." });
     await vent(5);
     slipp(); elHold = null;
     await vent(20);
@@ -1117,6 +1125,7 @@ await test("ElevenLabs flash (standard, WebSocket): teksten strømmes, lyden spi
     assert.ok(el.ut.some((m) => m.text === "Håsteinsgata " && m.flush), "resten sendes når replikken er ferdig");
     assert.ok(el.ut.some((m) => m.text === ""), "replikken avsluttes hos ElevenLabs");
     lytter.emit({ type: "input_audio_buffer.speech_started" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Nei, vent litt." });
     await vent(5);
     const for_ = tlf.ut.filter((m) => m.event === "media").length;
     el.emit({ audio: "BBBB" });

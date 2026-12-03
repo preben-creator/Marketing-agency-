@@ -650,6 +650,13 @@ export function lagMerkefilter() {
     return ut;
   };
 }
+// Sies til modellen foran kundens tekst når Petter ble avbrutt, så han gjentar et spørsmål kunden ikke hørte ferdig.
+// Korte kvitteringer som ikke skal stoppe Petter midt i en setning.
+export function erKvittering(t) {
+  const r = String(t || "").toLowerCase().replace(/[.,!?…]/g, " ").replace(/\s+/g, " ").trim();
+  return /^((ja|jo|jada|ja da|javel|ja vel|mm+|mhm|hm+|ok|okei|okay|flott|fint|bra|supert|greit|takk|hallo|hei|ja ja)( |$))+$/.test(r + " ") && r.split(" ").length <= 3;
+}
+export const KUTTET_HINT = "(Kunden snakket mens du snakket, så de hørte ikke slutten av det du sa. Var det et spørsmål, still det kort igjen hvis kunden ikke svarte på det.) ";
 export function avbrytLyd(b64, niva = 900) {
   const b = atob(b64);
   if (!b.length) return { tale: false, ms: 0 };
@@ -919,8 +926,14 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   // fra kunden mens Petter snakker, tømmer vi køen selv med en gang.
   const avbrytNiva = Number(env.AVBRYT_NIVA) || 900;
   const avbrytMs = Number(env.AVBRYT_MS) || 160;
+  // Med norsk lytting vet vi hva kunden sa: et kort «ja», «mm» eller «ja flott» mens Petter snakker skal ikke kutte
+  // spørsmålet (Preben 3.12: «Hvilken adresse gjelder det?» ble kuttet av «ja flott», og han sa «fikk ikke tak i adressen»).
+  // Da stopper vi på teksten (alt annet enn en kvittering), eller når kunden har snakket lenge.
+  const langTaleMs = Number(env.AVBRYT_LANG_MS) || 700;
+  let langTale = null;
   let taleMs = 0;
   let lokalStopp = false; // vi stoppet lyden selv: dropp resten av dette svaret
+  let kuttet = false; // Petter ble avbrutt: kunden hørte ikke slutten (sies til modellen sammen med neste kundetekst)
   // Hilsenen («… mannlig eller kvinnelig sekretær?») kan ikke avbrytes. Folk sier gjerne «hallo?» når de blir koblet
   // til, og da ble hilsenen kuttet før spørsmålet kom (Preben 2.12). Vernet slipper når første replikk er ferdig spilt.
   let forsteTurFerdig = false, hilsenVern = env.HILSEN_VERN !== "av";
@@ -929,14 +942,22 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     if (hilsenVern && forsteTurFerdig && !elOpptatt() && Date.now() >= lydSlutt) hilsenVern = false;
     return hilsenVern;
   };
+  const snakker = () => !avslutter && !vernHilsen() && (Date.now() < lydSlutt || elOpptatt());
+  const stoppPetter = () => {
+    clearTimeout(langTale);
+    if (!snakker()) return;
+    lokalStopp = true; avbrutt = true; kuttet = true;
+    stoppLyd();
+  };
   const sjekkAvbryt = (payload) => {
     if (avslutter || Date.now() >= lydSlutt || vernHilsen()) { taleMs = 0; return; }
     const ms = avbrytLyd(payload, avbrytNiva);
     taleMs = ms.tale ? taleMs + ms.ms : Math.max(0, taleMs - ms.ms);
-    if (taleMs >= avbrytMs) {
+    if (taleMs >= (lytterKlar ? langTaleMs : avbrytMs)) {
       taleMs = 0;
       lokalStopp = true;
       avbrutt = true;
+      kuttet = true;
       stoppLyd();
     }
   };
@@ -1139,9 +1160,12 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           // Innringeren begynner å snakke: stopp Petter med en gang (resten av svaret droppes).
           sisteAktivitet = Date.now();
           spurtOmTilstede = false;
-          if (env.AVBRYT !== "av" && !vernHilsen() && (Date.now() < lydSlutt || elOpptatt())) { lokalStopp = true; avbrutt = true; stoppLyd(); }
+          // Ikke stopp på hvert «ja» og «mm»: vent på teksten, eller stopp hvis kunden snakker lenge.
+          clearTimeout(langTale);
+          if (env.AVBRYT !== "av" && snakker()) langTale = setTimeout(stoppPetter, langTaleMs);
           return;
         }
+        if (e.type === "input_audio_buffer.speech_stopped") { clearTimeout(langTale); return; }
         if (e.type === "input_audio_buffer.committed") {
           if (taleStart >= 0 && e.item_id) {
             svarLyd.set(e.item_id, lydBiter.slice(taleStart - lydForste));
@@ -1165,6 +1189,11 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
               } catch (err) { console.log("Scribe feilet, bruker OpenAI", err && err.message); }
             }
             if (!/[\p{L}\d]/u.test(t)) return;
+            if (snakker()) {
+              // Kunden sa noe mens Petter snakket. En kvittering («ja», «mm», «hallo?») lar vi passere uten å kutte ham.
+              if (erKvittering(t)) { logg.push(`[${tid()}] Kunde (mens Petter snakket): ${t}`); return; }
+              if (env.AVBRYT !== "av") stoppPetter();
+            }
             if (geminiTekst && geminiKlar) geminiTekst(t); else tekstVent.push(t);
           });
           return;
@@ -1550,7 +1579,8 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       // Et nytt svar kommer: det forrige er avbrutt eller ferdig, så lyden skal ikke lenger holdes tilbake.
       // (Ellers ble hele neste svar droppet når innringeren avbrøt etter at Gemini var ferdig med replikken.)
       lokalStopp = false; tur = null;
-      tilXai({ clientContent: { turns: [{ role: "user", parts: [{ text: merkInnringerNr(tekst, kunde.til) }] }], turnComplete: true } });
+      const hint = kuttet ? KUTTET_HINT : ""; kuttet = false;
+      tilXai({ clientContent: { turns: [{ role: "user", parts: [{ text: hint + merkInnringerNr(tekst, kunde.til) }] }], turnComplete: true } });
     };
     geminiTekst = tekstInn;
     const dek = new TextDecoder();
@@ -1587,7 +1617,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           lokalStopp = false;
           sisteAktivitet = Date.now();
           spurtOmTilstede = false;
-          if (Date.now() < lydSlutt || elOpptatt()) avbrutt = true;
+          if (Date.now() < lydSlutt || elOpptatt()) { avbrutt = true; kuttet = true; }
           stoppLyd();
           tur = null;
           loggAda();
