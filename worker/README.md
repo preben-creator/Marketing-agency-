@@ -293,3 +293,9 @@ Før salg og etter hver endring i instruksjonene: kjør testene mot ekte Grok:
 **Agent-revisor** (fanen på `/drift`). Leser alle samtalene (ikke agentkall og prøver) til én kunde for en uke, gir karakter, funn og forslag. Forslag til «dette bør sekretæren vite» og åpningstidsteksten kan brukes med ett trykk (må ikke ha `[fyll inn]`; forrige versjon lagres i `historikk:`). Kjører av seg selv hver mandag for de 8 kundene med flest samtaler (minst 3), og står i kvalitets-e-posten. KV `revisjon:<id>:<uke>` slettes etter 30 dager.
 
 Test: `XAI_API_KEY=... node tools/test-nye-agenter.mjs` (Twilio, Google, Fiken og Brønnøysund er etterlignet; Grok er ekte).
+
+### Sveve-svar via Vercel (3.12.2026)
+Cloudflare blokkerer Sveve-serveren (5.249.254.153) direkte på workers.dev (403 «block»). Sveve sender derfor svar til
+mellomleddet `vercel-sveve/` (Vercel-prosjekt «orvelo-sveve»), som sender alt uendret videre til `/sveve/svar`.
+Sveve → API → Innstillinger → Videresend svar: GET `https://orvelo-sveve.vercel.app/api/sveve?k=<SVEVE_SVAR_KODE>`.
+
