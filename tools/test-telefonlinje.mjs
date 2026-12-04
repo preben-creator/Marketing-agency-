@@ -62,6 +62,11 @@ globalThis.fetch = async (url, opt = {}) => {
     if (q.get("adressenavn") === "Solheimslien" && q.get("nummer") === "47") return new OrigResponse(JSON.stringify({ adresser: [rad("Solheimslien", 47)] }));
     return new OrigResponse(JSON.stringify({ adresser: [] }));
   }
+  if (url.includes("ssb.no/_/service/mimir/nameSearch")) {
+    const q = new URL(url).searchParams.get("name").toUpperCase();
+    const tall = { "ØDEGÅRD": 4230, ODEGARD: 11, "ÅSE": 9000, HANSEN: 50000 }[q];
+    return new OrigResponse(JSON.stringify({ response: { docs: tall ? [{ name: q, count: tall, type: "family" }] : [] } }));
+  }
   if (url.includes("api.elevenlabs.io/v1/speech-to-text")) {
     const f = opt.body; elSok.push({ stt: f.get("model_id"), fil: f.get("file") });
     return new OrigResponse(JSON.stringify({ text: "Åse Mjeldheim." }));
@@ -170,7 +175,7 @@ await test("Petter svarer som kundens sekretær (instruksjoner, verktøy, hilsen
   assert.doesNotMatch(okt.instructions, /912 34 567/, "nummeret leses ikke opp (modellen leste sifrene feil)");
   assert.doesNotMatch(okt.instructions, /Orvelos demonummer|finn_firma/);
   const navn = okt.tools.map((t) => t.name);
-  assert.deepEqual(navn.sort(), ["finn_ledige_tider", "legg_igjen_beskjed", "legg_paa", "send_timeforesporsel", "sjekk_adresse"]);
+  assert.deepEqual(navn.sort(), ["finn_ledige_tider", "legg_igjen_beskjed", "legg_paa", "send_timeforesporsel", "sjekk_adresse", "sjekk_navn"]);
   assert.ok(okt.tools.every((t) => t.type === "function" && t.parameters), "verktøyene har realtime-formatet");
   const hei = xaiWs.ut.find((m) => m.item?.type === "force_message").item.content[0].text;
   assert.match(hei, /^Lia Frisør, god dag!/);
@@ -333,6 +338,20 @@ await test("sjekk_adresse finner den nærmeste ekte adressen i Kartverkets regis
   const r = await verktoy("sjekk_adresse", { adresse: "Solheimstien 47, Løvstakken" });
   assert.equal(r.beste, "Solheimslien 47, 5056 Bergen", JSON.stringify(r));
   assert.match(r.info, /stemmer det/);
+});
+await test("sjekk_navn finner æ, ø og å som lyttingen mistet (SSBs navnestatistikk)", async () => {
+  const r = await verktoy("sjekk_navn", { navn: "Ase Odegard" });
+  assert.equal(r.navn, "Åse Ødegård", JSON.stringify(r));
+  assert.ok(r.endret);
+  assert.match(r.info, /med Å og Ø, stemmer det/);
+  const v = await verktoy("sjekk_navn", { navn: "Kari Hansen" });
+  assert.equal(v.navn, "Kari Hansen");
+  assert.ok(!v.endret);
+  const { navneVarianter } = await import("../worker/sekretar-worker.js");
+  assert.ok(navneVarianter("odegard", 2, 16).includes("ødegård"));
+  assert.ok(navneVarianter("aasen", 2, 16).includes("åsen"));
+  assert.ok(navneVarianter("Ødegard", 1).includes("ødegård"));
+  assert.deepEqual(navneVarianter("Hansen-2"), []);
 });
 await test("Ukjent verktøy kjøres ikke", async () => {
   const r = await verktoy("finn_firma", { navn: "Annen kunde" });

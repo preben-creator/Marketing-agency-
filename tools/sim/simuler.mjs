@@ -11,8 +11,10 @@
 //   export OPENAI_API_KEY=... GEMINI_API_KEY=... ELEVENLABS_API_KEY=... NODE_USE_ENV_PROXY=1
 //   node tools/sim/simuler.mjs lag                         lager profiler.json og personer.json (10 bransjer × 5 innringere)
 //   node tools/sim/simuler.mjs kjor <utmappe> [stemme=el,gemini] [parallelt=5] [bare=id1,id2]
+//   node tools/sim/simuler.mjs kjor <utmappe> stemme=tekst [parallelt=10] [bare=...]   billig tekstsimulering, uten lyd (se tekstSamtale)
 //   node tools/sim/simuler.mjs rapport <utmappe>           samler alt i <utmappe>/rapport.md
-// Én samtale koster omtrent en krone (Gemini, OpenAI-tale og -lytting, ElevenLabs og dommeren).
+// Én samtale med lyd koster flere kroner (Gemini Live, OpenAI-tale og -lytting, tre dommere). Hold deg til 20 samtaler og spør
+// Preben før større runder. Tekstsimuleringen koster rundt en tidel og passer for regelendringer som ikke gjelder lyden.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -185,6 +187,90 @@ async function naerAdresse(naer, person, fetchFn) {
   return null;
 }
 
+// ---------- tekstsimulering (stemme=tekst) ----------
+// Samme sekretær (instruksjoner, språkregel, verktøy, booking, beskjed, SMS) som på telefonen, men uten lyd: Petter er en
+// Gemini-tekstmodell, og innringeren skriver. Et «telefonøre» (gpt-4.1-mini) gjør innringerens ord om til det
+// telefonlyttingen sannsynligvis hørte, med feilhørte navn og adresser som i lydsimuleringene. Koster omtrent en tidel.
+// Tester ikke stemme, uttale, svartid eller avbrudd: det gjør lydsimuleringen (stemme=gemini).
+async function geminiTekst(system, tools, contents) {
+  return forsok(async () => {
+    const modell = process.env.SIM_TEKSTMODELL || "gemini-flash-latest";
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
+      method: "POST", signal: AbortSignal.timeout(60000),
+      headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, ...(tools.length ? { tools } : {}), generationConfig: { temperature: 0.7 } }),
+    });
+    if (!r.ok) throw new Error(`gemini ${r.status} ${(await r.text()).slice(0, 300)}`);
+    const c = (await r.json()).candidates?.[0]?.content;
+    if (!c || !c.parts) throw new Error("gemini: tomt svar");
+    return { role: "model", parts: c.parts };
+  });
+}
+export const ORE_SYSTEM = "Du simulerer norsk automatisk talegjenkjenning (som gpt-4o-transcribe) på en mobiltelefonlinje (8 kHz). " +
+  "Du får det innringeren faktisk sa, og hvordan de snakker. Skriv det lyttingen sannsynligvis skrev ned. Typiske feil: sjeldne etternavn, " +
+  "gatenavn og stedsnavn blir til vanligere ord eller lignende navn (Solheimslien → Solheimsli, Løvstakken → Loddefjord, Hilleren → Hilden), " +
+  "æ/ø/å blir borte eller feil, et siffer i et nummer eller husnummer kan bli feil, og ord kan falle bort når stemmen er lav, utydelig eller det er støy. " +
+  "Vanlige ord blir nesten alltid riktige. Med tydelig tale uten støy er det som regel helt riktig; jo utydeligere, lavere og mer støy, jo flere feil. " +
+  "Staver innringeren et navn bokstav for bokstav, blir det oftere riktig. Svar med JSON: {\"hort\": \"teksten\"}.";
+async function ore(tekst, person) {
+  if (process.env.SIM_ORE === "av") return tekst;
+  const r = await chat("gpt-4.1-mini", ORE_SYSTEM, JSON.stringify({ sa: tekst, dialekt: person.dialekt, tydelighet: person.tydelighet, styrke: person.styrke, stoy: person.stoy }), true, 0.7)
+    .catch(() => ({ hort: tekst }));
+  return String(r.hort || tekst).slice(0, 400);
+}
+async function tekstSamtale({ ring, env, kid, fra, person, system, logg }) {
+  const t0 = Date.now();
+  const kunde = { linje: kid, til: fra, inn: true };
+  kunde.oppsett = await ring.tilSekretar(env, "/telefon/oppsett", { kunde: kid, fra });
+  const s = ring.sesjon(env, kunde);
+  const instruks = s.instructions + "\n\n" + ring.SPRAK_REGEL;
+  const tools = ring.geminiVerktoy(s.tools);
+  const innhold = [{ role: "user", parts: [{ text: "(Telefonen ringer, og kunden tar den. Start samtalen.)" }] }];
+  const turer = [], historikk = [], utskrift = [], linje = { bookinger: [], beskjeder: [], verktoy: [] };
+  let petter = kunde.oppsett.forste, laPa = false, kundeFerdig = false;
+  innhold.push({ role: "model", parts: [{ text: petter }] });
+  for (let tur = 0; tur < 18 && !laPa; tur++) {
+    utskrift.push(["ai", petter]); logg.push(`[sim] Petter: ${petter}`);
+    if (kundeFerdig) { turer.push({ petterHort: petter }); break; }
+    historikk.push({ role: "user", content: `Sekretæren: ${petter || "(sa ingenting)"}` });
+    const svar = await chat("gpt-4.1-mini", system, historikk, true, 0.8).catch(() => ({ si: "Hallo?", ferdig: false }));
+    const tekst = String(svar.si || "Hallo?").slice(0, 400);
+    historikk.push({ role: "assistant", content: JSON.stringify({ si: tekst, ferdig: !!svar.ferdig }) });
+    const hort = await ore(tekst, person);
+    turer.push({ petterHort: petter, kunde: tekst, ...(hort !== tekst ? { sekretarenHorte: hort } : {}) });
+    utskrift.push(["kunde", hort]); logg.push(`[sim] Kunde: ${hort}`);
+    if (svar.ferdig) kundeFerdig = true;
+    innhold.push({ role: "user", parts: [{ text: ring.merkInnringerNr(hort, fra) }] });
+    petter = "";
+    for (let k = 0; k < 5; k++) {
+      const c = await geminiTekst(instruks, tools, innhold);
+      innhold.push(c);
+      petter += c.parts.filter((p) => p.text && !p.thought).map((p) => p.text).join(" ").trim() + " ";
+      const kall = c.parts.filter((p) => p.functionCall).map((p) => p.functionCall);
+      if (!kall.length) break;
+      const svarDeler = [];
+      for (const f of kall) {
+        let res;
+        if (f.name === "legg_paa") { laPa = true; res = { ok: true }; }
+        else {
+          const d = await ring.tilSekretar(env, "/telefon/verktoy", { kunde: kid, fra, navn: f.name, args: f.args || {} }).catch((e) => ({ res: { feil: e.message } }));
+          res = d.res || { feil: "Ingen svar." };
+          linje.bookinger.push(...(d.bookinger || [])); linje.beskjeder.push(...(d.beskjeder || []));
+          linje.verktoy.push({ tur, navn: f.name, args: f.args || {}, res });
+        }
+        svarDeler.push({ functionResponse: { name: f.name, response: res && typeof res === "object" && !Array.isArray(res) ? res : { svar: res } } });
+      }
+      innhold.push({ role: "user", parts: svarDeler });
+      if (laPa) break;
+    }
+    petter = petter.replace(/\s+/g, " ").trim();
+  }
+  if (petter && (laPa || utskrift[utskrift.length - 1]?.[1] !== petter)) { utskrift.push(["ai", petter]); if (!turer.length || turer[turer.length - 1].kunde) turer.push({ petterHort: petter }); }
+  await ring.tilSekretar(env, "/telefon/slutt", { kunde: kid, fra, start: new Date(t0).toISOString(), sek: Math.round((Date.now() - t0) / 1000),
+    utskrift: utskrift.map(([h, t]) => [h, String(t).replace(/\+?\d[\d ]{7,}/g, "[nummer]")]), ...linje }).catch((e) => logg.push("telefon-slutt feilet " + e.message));
+  return { turer, kundeFerdig, laPa };
+}
+
 async function enSamtale(personId, oppsett, ut) {
   const WebSocket = (await import(path.join(ROT, "node_modules/ws/index.js"))).default;
   const { HttpsProxyAgent } = await import(path.join(ROT, "node_modules/https-proxy-agent/dist/index.js"));
@@ -202,6 +288,14 @@ async function enSamtale(personId, oppsett, ut) {
       return { webSocket: ws, status: 101 };
     }
     if (/api\.openai\.com|generativelanguage|api\.elevenlabs\.io|ws\.geonorge\.no/.test(String(url))) return ekteFetch(url, opt); // Kartverket: ekte adresseoppslag (sim50h hadde det stengt)
+    // SSBs navnesøk (sjekk_navn): containeren når ikke ssb.no. Navnene i personer.json finnes (mange bærere), alt annet ikke,
+    // omtrent som i ekte SSB-tall (Ødegård 4230, Odegard 11). SIM_SSB=ekte bruker ekte SSB.
+    if (/ssb\.no\/_\/service\/mimir\/nameSearch/.test(String(url)) && process.env.SIM_SSB !== "ekte") {
+      const q = new URL(String(url)).searchParams.get("name").toUpperCase();
+      const kjente = new Set(lesJson(path.join(HER, "personer.json")).flatMap((p) => String(p.navn).toUpperCase().split(/\s+/)));
+      return new Response(JSON.stringify({ response: { docs: kjente.has(q) ? [{ name: q, count: 3000, type: "family" }] : [] } }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (/ssb\.no/.test(String(url))) return ekteFetch(url, opt);
     stoppet.push(String(url).slice(0, 90));
     return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
   };
@@ -270,60 +364,6 @@ async function enSamtale(personId, oppsett, ut) {
     ...Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(GEMINI_|VAD_|DYTT_|ELEVENLABS_|LYTT|HILSEN_|AVBRYT)/.test(k))) };
   if (oppsett === "gemini") env.STEMME_MOTOR = "gemini";
 
-  const t0 = Date.now(), pos = () => Math.floor((Date.now() - t0) * 8);
-  const MAKS = 8000 * 360;
-  const sporAda = new Int16Array(MAKS), sporInn = new Int16Array(MAKS);
-  const skriv = (spor, bytes, fra) => { for (let i = 0; i < bytes.length && fra + i < MAKS; i++) spor[fra + i] = ULAW[bytes[i]]; };
-  let adaPos = 0, sisteAda = 0, lukket = false, klarer = 0;
-  const lydStart = [];
-  const lytt = {};
-  const tlf = {
-    addEventListener: (t, f) => { (lytt[t] ||= []).push(f); },
-    send: (s) => {
-      const e = JSON.parse(s);
-      if (e.event === "media") {
-        const b = Buffer.from(e.media.payload, "base64");
-        if (!sisteAda || Date.now() - sisteAda > 1500) lydStart.push(Date.now());
-        adaPos = Math.max(adaPos, pos()); skriv(sporAda, b, adaPos); adaPos += b.length; sisteAda = Date.now();
-      } else if (e.event === "clear") { sporAda.fill(0, pos(), adaPos); adaPos = pos(); klarer++; }
-    },
-    close: () => { lukket = true; },
-  };
-  const emit = (o) => (lytt.message || []).forEach((f) => f({ data: JSON.stringify(o) }));
-  const cid = "CAsim" + crypto.randomBytes(4).toString("hex"), fra = "+47" + person.mobil, ts = String(Date.now());
-  const sig = crypto.createHmac("sha256", "test").update(`inn|${cid}|${fra}|${ts}|${kid}`).digest("hex");
-  ring.koblSamtale(env, tlf, { modus: "inn", cid, fra, ts, sig, kunde: kid }).catch((e) => logg.push("koblSamtale feilet: " + e.message));
-  await vent(200);
-  emit({ event: "start", start: { callSid: cid, streamSid: "MZsim", customParameters: { modus: "inn", cid, fra, ts, sig, kunde: kid } } });
-
-  // Telefonlinjen: 20 ms biter. Innringerens lyd når det er hans tur, ellers stillhet med støy.
-  let ko = Buffer.alloc(0), fro = 777;
-  const tilf = () => { fro = (fro * 1103515245 + 12345) & 0x7fffffff; return fro / 0x7fffffff - 0.5; };
-  const takt = setInterval(() => {
-    let bit = ko.subarray(0, 160); ko = ko.subarray(160);
-    if (bit.length < 160) {
-      const stille = Buffer.alloc(160 - bit.length);
-      for (let i = 0; i < stille.length; i++) stille[i] = tilUlaw(Math.round(tilf() * person.stoyNiva * 3.4));
-      bit = Buffer.concat([bit, stille]);
-    }
-    skriv(sporInn, bit, pos()); emit({ event: "media", media: { track: "inbound", payload: bit.toString("base64") } });
-  }, 20);
-
-  const gain = Math.pow(10, person.styrkeDb / 20);
-  const instruks = `${person.dialektInstruks} ${person.tydelighetInstruks} Du er en kunde som ringer et firma i telefonen.`;
-  const si = async (tekst) => {
-    const pcm = await opplesing(tekst, person.stemme, instruks);
-    const st = {}, deler = [];
-    for (let i = 0; i < pcm.length; i += 9600) deler.push(Buffer.from(ring.pcm24kTilUlaw(pcm.subarray(i, i + 9600).toString("base64"), st), "base64"));
-    const u = Buffer.concat(deler);
-    for (let i = 0; i < u.length; i++) u[i] = tilUlaw(Math.round(ULAW[u[i]] * gain + tilf() * person.stoyNiva * 3.4));
-    ko = Buffer.concat([ko, u]);
-    const ferdig = Date.now() + u.length / 8;
-    await vent(u.length / 8);
-    return ferdig;
-  };
-  const petterFerdig = () => sisteAda && Date.now() - sisteAda > 1100 && adaPos <= pos();
-
   const system = `Du er ${person.navn}, en kunde som ringer ${profil.navn} (${profil.bransje}). Du snakker med firmaets telefonsekretær.\n` +
     `Saken din: ${person.sak}\nNår det passer: ${person.tid}\nMobilnummeret ditt: ${person.mobil} (du ringer fra dette nummeret)\nAdressen din: ${person.adresse}\n` +
     `Scenario: ${person.scenario}: ${person.scenarioTekst}${person.feil ? `\nFeil du sier først: ${person.feil}` : ""}\n\n` +
@@ -331,54 +371,113 @@ async function enSamtale(personId, oppsett, ut) {
     `Svar på det sekretæren faktisk sa (du hører det gjennom telefonen, så det kan være feilhørt). Forstår du ikke, eller blir det stille, reager som et menneske («Hallo?», «Hva sa du?»). ` +
     `Sier sekretæren noe feil om deg (navn, nummer, adresse), rett det. Når saken er ordnet eller du gir opp, si ha det. ` +
     `Svar med JSON: {"si": "det du sier", "ferdig": true hvis du har sagt ha det og er ferdig}.`;
-  const historikk = [];
-  const turer = [];
-  let kundeFerdig = false, sisteSlutt = Date.now(), stilleTeller = 0;
-  if (person.sierHallo) { await vent(400); sisteSlutt = await si("Hallo?"); turer.push({ kunde: "Hallo? (mens hilsenen starter)" }); }
-  for (let tur = 0; tur < 18 && !lukket; tur++) {
-    // vent på at Petter har svart og snakket ferdig
-    const segFra = Math.min(adaPos, pos());
-    const fortur = lydStart.length;
-    let k = 0;
-    for (; k < 250 && !lukket && !(lydStart.length > fortur && petterFerdig()); k++) await vent(100);
-    const svartid = lydStart.length > fortur ? (lydStart[fortur] - sisteSlutt) / 1000 : null;
-    if (lukket && lydStart.length === fortur) break;
-    let hort = "";
-    if (lydStart.length > fortur) {
-      const seg = sporAda.slice(segFra, adaPos);
-      hort = seg.length > 800 ? await skrivNed(wav8k(seg)).catch((e) => `(nedskriving feilet: ${e.message})`) : "";
-    } else { stilleTeller++; hort = "(stille i 25 sekunder)"; }
-    if (turer.length) turer[turer.length - 1].svartid = svartid;
-    if (kundeFerdig) { turer.push({ petterHort: hort }); break; }
-    historikk.push({ role: "user", content: `Sekretæren: ${hort || "(sa ingenting)"}` });
-    const svar = await chat("gpt-4.1-mini", system, historikk, true, 0.8).catch(() => ({ si: "Hallo?", ferdig: false }));
-    const tekst = String(svar.si || "Hallo?").slice(0, 400);
-    historikk.push({ role: "assistant", content: JSON.stringify({ si: tekst, ferdig: !!svar.ferdig }) });
-    if (lukket) { turer.push({ petterHort: hort }); break; }
-    turer.push({ petterHort: hort, kunde: tekst });
-    sisteSlutt = await si(tekst);
-    if (svar.ferdig) kundeFerdig = true;
-    if (Date.now() - t0 > 5 * 60 * 1000) break;
-  }
-  // gi Petter tid til å si ha det og legge på
-  for (let k = 0; k < 120 && !lukket; k++) await vent(100);
-  const laPa = lukket;
-  clearInterval(takt);
-  (lytt.close || []).forEach((f) => f({}));
-  await vent(2500);
-  console.log = origLog;
+  let t0 = Date.now(), turer = [], kundeFerdig = false, laPa = false, lydStart = [], pauser = 0, pauseMs = 0, klarer = 0, stilleTeller = 0;
+  if (oppsett === "tekst") {
+    // Tekstsimulering (Preben 4.12: billigere testing): samme instruksjoner, verktøy og sekretær, men uten lyd.
+    ({ turer, kundeFerdig, laPa } = await tekstSamtale({ ring, env, kid, fra: "+47" + person.mobil, person, system, logg }));
+    console.log = origLog;
+  } else {
+    t0 = Date.now(); const pos = () => Math.floor((Date.now() - t0) * 8);
+    const MAKS = 8000 * 360;
+    const sporAda = new Int16Array(MAKS), sporInn = new Int16Array(MAKS);
+    const skriv = (spor, bytes, fra) => { for (let i = 0; i < bytes.length && fra + i < MAKS; i++) spor[fra + i] = ULAW[bytes[i]]; };
+    let adaPos = 0, sisteAda = 0, lukket = false;
+    const lytt = {};
+    const tlf = {
+      addEventListener: (t, f) => { (lytt[t] ||= []).push(f); },
+      send: (s) => {
+        const e = JSON.parse(s);
+        if (e.event === "media") {
+          const b = Buffer.from(e.media.payload, "base64");
+          if (!sisteAda || Date.now() - sisteAda > 1500) lydStart.push(Date.now());
+          adaPos = Math.max(adaPos, pos()); skriv(sporAda, b, adaPos); adaPos += b.length; sisteAda = Date.now();
+        } else if (e.event === "clear") { sporAda.fill(0, pos(), adaPos); adaPos = pos(); klarer++; }
+      },
+      close: () => { lukket = true; },
+    };
+    const emit = (o) => (lytt.message || []).forEach((f) => f({ data: JSON.stringify(o) }));
+    const cid = "CAsim" + crypto.randomBytes(4).toString("hex"), fra = "+47" + person.mobil, ts = String(Date.now());
+    const sig = crypto.createHmac("sha256", "test").update(`inn|${cid}|${fra}|${ts}|${kid}`).digest("hex");
+    ring.koblSamtale(env, tlf, { modus: "inn", cid, fra, ts, sig, kunde: kid }).catch((e) => logg.push("koblSamtale feilet: " + e.message));
+    await vent(200);
+    emit({ event: "start", start: { callSid: cid, streamSid: "MZsim", customParameters: { modus: "inn", cid, fra, ts, sig, kunde: kid } } });
 
-  // pauser midt i Petters tale (200-1500 ms stillhet med tale før og etter innen samme replikk)
-  const lengde = Math.min(MAKS, Math.max(adaPos, pos()) + 4000);
-  let pauser = 0, pauseMs = 0, st = -1, talt = false;
-  for (let i = 0; i < lengde; i += 80) {
-    let stille = true; for (let j = i; j < i + 80 && j < lengde; j++) if (Math.abs(sporAda[j]) >= 400) { stille = false; break; }
-    if (stille) { if (st < 0) st = i; } else { if (st >= 0 && talt) { const ms = (i - st) / 8; if (ms >= 200 && ms <= 1500) { pauser++; pauseMs += ms; } } st = -1; talt = true; }
+    // Telefonlinjen: 20 ms biter. Innringerens lyd når det er hans tur, ellers stillhet med støy.
+    let ko = Buffer.alloc(0), fro = 777;
+    const tilf = () => { fro = (fro * 1103515245 + 12345) & 0x7fffffff; return fro / 0x7fffffff - 0.5; };
+    const takt = setInterval(() => {
+      let bit = ko.subarray(0, 160); ko = ko.subarray(160);
+      if (bit.length < 160) {
+        const stille = Buffer.alloc(160 - bit.length);
+        for (let i = 0; i < stille.length; i++) stille[i] = tilUlaw(Math.round(tilf() * person.stoyNiva * 3.4));
+        bit = Buffer.concat([bit, stille]);
+      }
+      skriv(sporInn, bit, pos()); emit({ event: "media", media: { track: "inbound", payload: bit.toString("base64") } });
+    }, 20);
+
+    const gain = Math.pow(10, person.styrkeDb / 20);
+    const instruks = `${person.dialektInstruks} ${person.tydelighetInstruks} Du er en kunde som ringer et firma i telefonen.`;
+    const si = async (tekst) => {
+      const pcm = await opplesing(tekst, person.stemme, instruks);
+      const st = {}, deler = [];
+      for (let i = 0; i < pcm.length; i += 9600) deler.push(Buffer.from(ring.pcm24kTilUlaw(pcm.subarray(i, i + 9600).toString("base64"), st), "base64"));
+      const u = Buffer.concat(deler);
+      for (let i = 0; i < u.length; i++) u[i] = tilUlaw(Math.round(ULAW[u[i]] * gain + tilf() * person.stoyNiva * 3.4));
+      ko = Buffer.concat([ko, u]);
+      const ferdig = Date.now() + u.length / 8;
+      await vent(u.length / 8);
+      return ferdig;
+    };
+    const petterFerdig = () => sisteAda && Date.now() - sisteAda > 1100 && adaPos <= pos();
+
+    const historikk = [];
+    let sisteSlutt = Date.now();
+    if (person.sierHallo) { await vent(400); sisteSlutt = await si("Hallo?"); turer.push({ kunde: "Hallo? (mens hilsenen starter)" }); }
+    for (let tur = 0; tur < 18 && !lukket; tur++) {
+      // vent på at Petter har svart og snakket ferdig
+      const segFra = Math.min(adaPos, pos());
+      const fortur = lydStart.length;
+      let k = 0;
+      for (; k < 250 && !lukket && !(lydStart.length > fortur && petterFerdig()); k++) await vent(100);
+      const svartid = lydStart.length > fortur ? (lydStart[fortur] - sisteSlutt) / 1000 : null;
+      if (lukket && lydStart.length === fortur) break;
+      let hort = "";
+      if (lydStart.length > fortur) {
+        const seg = sporAda.slice(segFra, adaPos);
+        hort = seg.length > 800 ? await skrivNed(wav8k(seg)).catch((e) => `(nedskriving feilet: ${e.message})`) : "";
+      } else { stilleTeller++; hort = "(stille i 25 sekunder)"; }
+      if (turer.length) turer[turer.length - 1].svartid = svartid;
+      if (kundeFerdig) { turer.push({ petterHort: hort }); break; }
+      historikk.push({ role: "user", content: `Sekretæren: ${hort || "(sa ingenting)"}` });
+      const svar = await chat("gpt-4.1-mini", system, historikk, true, 0.8).catch(() => ({ si: "Hallo?", ferdig: false }));
+      const tekst = String(svar.si || "Hallo?").slice(0, 400);
+      historikk.push({ role: "assistant", content: JSON.stringify({ si: tekst, ferdig: !!svar.ferdig }) });
+      if (lukket) { turer.push({ petterHort: hort }); break; }
+      turer.push({ petterHort: hort, kunde: tekst });
+      sisteSlutt = await si(tekst);
+      if (svar.ferdig) kundeFerdig = true;
+      if (Date.now() - t0 > 5 * 60 * 1000) break;
+    }
+    // gi Petter tid til å si ha det og legge på
+    for (let k = 0; k < 120 && !lukket; k++) await vent(100);
+    laPa = lukket;
+    clearInterval(takt);
+    (lytt.close || []).forEach((f) => f({}));
+    await vent(2500);
+    console.log = origLog;
+
+    // pauser midt i Petters tale (200-1500 ms stillhet med tale før og etter innen samme replikk)
+    const lengde = Math.min(MAKS, Math.max(adaPos, pos()) + 4000);
+    let st = -1, talt = false;
+    for (let i = 0; i < lengde; i += 80) {
+      let stille = true; for (let j = i; j < i + 80 && j < lengde; j++) if (Math.abs(sporAda[j]) >= 400) { stille = false; break; }
+      if (stille) { if (st < 0) st = i; } else { if (st >= 0 && talt) { const ms = (i - st) / 8; if (ms >= 200 && ms <= 1500) { pauser++; pauseMs += ms; } } st = -1; talt = true; }
+    }
+    const miks = Buffer.alloc(lengde * 2);
+    for (let i = 0; i < lengde; i++) miks.writeInt16LE(Math.max(-32768, Math.min(32767, sporAda[i] + sporInn[i])), i * 2);
+    fs.writeFileSync(path.join(ut, "samtale.pcm"), miks);
+    try { execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "s16le", "-ar", "8000", "-ac", "1", "-i", path.join(ut, "samtale.pcm"), "-b:a", "32k", path.join(ut, "samtale.mp3")]); fs.unlinkSync(path.join(ut, "samtale.pcm")); } catch {}
   }
-  const miks = Buffer.alloc(lengde * 2);
-  for (let i = 0; i < lengde; i++) miks.writeInt16LE(Math.max(-32768, Math.min(32767, sporAda[i] + sporInn[i])), i * 2);
-  fs.writeFileSync(path.join(ut, "samtale.pcm"), miks);
-  try { execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "s16le", "-ar", "8000", "-ac", "1", "-i", path.join(ut, "samtale.pcm"), "-b:a", "32k", path.join(ut, "samtale.mp3")]); fs.unlinkSync(path.join(ut, "samtale.pcm")); } catch {}
 
   // Vent på etterarbeidet i sekretæren (sammendrag og sikkerhetsnettet). Sendte den en beskjed fordi ingenting annet ble
   // sendt, telles den som et verktøykall, slik firmaet ser den.
@@ -429,7 +528,7 @@ async function enSamtale(personId, oppsett, ut) {
   }
   const res = { id: person.id, oppsett, sekretar: eva ? "Eva" : "Petter", person, etterSms, firma: profil.navn, turer, verktoy, utskrift: slutt && slutt.utskrift, samtaleLogg,
     feillogg: logg.filter((l) => /feil|Feil|error|Error/.test(l)).slice(0, 30), stoppet: [...new Set(stoppet)].slice(0, 20), maal, ...(process.env.LYTT_DEBUG ? { debug: logg.slice(0, 400) } : {}) };
-  res.dom = await dom(res, profil).catch((e) => ({ feil: [{ kategori: "annet", alvor: "liten", hva: "Dommeren feilet: " + e.message }] }));
+  res.dom = await dom(res, profil, oppsett === "tekst" ? Number(opsjoner.dommer) || 1 : undefined).catch((e) => ({ feil: [{ kategori: "annet", alvor: "liten", hva: "Dommeren feilet: " + e.message }] }));
   fs.writeFileSync(path.join(ut, "resultat.json"), JSON.stringify(res, null, 1));
   console.log(`${person.id} [${oppsett}] poeng ${res.dom.poeng} mål ${res.dom.maalNaadd ? "ja" : "nei"} (praktisk ${res.dom.maalPraktisk ? "ja" : "nei"}), ${res.dom.feil ? res.dom.feil.length : 0} feil, svartid ${maal.svartidMedian}s, pauser ${maal.pauserITale}`);
   process.exit(0);
@@ -466,7 +565,9 @@ async function dom1(res, profil) {
     `"opplysninger": {"navn": "riktig/feil/mangler/ikke aktuelt", "mobil": "...", "adresse": "...", "tid": "..."}, ` +
     `"feil": [{"kategori": en av ${JSON.stringify(KATEGORIER)}, "alvor": "kritisk" (kunden ville gitt opp eller fått feil hjelp, eller feil data lagret) | "stor" (tydelig irriterende eller uprofesjonelt) | "liten", "hva": "kort beskrivelse", "sitat": "kort sitat"}], ` +
     `"bra": "én setning om hva som fungerte"}. Svartid over 3 s eller pauser midt i setninger teller som feil. Det innringeren hørte (petterHort) avslører dårlig uttale. Forskjell mellom det kunden sa og det sekretæren hørte avslører hørselsfeil.`;
-  return chat("gpt-4.1", system, bruker, true, 0.2);
+  const tekstNotat = res.oppsett === "tekst" ? "MERK: Dette er en tekstsimulering uten lyd. Ikke vurder svartid, pauser, uttale, stemme eller avbrudd, og ikke gi feil i de kategoriene. " +
+    "«Kunde» i sekretærens logg og «sekretarenHorte» er det telefonlyttingen hørte; det kan være feilhørt med vilje. Vurder hvordan sekretæren håndterer feilhøringen.\n\n" : "";
+  return chat("gpt-4.1", system, tekstNotat + bruker, true, 0.2);
 }
 
 // ---------- kjor: mange samtaler ----------
