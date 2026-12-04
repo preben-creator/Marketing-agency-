@@ -2879,6 +2879,64 @@ export async function hentNaerGater(env, id, profil, { vent = true, maksMs = 0, 
   // Første samtale for en ny kunde: vent litt på Kartverket, men aldri så lenge at hilsenen blir forsinket mye.
   return maksMs ? Promise.race([lag, new Promise((ok) => setTimeout(() => ok([]), maksMs))]) : [];
 }
+// Navn: telefonlyttingen mister ofte æ, ø og å i etternavn (tekstsimuleringen 4.12: 10 av 20 navn feil, nesten alle
+// Ødegård → Odegard, Bråten → Braten, Stølen → Stolen). SSBs navnestatistikk sier hvor mange som heter hva. Heter langt
+// flere en variant med æ, ø eller å, er det nesten alltid den kunden sa (Ødegård 4230, Odegard 11).
+const NAVN_BYTT = { a: ["å", "æ"], o: ["ø"], e: ["æ"] };
+export function navneVarianter(ord, maksEndringer = 2, maks = 20) {
+  const w = String(ord || "").toLowerCase();
+  if (!/^[a-zæøå-]{2,30}$/.test(w)) return [];
+  const ut = new Map(); // variant -> vekt (endringer ×2, +1 per æ: ø og å er vanligst i norske navn)
+  const lag = (i, s, n, vekt) => {
+    if (ut.size >= 200) return;
+    if (i >= w.length) { if (n > 0 && !ut.has(s)) ut.set(s, vekt); return; }
+    if (w.startsWith("aa", i) && n < maksEndringer) lag(i + 2, s + "å", n + 1, vekt + 2);
+    lag(i + 1, s + w[i], n, vekt);
+    if (n < maksEndringer) for (const b of NAVN_BYTT[w[i]] || []) lag(i + 1, s + b, n + 1, vekt + 2 + (b === "æ" ? 1 : 0) + (i === w.length - 1 ? 2 : 0));
+  };
+  lag(0, "", 0, 0);
+  return [...ut].sort((a, b) => a[1] - b[1]).slice(0, maks).map((x) => x[0]);
+}
+export async function ssbNavnAntall(env, navn) {
+  const n = String(navn || "").toUpperCase();
+  const nokkel = "ssbnavn:" + n;
+  const lagret = env.KUNDER ? await env.KUNDER.get(nokkel).catch(() => null) : null;
+  if (lagret != null) return Number(lagret) || 0;
+  const r = await fetch("https://www.ssb.no/_/service/mimir/nameSearch?name=" + encodeURIComponent(n.toLowerCase()), { signal: AbortSignal.timeout(3000) });
+  if (!r.ok) throw new Error("SSB " + r.status);
+  const d = await r.json();
+  const antall = Math.max(0, ...((d.response && d.response.docs) || []).filter((x) => String(x.name || "").toUpperCase() === n).map((x) => Number(x.count) || 0));
+  if (env.KUNDER) await env.KUNDER.put(nokkel, String(antall), { expirationTtl: 180 * 86400 }).catch(() => {});
+  return antall;
+}
+export async function sjekkNavn(env, navn) {
+  const ord = String(navn || "").trim().split(/\s+/).filter(Boolean).slice(0, 4);
+  if (!ord.length) return { info: "Si navnet slik du hørte det og spør om det stemmer." };
+  const rettet = [];
+  let endret = false, feil = false;
+  for (let i = 0; i < ord.length; i++) {
+    const w = ord[i];
+    // Etternavnet (siste ord) kan ha to endringer, fornavn bare én. Har ordet allerede æ, ø eller å, bare én til
+    // (lyttingen hørte «Ødegard», kunden sa Ødegård).
+    const etter = i === ord.length - 1 && ord.length > 1, harAeoaa = /[æøå]/i.test(w);
+    const varianter = navneVarianter(w, etter && !harAeoaa ? 2 : 1, etter ? 16 : 6);
+    if (!varianter.length) { rettet.push(w); continue; }
+    const tall = await Promise.all([w, ...varianter].map((v) => ssbNavnAntall(env, v).catch(() => { feil = true; return -1; })));
+    let best = 0;
+    for (let j = 1; j < tall.length; j++) if (tall[j] > tall[best]) best = j;
+    const hort = Math.max(0, tall[0]);
+    if (best > 0 && tall[best] >= 3 * hort + 20) {
+      const v = varianter[best - 1];
+      rettet.push(v[0].toUpperCase() + v.slice(1)); endret = true;
+    } else rettet.push(w);
+  }
+  const ny = rettet.join(" ");
+  if (!endret) return { navn: ny, info: feil ? "Kunne ikke sjekke navnet nå. Si det og spør om det stemmer." : "Navnet ser riktig ut. Si det og spør om det stemmer." };
+  const bokstaver = [...new Set([...ny].filter((c) => /[æøå]/i.test(c)).map((c) => c.toUpperCase()))];
+  return { navn: ny, hort: ord.join(" "), endret: true,
+    info: `Mange flere heter «${ny}» enn «${ord.join(" ")}», så det er nok det kunden sa: lyttingen mister ofte æ, ø og å. Si «${ny}, med ${bokstaver.join(" og ")}, stemmer det?». Bekrefter kunden, bruk «${ny}». Sier de nei, be dem stave det.` };
+}
+
 export async function finnAdresse(tekst, kommune, naer = []) {
   const { gate, nummer, bokstav, rest } = delAdresse(tekst);
   if (!gate || gate.length < 3) return { treff: [] };
@@ -3333,7 +3391,7 @@ export function telefonInstruksjoner(profil, direkte, venteliste, fra, smsRett =
 - Ingen lister. Les aldri opp hele prislisten: nevn bare det kunden spør om, høyst to eller tre priser.
 - Si klokkeslett slik folk sier dem, for eksempel «halv elleve» eller «kvart over to».
 - ${nr ? `Vi har allerede nummeret kunden ringer fra. Les det aldri opp. Trenger du mobilnummeret, spør bare «Kan vi ringe deg på nummeret du ringer fra?». Sier de ja, skriv «innringer» i mobil-feltet. Står det «[samme nummer som de ringer fra]» i det kunden sa, har de sagt nummeret de ringer fra: skriv «innringer» og les ikke opp noen sifre. Gir de et annet nummer, gjenta det to og to siffer og la kunden bekrefte det.` : "Trenger du mobilnummeret, spør etter det. Gjenta det to og to siffer og la kunden bekrefte det."}
-- Navn: spør «Hva er navnet ditt?». Fornavn og etternavn holder. Etternavn blir ofte hørt feil på telefon: be alltid kunden stave etternavnet («Kan du stave etternavnet?»), med mindre det er et svært vanlig navn som Hansen, Olsen, Johansen, Larsen eller Berg. Si så hele navnet slik du har skrevet det og spør «stemmer det?». Gjett aldri navn, nummer eller adresse.
+- Navn: spør «Hva er navnet ditt?». Fornavn og etternavn holder. Etternavn blir ofte hørt feil på telefon: be alltid kunden stave etternavnet («Kan du stave etternavnet?»), med mindre det er et svært vanlig navn som Hansen, Olsen, Johansen, Larsen eller Berg. Bruk så sjekk_navn med navnet slik du har skrevet det, si navnet du får tilbake, og spør «stemmer det?». Lyttingen mister ofte æ, ø og å: sier kunden «med ø», «bolle-å» eller «æ» om en bokstav, skriv navnet med den bokstaven selv om du hørte en annen. Gjett aldri navn, nummer eller adresse.
 - Adresse: når kunden har sagt adressen, bruk sjekk_adresse og les opp adressen du får tilbake (gate og husnummer), og spør «stemmer det?». Hørte du ikke sikkert, spør én gang til om gatenavn og husnummer.
 - Sier kunden bare «hallo?», «ja» eller noe som ikke svarer på spørsmålet, har de ikke hørt deg: still det samme spørsmålet en gang til, kort. Det teller ikke som et forsøk, og si aldri at du ikke fikk med deg svaret når kunden ikke har svart.
 - Spør aldri om det samme mer enn to ganger. ${smsRett
@@ -3354,6 +3412,8 @@ export function telefonVerktoy(venteliste) {
   return CHAT_VERKTOY.filter((v) => venteliste || v.function.name !== "sett_pa_venteliste")
     .map((v) => ({ type: "function", ...v.function }))
     .concat([{ type: "function", name: "legg_paa", description: "Avslutt telefonsamtalen. Bruk bare etter at du har sagt ha det.", parameters: { type: "object", properties: {}, required: [] } },
+      { type: "function", name: "sjekk_navn", description: "Sjekk navnet kunden sa mot SSBs navnestatistikk. Finner æ, ø og å som lyttingen mistet (Odegard → Ødegård). Bruk den når du har fått navnet, før du gjentar det.",
+        parameters: { type: "object", properties: { navn: { type: "string", description: "Fornavn og etternavn slik du har skrevet det" } }, required: ["navn"] } },
       { type: "function", name: "sjekk_adresse", description: "Slå opp adressen kunden sa i Kartverkets adresseregister. Bruk den hver gang kunden har sagt en adresse, før du gjentar den.",
         parameters: { type: "object", properties: { adresse: { type: "string", description: "Adressen slik du hørte den, med gatenavn, husnummer og sted" } }, required: ["adresse"] } }]);
 }
@@ -3406,6 +3466,7 @@ async function telefonRute(request, env, ctx, url) {
 
   if (p === "/telefon/verktoy") {
     const navn = String(b.navn || "");
+    if (navn === "sjekk_navn") return json({ res: await sjekkNavn(env, b.args && b.args.navn).catch(() => ({ info: "Kunne ikke sjekke navnet nå. Si det og spør om det stemmer." })) }, 200);
     if (navn === "sjekk_adresse") {
       const [kommune, naer] = await Promise.all([firmaKommune(profil), hentNaerGater(env, id, profil).catch(() => [])]);
       const r = await finnAdresse(String((b.args && b.args.adresse) || ""), kommune, naer).catch(() => ({ treff: [] }));
