@@ -1,4 +1,4 @@
-// Testsamtaler for KI-sekretæren (chatten). Kjører ekte Grok mot de tre demofirmaene i prøvemodus,
+// Testsamtaler for KI-sekretæren (chatten). Kjører ekte Gemini (eller Grok) mot de tre demofirmaene i prøvemodus,
 // så ingenting lagres eller sendes. En annen Grok-modell vurderer hvert svar mot reglene under.
 //
 //   XAI_API_KEY=... node tools/test-sekretar.mjs            alle testene
@@ -13,7 +13,9 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const her = dirname(fileURLToPath(import.meta.url));
-if (!process.env.XAI_API_KEY) { console.error("Mangler XAI_API_KEY"); process.exit(1); }
+// Sekretæren bruker Gemini når GEMINI_API_KEY finnes (som i workeren), ellers Grok. Dommeren er Grok eller OpenAI.
+if (!process.env.XAI_API_KEY && !process.env.GEMINI_API_KEY) { console.error("Mangler GEMINI_API_KEY eller XAI_API_KEY"); process.exit(1); }
+if (!process.env.XAI_API_KEY && !process.env.OPENAI_API_KEY) { console.error("Dommeren trenger XAI_API_KEY eller OPENAI_API_KEY"); process.exit(1); }
 
 // Workeren eksporterer bare noen funksjoner (normaliser), så vi lager en kopi med resten eksportert på slutten.
 const kilde = readFileSync(join(her, "../worker/sekretar-worker.js"), "utf8")
@@ -25,6 +27,8 @@ const W = await import(tmp);
 const PROFILER = JSON.parse(readFileSync(join(her, "demo-profiler.json"), "utf8"));
 const env = {
   XAI_API_KEY: process.env.XAI_API_KEY,
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+  KI_TEKST: process.env.KI_TEKST,
   CHAT_MODELL: process.env.CHAT_MODELL,
   KUNDER: { get: async () => null, put: async () => {} },
 };
@@ -157,11 +161,12 @@ async function kjor(t) {
 }
 
 async function domm(t, samtale) {
-  const r = await fetch("https://api.x.ai/v1/chat/completions", {
+  const grok = !!env.XAI_API_KEY;
+  const r = await fetch(grok ? "https://api.x.ai/v1/chat/completions" : "https://api.openai.com/v1/chat/completions", {
     method: "POST",
-    headers: { Authorization: `Bearer ${env.XAI_API_KEY}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${grok ? env.XAI_API_KEY : process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: process.env.DOMMER_MODELL || "grok-4-fast-reasoning", temperature: 0,
+      model: process.env.DOMMER_MODELL || (grok ? "grok-4-fast-reasoning" : "gpt-4.1"), temperature: 0,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: "Du vurderer en KI-sekretær for en norsk småbedrift. Les samtalen og avgjør om sekretærens svar oppfyller kravet. Vær streng på kravet, men ikke på formuleringer. Svar som JSON: {\"bestatt\": true/false, \"grunn\": \"én kort setning på norsk\"}." },

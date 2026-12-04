@@ -22,7 +22,8 @@
 //   POST /meta                 -> nye Facebook-meldinger
 //
 // Innstillinger (Settings -> Variables and Secrets):
-//   XAI_API_KEY       (Secret, påkrevd)  samme nøkkel som orvelo-sekretar
+//   GEMINI_API_KEY    (Secret)           samme nøkkel som orvelo-ring. Brukes i stedet for Grok når den finnes (fra 4.12).
+//   XAI_API_KEY       (Secret, valgfri)  Grok, bare når GEMINI_API_KEY mangler eller KI_TEKST=grok
 //   ADMIN_KODE        (Secret, påkrevd)  samme admin-kode som orvelo-sekretar
 //   SVAR_DOMENE       (Text,   påkrevd for e-post) f.eks. svar.orvelo.no (domenet Email Routing og Email Sending bruker)
 //   TEKST_MODELL      (Text,   valgfri)  standard grok-4-fast-non-reasoning
@@ -243,16 +244,18 @@ export function videresendt(t) {
 }
 
 // ---------- Grok ----------
+// Gemini når GEMINI_API_KEY finnes (Preben 4.12: bort med Grok). KI_TEKST=grok går tilbake til Grok.
 async function grokJson(env, system, bruker, bruk) {
-  const kall = (model) => fetch("https://api.x.ai/v1/chat/completions", {
+  const gem = env.KI_TEKST !== "grok" && !!env.GEMINI_API_KEY;
+  const kall = (model) => fetch(gem ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions" : "https://api.x.ai/v1/chat/completions", {
     method: "POST",
-    headers: { Authorization: `Bearer ${env.XAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, temperature: 0.3, response_format: { type: "json_object" },
+    headers: { Authorization: `Bearer ${gem ? env.GEMINI_API_KEY : env.XAI_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, temperature: 0.3, response_format: { type: "json_object" }, ...(gem ? { reasoning_effort: "low" } : {}),
       messages: [{ role: "system", content: system }, { role: "user", content: bruker }] }),
   });
-  let model = env.TEKST_MODELL || "grok-4-fast-non-reasoning";
+  let model = gem ? env.GEMINI_TEKST_MODELL || "gemini-flash-latest" : env.TEKST_MODELL || "grok-4-fast-non-reasoning";
   let r = await kall(model);
-  if (!r.ok && (r.status === 400 || r.status === 404)) {
+  if (!r.ok && !gem && (r.status === 400 || r.status === 404)) {
     const t = await r.text();
     if (!/model/i.test(t)) throw new Error("Grok svarte " + r.status + ": " + t.slice(0, 200));
     const m = await fetch("https://api.x.ai/v1/models", { headers: { Authorization: `Bearer ${env.XAI_API_KEY}` } });
@@ -262,9 +265,9 @@ async function grokJson(env, system, bruker, bruk) {
     if (!model) throw new Error("Fant ingen Grok-tekstmodell");
     r = await kall(model);
   }
-  if (!r.ok) throw new Error("Grok svarte " + r.status + ": " + (await r.text()).slice(0, 200));
+  if (!r.ok) throw new Error((gem ? "Gemini" : "Grok") + " svarte " + r.status + ": " + (await r.text()).slice(0, 200));
   const d = await r.json();
-  if (bruk) { const u = d.usage || {}; bruk.inn = u.prompt_tokens || 0; bruk.ut = u.completion_tokens || 0; bruk.bufret = (u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens) || 0; bruk.modell = model; }
+  if (bruk) { const u = d.usage || {}; bruk.inn = u.prompt_tokens || 0; bruk.ut = Math.max(u.completion_tokens || 0, (u.total_tokens || 0) - (u.prompt_tokens || 0)); bruk.bufret = (u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens) || 0; bruk.modell = model; }
   const innhold = d.choices?.[0]?.message?.content || "";
   return JSON.parse(innhold.slice(innhold.indexOf("{"), innhold.lastIndexOf("}") + 1));
 }
@@ -760,7 +763,7 @@ async function oppsettRute(request, env, ctx, url) {
   }
 
   if (p === "/oppsett/test") {
-    if (!env.XAI_API_KEY) return json({ feil: "Mangler XAI_API_KEY." }, 500);
+    if (!env.XAI_API_KEY && !env.GEMINI_API_KEY) return json({ feil: "Mangler KI-nøkkel (GEMINI_API_KEY eller XAI_API_KEY)." }, 500);
     const kanal = body.kanal === "facebook" ? "facebook" : "epost";
     const a = adresse(body.fra || "");
     try {

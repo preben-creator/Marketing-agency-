@@ -38,7 +38,9 @@
 //                          Rydder også bort saker eldre enn oppbevaringstiden og sender Preben ukens kvalitetsutvalg.
 //
 // Innstillinger (Cloudflare: Worker -> Settings -> Variables and Secrets):
-//   XAI_API_KEY  (Secret, påkrevd)  xAI-nøkkelen din
+//   GEMINI_API_KEY (Secret)         Gemini for chatten, agentene og sammendragene (fra 4.12, i stedet for Grok).
+//                                  GEMINI_TEKST_MODELL (standard gemini-flash-latest), KI_TEKST=grok går tilbake til Grok.
+//   XAI_API_KEY  (Secret, valgfri)  xAI-nøkkelen (Grok), bare når GEMINI_API_KEY mangler eller KI_TEKST=grok
 //   DEMO_KODE    (Secret, valgfri)  hvis satt, må lenken ha ?k=<kode>. Hvert firma får sin egen kode
 //                                   (lagres i KV), og den virker bare for sitt eget firma, i DEMO_DAGER dager.
 //                                   Den gamle felles DEMO_KODE virker bare for den innebygde demoen og for
@@ -229,7 +231,7 @@ async function hovedFetch(request, env, ctx) {
       try {
         let id, profil;
         if (url.pathname === "/lag") {
-          if (!env.XAI_API_KEY) return json({ feil: "Mangler XAI_API_KEY." }, 500);
+          if (!harTekstKI(env)) return json({ feil: "Mangler KI-nøkkel (GEMINI_API_KEY eller XAI_API_KEY)." }, 500);
           if (env._maal) env._maal.id = "orvelo"; // Orvelos egen salgskostnad
           profil = await lagSekretaer(body, env);
           const base = (profil.kortnavn || profil.navn || "firma").toLowerCase()
@@ -304,8 +306,8 @@ async function hovedFetch(request, env, ctx) {
 
     // Til overvåkingen (.github/workflows/overvak.yml). Viser ingen hemmeligheter, bare at ting er koblet til.
     if (url.pathname === "/helse") {
-      return json({ ok: !!(env.XAI_API_KEY && env.KUNDER && env.ADMIN_KODE), versjon: kildeRef(env), kv: !!env.KUNDER,
-        xai: !!env.XAI_API_KEY, admin: !!env.ADMIN_KODE, salgAv: salgAv(env) }, 200);
+      return json({ ok: !!(harTekstKI(env) && env.KUNDER && env.ADMIN_KODE), versjon: kildeRef(env), kv: !!env.KUNDER,
+        xai: !!env.XAI_API_KEY, gemini: !!env.GEMINI_API_KEY, tekstKI: tekstKI(env).gemini ? "gemini" : "grok", admin: !!env.ADMIN_KODE, salgAv: salgAv(env) }, 200);
     }
 
     if (url.pathname === "/" || url.pathname === "/index.html") {
@@ -406,19 +408,28 @@ async function openaiJson(env, system, bruker) {
   if (!r.ok) throw new Error(`OpenAI ${r.status}`);
   return JSON.parse((await r.json()).choices[0].message.content);
 }
+// Tekst-KI for chatten, agentene og sammendragene (Preben 4.12: bort med Grok, én leverandør og én nøkkel mindre).
+// Gemini via det OpenAI-kompatible API-et når GEMINI_API_KEY finnes. KI_TEKST=grok går tilbake til Grok.
+export function tekstKI(env) {
+  if (env.KI_TEKST !== "grok" && env.GEMINI_API_KEY) return { gemini: true, url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    nokkel: env.GEMINI_API_KEY, model: env.GEMINI_TEKST_MODELL || "gemini-flash-latest", ekstra: { reasoning_effort: env.GEMINI_TENKING || "low" } };
+  return { gemini: false, url: "https://api.x.ai/v1/chat/completions", nokkel: env.XAI_API_KEY, model: env.TEKST_MODELL || "grok-4-fast-non-reasoning", ekstra: {} };
+}
+export const harTekstKI = (env) => !!(env.GEMINI_API_KEY || env.XAI_API_KEY);
 async function grokJson(env, system, bruker, temperatur = 0.2) {
-  const kall = (model) => fetch("https://api.x.ai/v1/chat/completions", {
+  const ki = tekstKI(env);
+  const kall = (model) => fetch(ki.url, {
     method: "POST",
-    headers: { Authorization: `Bearer ${env.XAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, temperature: temperatur, response_format: { type: "json_object" },
+    headers: { Authorization: `Bearer ${ki.nokkel}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, temperature: temperatur, response_format: { type: "json_object" }, ...ki.ekstra,
       messages: [{ role: "system", content: system }, { role: "user", content: bruker }] }),
   });
-  let model = env.TEKST_MODELL || "grok-4-fast-non-reasoning";
+  let model = ki.model;
   const startMs = Date.now();
   let r = await kall(model);
   // Grok er av og til fullt opptatt (429) eller har en kort feil (5xx): prøv én gang til etter en liten pause
   if (r.status === 429 || r.status >= 500) { await new Promise((ok) => setTimeout(ok, 2500)); r = await kall(model); }
-  if (!r.ok && (r.status === 400 || r.status === 404)) {
+  if (!r.ok && !ki.gemini && (r.status === 400 || r.status === 404)) {
     const t = await r.text();
     if (/model/i.test(t)) {
       // Modellnavnet finnes ikke lenger: velg en tekstmodell fra listen
@@ -430,7 +441,7 @@ async function grokJson(env, system, bruker, temperatur = 0.2) {
       r = await kall(model);
     } else throw new Error("Grok svarte " + r.status + ": " + t.slice(0, 200));
   }
-  if (!r.ok) { const t = (await r.text()).slice(0, 200); maalGrok(env, null, model, Date.now() - startMs, bruker, "Grok svarte " + r.status); throw new Error("Grok svarte " + r.status + ": " + t); }
+  if (!r.ok) { const t = (await r.text()).slice(0, 200); maalGrok(env, null, model, Date.now() - startMs, bruker, "KI svarte " + r.status); throw new Error((ki.gemini ? "Gemini" : "Grok") + " svarte " + r.status + ": " + t); }
   const d = await r.json();
   maalGrok(env, d, model, Date.now() - startMs, bruker);
   const innhold = d.choices?.[0]?.message?.content || "";
@@ -752,7 +763,7 @@ const provTreff = new Map();
 async function provRute(request, env, origin) {
   if (request.method !== "POST") return json({ feil: "Bruk POST" }, 405, origin);
   if (!origin || !ALLOWED_ORIGINS.includes(origin)) return json({ feil: "Ikke tillatt" }, 403, origin);
-  if (!env.KUNDER || !env.XAI_API_KEY) return json({ feil: "Demoen er ikke klar akkurat nå." }, 503, origin);
+  if (!env.KUNDER || !harTekstKI(env)) return json({ feil: "Demoen er ikke klar akkurat nå." }, 503, origin);
   let b = {};
   try { b = await request.json(); } catch { return json({ feil: "Kunne ikke lese skjemaet." }, 400, origin); }
   if (b._honey) return json({ feil: "Prøv igjen." }, 400, origin);
@@ -875,7 +886,7 @@ async function telefonFirmasok(navn) {
 async function telefonLagDemo(env, b) {
   const orgnr = String(b.orgnr || "").replace(/\D/g, "");
   if (orgnr.length !== 9) return json({ feil: "Ugyldig org.nr." }, 400);
-  if (!env.XAI_API_KEY) return json({ feil: "Demoen er ikke klar akkurat nå." }, 503);
+  if (!harTekstKI(env)) return json({ feil: "Demoen er ikke klar akkurat nå." }, 503);
   const fra = String(b.fra || "").replace(/[^\d+]/g, "").slice(0, 16) || "ukjent";
   const naa = Date.now();
   const dag = new Date(naa + 3600000).toISOString().slice(0, 10);
@@ -1748,7 +1759,7 @@ Ta bare med det kunden faktisk skriver. Gjett aldri.`;
 async function tolkRetting(env, notert, svar) {
   const bruker = JSON.stringify({ notert, kundens_svar: svar });
   try {
-    const r = env.XAI_API_KEY ? await grokJson(env, RETT_SYSTEM, bruker, 0) : env.OPENAI_API_KEY ? await openaiJson(env, RETT_SYSTEM, bruker) : null;
+    const r = harTekstKI(env) ? await grokJson(env, RETT_SYSTEM, bruker, 0) : env.OPENAI_API_KEY ? await openaiJson(env, RETT_SYSTEM, bruker) : null;
     if (r && typeof r === "object") return { navn: tekst(r.navn, 80), adresse: tekst(r.adresse, 120), gjelder: tekst(r.gjelder, 300), annet: tekst(r.annet, 500), alt_ok: r.alt_ok === true };
   } catch (e) { console.log("tolkRetting feilet", e && e.message); }
   // Uten KI: send hele svaret videre til firmaet som en beskjed.
@@ -2326,10 +2337,10 @@ async function loggHendelse(env, id, r) {
 async function oppsummer(env, profil, utskrift) {
   const forste = (utskrift.find((x) => x[0] === "kunde") || [])[1] || "";
   const reserve = { tema: tekst(forste.replace(/\+?\d[\d ]{6,}/g, "[nummer]"), 120), kategori: "annet" };
-  if ((!env.XAI_API_KEY && !env.OPENAI_API_KEY) || !utskrift.length) return reserve;
+  if ((!harTekstKI(env) && !env.OPENAI_API_KEY) || !utskrift.length) return reserve;
   try {
     const tekstUt = utskrift.map(([hvem, t]) => (hvem === "kunde" ? "Kunde: " : "Sekretær: ") + t).join("\n").slice(0, 6000);
-    const svar = await (env.XAI_API_KEY ? grokJson : openaiJson)(env,
+    const svar = await (harTekstKI(env) ? grokJson : openaiJson)(env,
       `Du lager et kort sammendrag av en samtale mellom en kunde og den digitale sekretæren til ${profil.navn || "en bedrift"}. ` +
       `Svar med JSON: {"tema": "hva kunden ville, maks 14 ord, enkel norsk, UTEN navn, telefonnummer, adresse eller helseopplysninger", ` +
       `"kategori": en av ${JSON.stringify(Object.keys(KATEGORIER))}, ` +
@@ -3094,15 +3105,17 @@ const CHAT_STANDARD_MODELL = "grok-4-fast-non-reasoning";
 
 // Starter et Grok-kall for chatten. Finnes ikke modellen lenger, velges en annen tekstmodell automatisk.
 async function grokChatKall(env, messages, strom) {
-  const kall = (model) => fetch("https://api.x.ai/v1/chat/completions", {
+  const ki = tekstKI(env);
+  const kall = (model) => fetch(ki.url, {
     method: "POST",
-    headers: { Authorization: `Bearer ${env.XAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, temperature: 0.4, max_tokens: 500, messages, tools: CHAT_VERKTOY, tool_choice: "auto",
+    headers: { Authorization: `Bearer ${ki.nokkel}`, "Content-Type": "application/json" },
+    // Gemini tenker litt før svaret, og tenkingen teller med i max_tokens: gi den mer plass.
+    body: JSON.stringify({ model, temperature: 0.4, max_tokens: ki.gemini ? 2500 : 500, messages, tools: CHAT_VERKTOY, tool_choice: "auto", ...ki.ekstra,
       ...(strom ? { stream: true, stream_options: { include_usage: true } } : {}) }),
   });
-  let model = env.CHAT_MODELL || env.TEKST_MODELL || CHAT_STANDARD_MODELL;
+  let model = ki.gemini ? ki.model : env.CHAT_MODELL || env.TEKST_MODELL || CHAT_STANDARD_MODELL;
   let r = await kall(model);
-  if (!r.ok && (r.status === 400 || r.status === 404)) {
+  if (!r.ok && !ki.gemini && (r.status === 400 || r.status === 404)) {
     const t = await r.text();
     if (!/model/i.test(t)) throw new Error("Grok svarte " + r.status + ": " + t.slice(0, 200));
     const m = await fetch("https://api.x.ai/v1/models", { headers: { Authorization: `Bearer ${env.XAI_API_KEY}` } });
@@ -3112,7 +3125,7 @@ async function grokChatKall(env, messages, strom) {
     if (!model) throw new Error("Fant ingen Grok-tekstmodell.");
     r = await kall(model);
   }
-  if (!r.ok) throw new Error("Grok svarte " + r.status + ": " + (await r.text()).slice(0, 200));
+  if (!r.ok) throw new Error((ki.gemini ? "Gemini" : "Grok") + " svarte " + r.status + ": " + (await r.text()).slice(0, 200));
   return { r, model };
 }
 
@@ -3144,6 +3157,7 @@ async function grokChatStrom(env, messages, onTekst) {
       const i = Number.isInteger(tc.index) ? tc.index : kall.length;
       const k = kall[i] || (kall[i] = { id: "", type: "function", function: { name: "", arguments: "" } });
       if (tc.id) k.id = tc.id;
+      if (tc.extra_content) k.extra_content = tc.extra_content; // Geminis «thought_signature» må sendes tilbake med kallet
       if (tc.function?.name) k.function.name += tc.function.name;
       if (tc.function?.arguments) k.function.arguments += tc.function.arguments;
     }
@@ -3558,7 +3572,7 @@ async function chatRute(request, env, ctx, url) {
     const id = rensId(body.kunde);
     const t = await chatTilgang(env, url, origin, id, body.k);
     if (t.feil) return chatJson({ feil: t.feil }, t.status, origin);
-    if (!env.XAI_API_KEY) return chatJson({ feil: "Chatten er ikke satt opp ennå." }, 500, origin);
+    if (!harTekstKI(env)) return chatJson({ feil: "Chatten er ikke satt opp ennå." }, 500, origin);
 
     const ip = request.headers.get("CF-Connecting-IP") || "ukjent";
     const nu = Date.now();
@@ -4202,7 +4216,7 @@ async function nyeAnmeldelser(env, profil, id, placeId, maks = 5, { forsteGang =
 // anmeldelse-tillegget eller Komplett-pakken som ikke har en ennå (da finner vi bedriften i Google automatisk først).
 // E-post til bedriften bare når kunden er satt til «live» (ekte utsending), ellers bare til Preben.
 async function anmeldelseRunde(env) {
-  if (!env.GOOGLE_PLACES_KEY || !env.KUNDER || !env.XAI_API_KEY) return { kunder: 0 };
+  if (!env.GOOGLE_PLACES_KEY || !env.KUNDER || !harTekstKI(env)) return { kunder: 0 };
   const ut = { kunder: 0, nye: 0 };
   for (const id of await alleKunder(env)) {
     const t = await env.KUNDER.get("tillegg:" + id, "json");
@@ -4495,7 +4509,7 @@ async function agentRute(request, env, ctx, url) {
   }
 
   if (p === "/agenter/oppfolging" || p === "/agenter/marked" || p === "/agenter/tilbud" || p === "/agenter/kjor" || p === "/agenter/anmeldelser/hent") {
-    if (!env.XAI_API_KEY) return json({ feil: "XAI_API_KEY mangler." }, 500);
+    if (!harTekstKI(env)) return json({ feil: "KI-nøkkel mangler (GEMINI_API_KEY eller XAI_API_KEY)." }, 500);
     if (!(await agentBruk(env, id))) return json({ feil: "Dagens kvote for agentene er brukt opp. Prøv igjen i morgen." }, 429);
     try {
       if (p === "/agenter/anmeldelser/hent") {
@@ -4584,7 +4598,8 @@ function maalGrok(env, d, modell, ms, inn, feil) {
   const u = (d && d.usage) || {};
   m.kall++;
   m.inn += Number(u.prompt_tokens) || 0;
-  m.ut += Number(u.completion_tokens) || 0;
+  // Gemini teller tenkingen bare i total_tokens: ta den med i «ut», den koster som svartekst.
+  m.ut += Math.max(Number(u.completion_tokens) || 0, (Number(u.total_tokens) || 0) - (Number(u.prompt_tokens) || 0));
   m.bufret += Number(u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens) || 0;
   if (inn !== null && m.grok.length < 6) m.grok.push({ modell, ms, inn: kortInn(inn), ut: feil ? "" : tekst(d?.choices?.[0]?.message?.content || "", 4000), feil });
 }
@@ -5007,7 +5022,7 @@ async function driftUke(env) {
   const r = await ryddAlle(env);
   const u = await lagUtvalg(env, 1, 10, true);
   const kv = (await kvalitetOversikt(env)).slice(0, 4);
-  const rev = env.XAI_API_KEY ? await revisorUke(env).catch((e) => ["Revisoren feilet: " + tekst(e && e.message, 100)]) : [];
+  const rev = harTekstKI(env) ? await revisorUke(env).catch((e) => ["Revisoren feilet: " + tekst(e && e.message, 100)]) : [];
   await varsle(env, `Kvalitetssjekk ${u.uke}: ${u.utvalg.length} samtaler å se på`, [
     `Forrige uke: ${u.totalt} samtaler og agentkall lagret, ${u.flagget} flagget automatisk.`,
     `Utvalget har ${u.utvalg.length} (alle flaggede + 10 tilfeldige). Merk hver som riktig, delvis eller feil.`,
@@ -5077,7 +5092,7 @@ async function driftRute(request, env, ctx, url) {
     }
     if (b.handling === "leadsok") {
       const r = await finnLeads(b);
-      if (b.meldinger && env.XAI_API_KEY) {
+      if (b.meldinger && harTekstKI(env)) {
         const m = new Map((await leadMeldinger(env, r.rader.filter((x) => x.kanal !== "ingen"))).map((x) => [x.orgnr, x]));
         for (const x of r.rader) if (m.has(x.orgnr)) x.melding = m.get(x.orgnr);
       }
@@ -5088,7 +5103,7 @@ async function driftRute(request, env, ctx, url) {
       const id = rensId(b.kunde);
       if (!id) return json({ feil: "Velg en kunde." }, 400);
       const uke = Math.max(0, Math.min(4, Number(b.uke) || 0));
-      if (b.kjor) { if (!env.XAI_API_KEY) return json({ feil: "XAI_API_KEY mangler." }, 500); return json({ revisjon: await kjorRevisor(env, id, uke) }, 200); }
+      if (b.kjor) { if (!harTekstKI(env)) return json({ feil: "KI-nøkkel mangler (GEMINI_API_KEY eller XAI_API_KEY)." }, 500); return json({ revisjon: await kjorRevisor(env, id, uke) }, 200); }
       const navn = ukeNavn(new Date(ukestart(new Date()).getTime() - uke * 7 * 86400000));
       return json({ revisjon: await env.KUNDER.get(`revisjon:${id}:${navn}`, "json"), uke: navn }, 200);
     }
@@ -5398,7 +5413,7 @@ async function salgRunde(env, naa = Date.now(), tving = {}) {
         }
         await lagreSalgCfg(env, await salgCfgMedPeker(env, cfg));
       }
-      if (env.XAI_API_KEY) {
+      if (harTekstKI(env)) {
         const kandidater = (await salgListe(env, ["funnet"])).filter(iValgt).slice(0, tving.antall || 3);
         ut.skrevet = 0;
         for (const k of kandidater) {
@@ -5567,7 +5582,7 @@ async function salgDrift(env, b) {
     // Lim inn et svar fra Gmail (til e-post kommer rett til workeren via svar@orvelo.no)
     const fra = epostAdr(b.fra);
     if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(fra) || !tekst(b.tekst)) throw Object.assign(new Error("Skriv avsenderens e-post og teksten i svaret."), { status: 400 });
-    if (!env.XAI_API_KEY) throw Object.assign(new Error("XAI_API_KEY mangler."), { status: 500 });
+    if (!harTekstKI(env)) throw Object.assign(new Error("KI-nøkkel mangler (GEMINI_API_KEY eller XAI_API_KEY)."), { status: 500 });
     return { resultat: await salgSvar(env, { fra, emne: tekst(b.emne, 200), tekst: String(b.tekst).slice(0, 8000), messageId: "" }) };
   }
   if (h === "salg-test") {

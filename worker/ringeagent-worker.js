@@ -1857,17 +1857,19 @@ For hver feil: skriv en kort regel på norsk (én setning, i du-form, til sekret
 I tillegg: list ord sekretæren hørte eller uttalte feil, slik at innringeren måtte rette eller gjenta dem («Nei, Håsteinsgata»), under "hortFeil". Ta bare med gatenavn, stedsnavn, firmanavn og fagord, skrevet riktig slik innringeren mente dem. Aldri navn på personer, og aldri telefonnumre eller husnumre.
 Svar som JSON: {"feil":[{"hva":"kort beskrivelse av feilen","sitat":"kort sitat fra samtalen","regel":"forslag til ny regel","alvor":"hoy|middels|lav"}],"hortFeil":["Håsteinsgata"]}. Ingen feil: {"feil":[],"hortFeil":[]}. Maks 5 feil og 5 ord.`;
 export async function feilsjekk(env, id, logg, laerdom, kanal) {
-  if (!env.KUNDER || !env.XAI_API_KEY || env.FEILSJEKK === "av") return null;
+  const gem = env.KI_TEKST !== "grok" && !!env.GEMINI_API_KEY; // Preben 4.12: Gemini i stedet for Grok
+  if (!env.KUNDER || !(gem || env.XAI_API_KEY) || env.FEILSJEKK === "av") return null;
   const linjer = logg.filter((l) => / (Kunde|Petter|Eva): /.test(l)).map((l) => l.replace(/\+?\d[\d ]{7,}/g, "[nummer]"));
   if (linjer.length < 3) return null; // for kort til å si noe
   const bruker = `Kanal: ${kanal}\nGjeldende lærdommer:\n${(laerdom || []).map((x) => "- " + x.regel).join("\n") || "(ingen)"}\n\nSamtalen:\n${linjer.slice(-120).join("\n")}`;
-  const r = await fetch("https://api.x.ai/v1/chat/completions", {
+  const r = await fetch(gem ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions" : "https://api.x.ai/v1/chat/completions", {
     method: "POST",
-    headers: { Authorization: `Bearer ${env.XAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: env.TEKST_MODELL || "grok-4-fast-non-reasoning", temperature: 0.1, response_format: { type: "json_object" },
+    headers: { Authorization: `Bearer ${gem ? env.GEMINI_API_KEY : env.XAI_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: gem ? env.GEMINI_TEKST_MODELL || "gemini-flash-latest" : env.TEKST_MODELL || "grok-4-fast-non-reasoning",
+      temperature: 0.1, response_format: { type: "json_object" }, ...(gem ? { reasoning_effort: "low" } : {}),
       messages: [{ role: "system", content: FEILSJEKK_SYSTEM }, { role: "user", content: bruker }] }),
   });
-  if (!r.ok) throw new Error("Grok svarte " + r.status);
+  if (!r.ok) throw new Error((gem ? "Gemini" : "Grok") + " svarte " + r.status);
   const d = await r.json();
   const innhold = (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || "{}";
   let funn = [], hortFeil = [];
