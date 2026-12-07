@@ -636,6 +636,31 @@ export async function scribeSkrivNed(env, wav) {
   if (!r.ok) throw new Error(`Scribe ${r.status}`);
   return String((await r.json()).text || "").trim();
 }
+// Andre øre fra 7.12: Gemini flash (uten «tenking») med samme ledetekst og gateliste som lytteren. På de samme 150
+// telefonklippene hørte den 62 % riktig (adresser 86 %), mot 48 % for OpenAI med gateliste og 56 % for Scribe; svartid ~1,6 s.
+export async function geminiSkrivNed(env, wav, ledetekst = "") {
+  const modell = env.ANDRE_ORE_MODELL || "gemini-flash-latest";
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    signal: AbortSignal.timeout(Number(env.ANDRE_ORE_VENT_MS) || 3000),
+    body: JSON.stringify({ contents: [{ role: "user", parts: [
+      { text: `Skriv ned nøyaktig hva innringeren sier i dette norske telefonopptaket, ord for ord. Svar bare med det som ble sagt, uten innledning eller kommentarer. ${ledetekst}` },
+      { inlineData: { mimeType: "audio/wav", data: tilBase64(wav) } }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 200, ...(/lite/.test(modell) ? {} : { thinkingConfig: { thinkingBudget: 0 } }) } }),
+  });
+  if (!r.ok) throw new Error(`Gemini-øre ${r.status}`);
+  const j = await r.json();
+  return String((j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("")).replace(/^[«"]|[»"]$/g, "").trim();
+}
+function tilBase64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); }
+// Hvilket andre øre som skrives ned svar på navn/adresse/nummer: gemini (standard når nøkkelen finnes), scribe, eller av.
+export function andreOre(env) {
+  const v = env.ANDRE_ORE || (env.SCRIBE === "av" ? "av" : "");
+  if (v === "av") return "";
+  if ((v === "gemini" || !v) && env.GEMINI_API_KEY) return "gemini";
+  if ((v === "scribe" || !v) && env.ELEVENLABS_API_KEY) return "scribe";
+  return "";
+}
 // Fjerner merker i <…> og {…} fra Geminis tekst, også når et merke er delt over flere biter (husker om vi er inne i ett).
 export function lagMerkefilter() {
   let inne = "";
@@ -1177,16 +1202,18 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         if (e.type === "conversation.item.input_audio_transcription.completed") {
           const t0 = (e.transcript || "").trim();
           const biter = svarLyd.get(e.item_id); svarLyd.delete(e.item_id);
-          const scribe = biter && biter.length > 10 && env.ELEVENLABS_API_KEY && env.SCRIBE !== "av" && SPURT_KONTAKT.test(sistSpurt);
-          // Køen holder rekkefølgen på replikkene når én av dem venter på Scribe.
+          const ore = biter && biter.length > 10 && SPURT_KONTAKT.test(sistSpurt) ? andreOre(env) : "";
+          const spurtDa = sistSpurt;
+          // Køen holder rekkefølgen på replikkene når én av dem venter på det andre øret.
           tekstKo = tekstKo.then(async () => {
             let t = t0;
-            // Svar på navn, adresse eller nummer: bruk Scribe sin nedskrift (hører slike bedre). Feiler den, brukes OpenAI sin.
-            if (scribe) {
+            // Svar på navn, adresse eller nummer: bruk det andre ørets nedskrift (hører slike bedre). Feiler det, brukes OpenAI sin.
+            if (ore) {
               try {
-                const s2 = await scribeSkrivNed(env, ulawTilWav(biter));
-                if (/[\p{L}\d]/u.test(s2)) { if (s2 !== t) console.log("Scribe:", s2, "| OpenAI:", t); t = s2; }
-              } catch (err) { console.log("Scribe feilet, bruker OpenAI", err && err.message); }
+                const wav = ulawTilWav(biter);
+                const s2 = ore === "gemini" ? await geminiSkrivNed(env, wav, lytteOppsett(env, kunde, spurtDa).audio.input.transcription.prompt) : await scribeSkrivNed(env, wav);
+                if (/[\p{L}\d]/u.test(s2)) { if (s2 !== t) console.log(`Andre øre (${ore}):`, s2, "| OpenAI:", t); t = s2; }
+              } catch (err) { console.log(`Andre øre (${ore}) feilet, bruker OpenAI`, err && err.message); }
             }
             if (!/[\p{L}\d]/u.test(t)) return;
             if (snakker()) {

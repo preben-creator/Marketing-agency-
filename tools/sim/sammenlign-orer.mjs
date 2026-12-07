@@ -51,6 +51,16 @@ async function telefonKlipp(p, tekst) {
 
 // ---------- ører ----------
 const ledetekst = (spurt) => lytteOppsett({}, {}, spurt).audio.input.transcription.prompt;
+// Slik telefonen faktisk lytter nå: med gatenavn nær firmaet i ledeteksten (PR #129). Her: gatene til alle 50 innringerne.
+const GATER = [...new Set(PERSONER.map((p) => p.adresse.split(",")[0].replace(/\s*\d+\w?$/, "").trim()))];
+const STEDER = [...new Set(PERSONER.map((p) => (p.adresse.split(",")[1] || "").trim()).filter(Boolean))];
+const ledetekstGater = (spurt) => lytteOppsett({}, { oppsett: { gater: GATER, steder: STEDER } }, spurt).audio.input.transcription.prompt;
+// NB-Whisper (Nasjonalbiblioteket) kjøres lokalt: tools/sim/nb-whisper-tjener.py på NB_URL.
+async function nbWhisper(wav, modell, prompt) {
+  const r = await fetch(`${process.env.NB_URL}/?modell=${modell}&prompt=${encodeURIComponent(prompt || "")}`, { method: "POST", body: wav, signal: AbortSignal.timeout(180000) });
+  if (!r.ok) throw new Error(`nb-whisper ${r.status} ${(await r.text()).slice(0, 150)}`);
+  return ((await r.json()).text || "").trim();
+}
 async function openai(wav, modell, prompt) {
   const f = new FormData();
   f.append("file", new Blob([wav], { type: "audio/wav" }), "lyd.wav"); f.append("model", modell); f.append("language", "no");
@@ -70,8 +80,10 @@ async function gemini(wav, modell, prompt) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent?key=${GEM}`, {
     method: "POST", signal: AbortSignal.timeout(30000), headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ contents: [{ role: "user", parts: [
-      { text: `Skriv ned nøyaktig hva innringeren sier i dette norske telefonopptaket, ord for ord, uten kommentarer. ${prompt}` },
-      { inlineData: { mimeType: "audio/wav", data: wav.toString("base64") } }] }], generationConfig: { temperature: 0 } }),
+      { text: `Skriv ned nøyaktig hva innringeren sier i dette norske telefonopptaket, ord for ord. Svar bare med det som ble sagt, uten innledning eller kommentarer. ${prompt}` },
+      { inlineData: { mimeType: "audio/wav", data: wav.toString("base64") } }] }],
+      // Uten «tenking» svarer flash på ~1,6 s i stedet for ~6 s (målt 7.12); lite tåler ikke budsjett 0.
+      generationConfig: { temperature: 0, ...(process.env.GEM_TENK === "på" || /lite/.test(modell) ? {} : { thinkingConfig: { thinkingBudget: 0 } }) } }),
   });
   if (!r.ok) throw new Error(`${modell} ${r.status} ${(await r.text()).slice(0, 150)}`);
   return ((await r.json()).candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text || "").join("") || "").trim();
@@ -81,7 +93,12 @@ const ORER = [
   ["openai gpt-4o-mini-transcribe", (w, s) => openai(w, "gpt-4o-mini-transcribe", ledetekst(s))],
   ["openai whisper-1", (w, s) => openai(w, "whisper-1", ledetekst(s).slice(0, 800))],
   ...(EL ? [["elevenlabs scribe_v1", (w) => scribe(w, "scribe_v1")], ["elevenlabs scribe_v2", (w) => scribe(w, "scribe_v2")]] : []),
-  ...(GEM ? [["gemini-3.5-flash", (w, s) => gemini(w, "gemini-3.5-flash", ledetekst(s))]] : []),
+  ["openai gpt-4o-transcribe + gateliste (nå i drift)", (w, s) => openai(w, "gpt-4o-transcribe", ledetekstGater(s))],
+  ...(GEM ? (process.env.GEM_MODELLER || "gemini-3.5-transcribe,gemini-3.8-flash,gemini-flash-latest").split(",").map((m) =>
+    [`${m} + gateliste`, (w, s) => gemini(w, m, ledetekstGater(s))]) : []),
+  ...(process.env.NB_URL ? (process.env.NB_MODELLER || "large").split(",").flatMap((m) => [
+    [`nb-whisper-${m}`, (w) => nbWhisper(w, m, "")],
+    [`nb-whisper-${m} + gateliste`, (w, s) => nbWhisper(w, m, "Gatenavn: " + GATER.join(", ") + ". " + STEDER.join(", ") + ".")]]) : []),
 ].filter(([n]) => !process.env.BARE_ORER || process.env.BARE_ORER.split(",").some((b) => n.includes(b)));
 
 // ---------- poeng ----------
@@ -118,7 +135,7 @@ async function arbeider() {
     console.log(`[${resultat.length}/${KLIPP.length}] ${k.p.id} ${k.type}: ` + ORER.map(([n]) => `${n.split(" ")[1] || n}=${rad.poeng[n] == null ? "-" : rad.poeng[n].toFixed(2)}`).join(" "));
   }
 }
-await Promise.all(Array.from({ length: 6 }, arbeider));
+await Promise.all(Array.from({ length: Number(process.env.PARALLELT) || 6 }, arbeider));
 fs.writeFileSync(path.join(UT, "resultat.json"), JSON.stringify(resultat, null, 1));
 
 const snitt = (rader, n) => { const v = rader.map((r) => r.poeng[n]).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
