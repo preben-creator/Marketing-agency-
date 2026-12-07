@@ -114,5 +114,27 @@ const lyd = (ms) => Buffer.alloc(Math.round(ms * 8)).toString("base64"); // PCMU
   assert.ok(serverWs.lukket);
   console.log("✓ Ugyldig signatur avvises før Grok kobles til");
 }
+// 6) Andre øre: Gemini velges når nøkkelen finnes, og får ledeteksten (med gateliste) og lyden
+{
+  const { andreOre, geminiSkrivNed } = await import("../worker/ringeagent-worker.js");
+  assert.equal(andreOre({ GEMINI_API_KEY: "g", ELEVENLABS_API_KEY: "e" }), "gemini");
+  assert.equal(andreOre({ ELEVENLABS_API_KEY: "e" }), "scribe");
+  assert.equal(andreOre({ GEMINI_API_KEY: "g", ANDRE_ORE: "scribe", ELEVENLABS_API_KEY: "e" }), "scribe");
+  assert.equal(andreOre({ GEMINI_API_KEY: "g", ANDRE_ORE: "av" }), "");
+  assert.equal(andreOre({ GEMINI_API_KEY: "g", SCRIBE: "av" }), "");
+  assert.equal(andreOre({}), "");
+  const gammel = globalThis.fetch; let sendt;
+  globalThis.fetch = async (url, opt) => { sendt = { url: String(url), body: JSON.parse(opt.body), h: opt.headers };
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "«Adressen er Solheimslien 47.»" }] } }] }) }; };
+  const t = await geminiSkrivNed({ GEMINI_API_KEY: "g" }, new Uint8Array([1, 2, 3]), "Gatenavn i nærheten: Solheimslien.");
+  globalThis.fetch = gammel;
+  assert.equal(t, "Adressen er Solheimslien 47.");
+  assert.ok(sendt.url.includes("gemini-flash-latest:generateContent") && !sendt.url.includes("key="), "nøkkelen i header, ikke i adressen");
+  assert.equal(sendt.h["x-goog-api-key"], "g");
+  assert.match(sendt.body.contents[0].parts[0].text, /Solheimslien/);
+  assert.equal(sendt.body.contents[0].parts[1].inlineData.data, "AQID");
+  assert.equal(sendt.body.generationConfig.thinkingConfig.thinkingBudget, 0, "uten tenking (raskere)");
+  console.log("✓ Andre øre: Gemini med gateliste, Scribe som reserve, kan slås av");
+}
 console.log("\nAlle testene bestått");
 process.exit(0);

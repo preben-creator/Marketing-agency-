@@ -40,7 +40,7 @@ class FakeWs {
 let serverWs, xaiWs;
 const openaiWs = [], geminiWs = [], elWs = [];
 let elFeil = false, elHold = null;
-const elSok = [];
+const elSok = [], gemOre = [];
 globalThis.WebSocketPair = function () { serverWs = new FakeWs(); return { 0: new FakeWs(), 1: serverWs }; };
 const OrigResponse = globalThis.Response;
 globalThis.Response = class extends OrigResponse {
@@ -76,6 +76,10 @@ globalThis.fetch = async (url, opt = {}) => {
     if (elFeil) return new OrigResponse("feil", { status: 400 });
     if (elHold) await elHold;
     return new OrigResponse(new Uint8Array([1, 2, 3]), { status: 200 });
+  }
+  if (url.includes("generativelanguage.googleapis.com") && url.includes(":generateContent")) {
+    const b = JSON.parse(opt.body); gemOre.push({ prompt: b.contents[0].parts[0].text, lyd: b.contents[0].parts[1].inlineData.data });
+    return OrigResponse.json({ candidates: [{ content: { parts: [{ text: "Åse Mjeldheim." }] } }] });
   }
   if (url.includes("generativelanguage.googleapis.com")) { const w = new FakeWs(); geminiWs.push(w); return { webSocket: w, status: 101 }; }
   if (url.startsWith("https://api.openai.com/v1/realtime")) { const w = new FakeWs(); openaiWs.push(w); return { webSocket: w, status: 101 }; }
@@ -818,8 +822,8 @@ await test("Demo (Gemini) med norsk lytting: OpenAI skriver ned talen, Gemini f�
     assert.equal(openaiWs.length, 2, "kobler ikke til på nytt etter at samtalen er slutt");
   } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; }
 });
-await test("Svar på navnespørsmål skrives også ned av ElevenLabs Scribe, og Petter får Scribe sin versjon", async () => {
-  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.ELEVENLABS_API_KEY = "e"; ringEnv.STEMME_MOTOR = "gemini";
+await test("Svar på navnespørsmål skrives også ned av ElevenLabs Scribe (ANDRE_ORE=scribe), og Petter får Scribe sin versjon", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.ELEVENLABS_API_KEY = "e"; ringEnv.STEMME_MOTOR = "gemini"; ringEnv.ANDRE_ORE = "scribe";
   try {
     const r = await twilioInn({ CallSid: "CAscr", From: "+4798765409", To: "+4755608323" });
     geminiWs.length = 0; openaiWs.length = 0; elSok.length = 0;
@@ -854,7 +858,47 @@ await test("Svar på navnespørsmål skrives også ned av ElevenLabs Scribe, og 
     await vent(30);
     assert.equal(elSok.filter((x) => x.stt).length, 0, "Scribe brukes ikke på andre svar");
     tlf.close();
-  } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; delete ringEnv.STEMME_MOTOR; }
+  } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; delete ringEnv.STEMME_MOTOR; delete ringEnv.ANDRE_ORE; }
+});
+await test("Andre øre: svar på navnespørsmål skrives også ned av Gemini (med ledeteksten), og Petter får den versjonen", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.STEMME_MOTOR = "gemini";
+  try {
+    const r = await twilioInn({ CallSid: "CAgem", From: "+4798765410", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; gemOre.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAgem", streamSid: "MZS", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const lytter = openaiWs[0], petter = geminiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    petter.emit({ serverContent: { outputTranscription: { text: "Hva er navnet ditt?" } } });
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(10);
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    for (let i = 0; i < 40; i++) tlf.emit({ event: "media", media: { track: "inbound", payload: Buffer.alloc(160, 0x55).toString("base64") } });
+    lytter.emit({ type: "input_audio_buffer.committed", item_id: "it1" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", item_id: "it1", transcript: "Åse Ljenthain." });
+    await vent(30);
+    const tekst = petter.ut.filter((m) => m.clientContent).map((m) => m.clientContent.turns[0].parts[0].text);
+    assert.equal(gemOre.length, 1, "Gemini-øret får lyden av svaret");
+    assert.ok(Buffer.from(gemOre[0].lyd, "base64").length > 44 + 40 * 160);
+    assert.match(gemOre[0].prompt, /Hva er navnet ditt/, "ledeteksten har spørsmålet");
+    assert.ok(tekst.includes("Åse Mjeldheim."), "Petter får Gemini-ørets nedskrift: " + JSON.stringify(tekst));
+    assert.ok(!tekst.includes("Åse Ljenthain."));
+    // Et svar på noe annet enn navn/adresse/nummer går ikke via det andre øret.
+    gemOre.length = 0;
+    petter.emit({ serverContent: { outputTranscription: { text: "Hvilken dag passer?" } } });
+    petter.emit({ serverContent: { turnComplete: true } });
+    await vent(10);
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    for (let i = 0; i < 40; i++) tlf.emit({ event: "media", media: { track: "inbound", payload: Buffer.alloc(160, 0x55).toString("base64") } });
+    lytter.emit({ type: "input_audio_buffer.committed", item_id: "it2" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", item_id: "it2", transcript: "Torsdag." });
+    await vent(30);
+    assert.equal(gemOre.length, 0, "andre øre brukes ikke på andre svar");
+    tlf.close();
+  } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.STEMME_MOTOR; }
 });
 await test("Norsk lytting: «kvinnelig» bytter til Eva", async () => {
   ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o";
