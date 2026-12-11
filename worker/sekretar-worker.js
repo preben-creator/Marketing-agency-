@@ -3015,7 +3015,7 @@ const CHAT_VERKTOY = [
       required: ["navn", "mobil"] } } },
   { type: "function", function: { name: "legg_igjen_beskjed",
     description: "Send en beskjed til bedriften: noe du ikke kan svare på, avbestilling, flytting, tilbud, akutte saker, klager, eller at kunden vil bli ringt opp.",
-    parameters: { type: "object", properties: { navn: { type: "string" }, mobil: { type: "string" }, epost: { type: "string" }, adresse: { type: "string", description: "Adressen saken gjelder, hvis kunden har sagt den" }, beskjed: { type: "string" } }, required: ["beskjed"] } } },
+    parameters: { type: "object", properties: { navn: { type: "string" }, mobil: { type: "string" }, epost: { type: "string" }, adresse: { type: "string", description: "Adressen saken gjelder, hvis kunden har sagt den" }, beskjed: { type: "string", description: "Kort og naturlig, skrevet til firmaet, for eksempel «HASTER: Vannlekkasje på badet, det renner nå. Vil bli ringt opp så snart som mulig.» Skriv aldri «oppringeren», «innringeren» eller «kunden bes»; navn, nummer og adresse står i egne felt." } }, required: ["beskjed"] } } },
 ];
 
 function chatInstruksjoner(profil, prov, direkte = false, venteliste = false) {
@@ -3311,10 +3311,11 @@ async function chatVerktoy(navn, a, kx) {
     if (rettSms) sendRettelenke(kx, rad, "Vi tar kontakt.");
     kx.beskjeder.push({ tekst: rad.beskjed, navn: rad.navn, mobil: rad.mobil });
     const haster = /^\s*haster/i.test(rad.beskjed);
-    kx.varsler.push(varsle(env, `${haster ? "HASTER: " : ""}Beskjed fra ${fraKanal}${rad.navn ? " fra " + rad.navn : ""}`, [
+    kx.varsler.push(varsle(env, `${haster ? "HASTER: " : ""}Beskjed ${kilde === "telefon" ? "på telefonen" : "i chatten"}${rad.navn ? " fra " + rad.navn : ""}`, [
       `${profil.navn} har fått en beskjed ${viaKanal}:`, "",
       `«${rad.beskjed}»`, "",
-      `Navn: ${rad.navn || "(ikke oppgitt)"}`, `Mobil: ${rad.mobil || "(ikke oppgitt)"}`, rad.epost ? `E-post: ${rad.epost}` : null, "",
+      `Navn: ${rad.navn || "(ikke oppgitt)"}`, `Mobil: ${rad.mobil || "(ikke oppgitt)"}`, rad.adresse ? `Adresse: ${rad.adresse}` : null, rad.epost ? `E-post: ${rad.epost}` : null, "",
+      rettSms ? "Kunden har fått en SMS med det som ble notert, og kan rette navn og adresse ved å svare på den. Du får en ny e-post hvis de retter noe." : null,
       "Sendt av KI-sekretæren fra Orvelo.",
     ].filter((x) => x !== null), kx.chat.varselEpost));
     return { ok: true, info: `Beskjeden er sendt til ${profil.kortnavn || profil.navn}, som tar kontakt.` };
@@ -3415,7 +3416,7 @@ export function telefonInstruksjoner(profil, direkte, venteliste, fra, smsRett =
 - Adresse: når kunden har sagt adressen, bruk sjekk_adresse og les opp adressen du får tilbake (gate og husnummer), og spør «stemmer det?». Hørte du ikke sikkert, spør én gang til om gatenavn og husnummer.
 - Sier kunden bare «hallo?», «ja» eller noe som ikke svarer på spørsmålet, har de ikke hørt deg: still det samme spørsmålet en gang til, kort. Det teller ikke som et forsøk, og si aldri at du ikke fikk med deg svaret når kunden ikke har svart.
 - Spør aldri om det samme mer enn to ganger. ${smsRett
-    ? "Sier kunden nei to ganger til navnet eller adressen, eller er du fortsatt usikker, si «Takk, da skriver jeg det slik.», skriv det du hørte med «(usikker)» bak, og gå videre. Når beskjeden eller timen er sendt, sier du «Du får en SMS med det jeg noterte. Er noe feil, svarer du bare på den.» Si aldri at det kommer en SMS før du har sendt. Gjenta det ikke en tredje gang."
+    ? "Sier kunden nei to ganger til navnet eller adressen, eller er du fortsatt usikker, si «Takk, da skriver jeg det slik.», skriv det du hørte med «(usikker)» bak, og gå videre. Når beskjeden eller timen er sendt, sier du «Du får en SMS med det jeg noterte. Er noe feil, svarer du bare på den.» Si aldri at det kommer en SMS før du har sendt. Gjenta det ikke en tredje gang. Avbryter kunden deg mens du gjentar eller spør om navn eller adresse, eller virker de utålmodige («det går fint», «bare send», «jeg har dårlig tid»), ikke mas: send beskjeden eller timen med det du har (skriv «(usikker)» bak det du ikke fikk bekreftet), og si så «Helt greit. Du får alt jeg har notert på SMS, så kan du rette det der hvis noe er feil.»"
     : "Er du fortsatt usikker etter to forsøk, si «Takk, da noterer jeg det slik, så sjekker firmaet det når de ringer deg», skriv det du hørte med «(usikker)» bak, og gå videre."}${befaring ? " Ta med adressen i adresse-feltet når du sender en beskjed." : ""}
 - Bare det kunden ber om: vil kunden bli ringt opp, ha et tilbud eller sier de ikke vil bestille nå, bruk legg_igjen_beskjed, aldri send_timeforesporsel. Book aldri en time eller befaring kunden ikke har bedt om.
 - Noe firmaet ikke gjør: spør kunden om en tjeneste firmaet ikke tilbyr, si det tydelig og vennlig med én setning, og spør om det er noe annet du kan hjelpe med. Book det aldri som en annen tjeneste.${befaring && profil.omraade ? `
