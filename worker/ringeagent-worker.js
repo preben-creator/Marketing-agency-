@@ -2094,7 +2094,10 @@ async function twilioInnringing(request, env, url, mangler) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const mangler = ["XAI_API_KEY", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"].filter((k) => !env[k]);
+    // Telefonen bruker Gemini (og OpenAI som reserve); Grok-nøkkelen (XAI_API_KEY) ble slettet 7.12 og trengs ikke lenger.
+    // Før 11.12 sto XAI_API_KEY her, så alle innringinger fikk «opptatt» etter at nøkkelen ble slettet.
+    const mangler = ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"].filter((k) => !env[k]);
+    if (!env.GEMINI_API_KEY && !env.OPENAI_API_KEY && !env.XAI_API_KEY) mangler.push("GEMINI_API_KEY eller OPENAI_API_KEY");
     if (!brukTelnyx(env) && !env.TWILIO_FROM) mangler.push("TWILIO_FROM eller TELNYX_*");
 
     // Telnyx sender hendelser hit. Innkommende anrop besvares og kobles til Grok; resten svarer vi bare OK på.
