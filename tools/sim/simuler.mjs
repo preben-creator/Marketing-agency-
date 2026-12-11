@@ -28,6 +28,10 @@ const [, , kommando, ...arg] = process.argv;
 const vent = (ms) => new Promise((r) => setTimeout(r, ms));
 const lesJson = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
 const opsjoner = Object.fromEntries(arg.filter((a) => a.includes("=")).map((a) => a.split("=")));
+// SIM_PERSONER=personer-220.json: et annet sett innringere (lages med «lag-flere»), arves av hver samtale.
+const PERSONFIL = path.join(HER, process.env.SIM_PERSONER || "personer.json");
+// SIM_PROFILER=profiler-ekte40.json: firmaene innringerne ringer (lages med «lag-ekte»).
+const PROFILFIL = path.join(HER, process.env.SIM_PROFILER || "profiler.json");
 
 // ---------- OpenAI ----------
 let tregApi = 0; // ganger et kall til OpenAI feilet eller hang og ble prøvd på nytt (skal ikke telle mot Petter)
@@ -106,6 +110,11 @@ const SCENARIER = [
   ["utålmodig", "Er utålmodig og kortfattet, svarer med få ord, og spør «hvor lenge tar dette?»."],
   ["eldre", "Er eldre og litt usikker, forklarer omstendelig, staver etternavnet ditt når du blir bedt om navn."],
 ];
+// Ekstra scenarier for større runder (lag-flere, 11.12).
+const SCENARIER_EKSTRA = [
+  ["avbryter", "Har dårlig tid. Når sekretæren gjentar eller spør om navn eller adresse en gang til, avbryter du med «det går fint, bare send det» eller «jeg har ikke tid til dette»."],
+  ["sjeldent-navn", "Har et sjeldent etternavn med æ, ø eller å (f.eks. Kvåle, Sæbø, Bjørkås). Staver det bare hvis du blir bedt om det."],
+];
 export const BRANSJER = [
   ["demo-rorlegger", "rørlegger"], ["demo-frisor", "frisør"], ["demo-tannlege", "tannlege"],
   ["sim-elektriker", "elektriker"], ["sim-tomrer", "tømrer/snekker"], ["sim-maler", "maler"],
@@ -149,6 +158,96 @@ async function lag() {
   }
   fs.writeFileSync(path.join(HER, "personer.json"), JSON.stringify(personer, null, 1));
   console.log(`Laget ${Object.keys(profiler).length} profiler og ${personer.length} innringere i ${HER}`);
+}
+
+// ---------- lag-flere: nye innringere til en større runde ----------
+// node tools/sim/simuler.mjs lag-flere personer-220.json antall=22  (antall per bransje; profilene i profiler.json brukes)
+async function lagFlere(fil, perBransje) {
+  const profiler = lesJson(PROFILFIL);
+  const alle = [...SCENARIER, ...SCENARIER_EKSTRA];
+  const personer = [];
+  let n = 0;
+  for (const [i, [id, bransje]] of BRANSJER.entries()) {
+    const typer = Array.from({ length: perBransje }, (_, k) => alle[(i * 3 + k) % alle.length]);
+    const innringere = [];
+    for (let fra = 0; fra < typer.length; fra += 8) {
+      const bit = typer.slice(fra, fra + 8);
+      console.log("Lager innringere:", bransje, fra + 1, "-", fra + bit.length);
+      const svar = await chat("gpt-4.1", "Du lager realistiske og varierte norske innringere til en test av en telefonsekretær. Svar med JSON.",
+        `Firmaet: ${JSON.stringify({ navn: profiler[id].navn, bransje, omraade: profiler[id].omraade, tjenester: profiler[id].tjenester, ekstra: profiler[id].ekstra })}\n\n` +
+        `Lag ${bit.length} innringere, én for hvert scenario under, som {"innringere":[...]}. Alle skal være forskjellige fra hverandre (navn, sak og sted), og ikke bruk disse navnene: ${innringere.map((x) => x.navn).join(", ") || "-"}. Hver har: navn (norsk fornavn og etternavn, varier mellom vanlige og mindre vanlige, mange med æ, ø eller å), ` +
+        `mobil (8 siffer, starter på 4 eller 9), adresse (gate/vei med husnummer og bydel/sted i Bergen-området, gjerne med æ, ø eller å, eller et sted utenfor området hvis scenariet sier det), ` +
+        `sak (hva de trenger, konkret og realistisk for dette firmaet), tid (når det passer, f.eks. «tirsdag formiddag»), ` +
+        `feil (bare for scenario retting: hva de sier feil først), ` +
+        `forventet (2-3 setninger: hva en god sekretær bør gjøre i denne samtalen, ut fra firmaets regler).\n\nScenarier:\n` +
+        bit.map((t, k) => `${k + 1}. ${t[0]}: ${t[1]}`).join("\n"), true, 1.0);
+      for (const [k, p] of (svar.innringere || []).slice(0, bit.length).entries()) innringere.push({ ...p, _t: bit[k] });
+    }
+    for (const p of innringere) {
+      const t = p._t; delete p._t;
+      const d = DIALEKTER[n % DIALEKTER.length], ty = TYDELIGHET[(n >> 1) % TYDELIGHET.length];
+      const st = STYRKE[(n * 3 + 1) % STYRKE.length], sy = STOY[(n * 5 + 2) % STOY.length];
+      personer.push({ id: `${String(n + 101)}-${id.replace(/^(demo|sim)-/, "")}-${t[0]}`, bransje: id, scenario: t[0], scenarioTekst: t[1],
+        ...p, mobil: String(p.mobil || "").replace(/\D/g, "").slice(-8),
+        stemme: STEMMER[n % STEMMER.length], dialekt: d[0], dialektInstruks: d[1], tydelighet: ty[0], tydelighetInstruks: ty[1],
+        styrke: st[0], styrkeDb: st[1], stoy: sy[0], stoyNiva: sy[1], sierHallo: n % 3 === 0 });
+      n++;
+    }
+  }
+  fs.writeFileSync(path.join(HER, fil), JSON.stringify(personer, null, 1));
+  console.log(`Laget ${personer.length} innringere i ${fil}`);
+}
+
+// ---------- lag-ekte: ekte firma rundt i landet (Preben 11.12) ----------
+// node tools/sim/simuler.mjs lag-ekte <firma.json> profiler-ekte40.json personer-ekte220.json antall=220
+// firma.json: [{id (org.nr), firma, bransje, adresse, postnr, sted, kommune, fylke, nettside}] fra ringelisten.
+// Navn, adresse og område er ekte; tjenester og priser er anslått. Innringerne får ekte adresser nær firmaet i «en».
+const BRANSJENAVN = { ror: "rørlegger", el: "elektriker", snekker: "tømrer/snekker", maler: "maler", frisor: "frisør", bil: "bilverksted",
+  rengjoring: "renholdsfirma", tak: "taktekker", skjonnhet: "skjønnhetssalong", flis: "flislegger", varme: "varmepumpe og ventilasjon", dyr: "dyreklinikk" };
+async function lagEkte(firmaFil, profilFil, personFil, antall) {
+  const firma = lesJson(firmaFil);
+  const demo = lesJson(path.join(ROT, "tools/demo-profiler.json"));
+  const profiler = fs.existsSync(path.join(HER, profilFil)) ? lesJson(path.join(HER, profilFil)) : {};
+  const alle = [...SCENARIER, ...SCENARIER_EKSTRA];
+  for (let i = 0; i < firma.length; i += 5) await Promise.all(firma.slice(i, i + 5).map(async (f) => {
+    const id = "ekte-" + f.id;
+    if (profiler[id]) return;
+    const bransje = BRANSJENAVN[f.bransje] || f.bransje;
+    const adresse = `${String(f.adresse).replace(/^c\/o [^,]+,\s*/i, "")}, ${[f.postnr, f.sted].filter(Boolean).join(" ")}`.replace(/\s+/g, " ");
+    const p = await chat("gpt-4.1", "Du lager sekretærprofiler for ekte norske småfirma til en test av en KI-sekretær. Svar med JSON i nøyaktig samme form som eksempelet.",
+      `Firma: ${f.firma} (${bransje}), forretningsadresse ${adresse}, kommune ${f.kommune || f.sted}, ${f.fylke}${f.nettside ? ", nettside " + f.nettside : ""}.\n` +
+      `Lag profilen slik firmaet sannsynligvis ville satt den opp. Bruk det ekte navnet (pent skrevet, f.eks. «Klima og Bygg AS»), adressen over, sted = kommunen, og omraade = kommunen og nabokommunene de realistisk dekker. ` +
+      `type "befaring" for håndverk hos kunden, "time" hvis kunden kommer til firmaet. Tjenester og priser: realistiske anslag for ${bransje} i ${f.fylke}. telefon "", epost "". usikkert: list det du har anslått.\n\nEksempel:\n${JSON.stringify(demo["demo-rorlegger"])}`, true, 0.5);
+    profiler[id] = { ...p, adresse, kalender: p.type === "time", ekte: { orgnr: f.id, fylke: f.fylke, kommune: f.kommune || f.sted } };
+    console.log("Profil:", profiler[id].navn, "|", adresse, "|", profiler[id].omraade);
+  }));
+  fs.writeFileSync(path.join(HER, profilFil), JSON.stringify(profiler, null, 1));
+  const ider = firma.map((f) => "ekte-" + f.id);
+  const rader = [];
+  for (let j = 0; j < ider.length; j += 8) await Promise.all(ider.slice(j, j + 8).map(async (id, jj) => {
+    const i = j + jj;
+    const per = Math.floor(antall / ider.length) + (i < antall % ider.length ? 1 : 0);
+    const typer = Array.from({ length: per }, (_, k) => alle[(i * 3 + k) % alle.length]);
+    const pr = profiler[id];
+    const svar = await chat("gpt-4.1", "Du lager realistiske og varierte norske innringere til en test av en telefonsekretær. Svar med JSON.",
+      `Firmaet: ${JSON.stringify({ navn: pr.navn, bransje: pr.bransje, adresse: pr.adresse, omraade: pr.omraade, tjenester: pr.tjenester, ekstra: pr.ekstra })}\n\n` +
+      `Lag ${per} innringere, én for hvert scenario under, som {"innringere":[...]}. Folk som bor i området firmaet dekker (${pr.omraade}), med navn som er vanlige der (også mindre vanlige navn, mange med æ, ø eller å). Hver har: navn (fornavn og etternavn), ` +
+      `mobil (8 siffer, starter på 4 eller 9), adresse (en sannsynlig gate med husnummer og sted i området, eller et sted utenfor området hvis scenariet sier det), ` +
+      `sak (konkret og realistisk for dette firmaet), tid (når det passer), feil (bare for scenario retting: hva de sier feil først), ` +
+      `forventet (2-3 setninger: hva en god sekretær bør gjøre, ut fra firmaets regler).\n\nScenarier:\n` + typer.map((t, k) => `${k + 1}. ${t[0]}: ${t[1]}`).join("\n"), true, 1.0);
+    (svar.innringere || []).slice(0, per).forEach((p, k) => rader.push({ i, k, t: typer[k], p }));
+  }));
+  rader.sort((a, b) => a.i - b.i || a.k - b.k);
+  const ut = rader.map(({ i, t, p }, n) => {
+    const d = DIALEKTER[n % DIALEKTER.length], ty = TYDELIGHET[(n >> 1) % TYDELIGHET.length];
+    const st = STYRKE[(n * 3 + 1) % STYRKE.length], sy = STOY[(n * 5 + 2) % STOY.length];
+    return { id: `${String(n + 201)}-${firma[i].bransje}-${String(firma[i].kommune || firma[i].sted || "").toLowerCase().replace(/[^a-zæøå]+/g, "")}-${t[0]}`,
+      bransje: ider[i], scenario: t[0], scenarioTekst: t[1], ...p, mobil: String(p.mobil || "").replace(/\D/g, "").slice(-8),
+      stemme: STEMMER[n % STEMMER.length], dialekt: d[0], dialektInstruks: d[1], tydelighet: ty[0], tydelighetInstruks: ty[1],
+      styrke: st[0], styrkeDb: st[1], stoy: sy[0], stoyNiva: sy[1], sierHallo: n % 3 === 0 };
+  });
+  fs.writeFileSync(path.join(HER, personFil), JSON.stringify(ut, null, 1));
+  console.log(`Laget ${Object.keys(profiler).length} profiler og ${ut.length} innringere`);
 }
 
 // ---------- lyd ----------
@@ -292,15 +391,15 @@ async function enSamtale(personId, oppsett, ut) {
     // omtrent som i ekte SSB-tall (Ødegård 4230, Odegard 11). SIM_SSB=ekte bruker ekte SSB.
     if (/ssb\.no\/_\/service\/mimir\/nameSearch/.test(String(url)) && process.env.SIM_SSB !== "ekte") {
       const q = new URL(String(url)).searchParams.get("name").toUpperCase();
-      const kjente = new Set(lesJson(path.join(HER, "personer.json")).flatMap((p) => String(p.navn).toUpperCase().split(/\s+/)));
+      const kjente = new Set(lesJson(PERSONFIL).flatMap((p) => String(p.navn).toUpperCase().split(/\s+/)));
       return new Response(JSON.stringify({ response: { docs: kjente.has(q) ? [{ name: q, count: 3000, type: "family" }] : [] } }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     if (/ssb\.no/.test(String(url))) return ekteFetch(url, opt);
     stoppet.push(String(url).slice(0, 90));
     return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
   };
-  const person = lesJson(path.join(HER, "personer.json")).find((p) => p.id === personId);
-  const profiler = lesJson(path.join(HER, "profiler.json"));
+  const person = lesJson(PERSONFIL).find((p) => p.id === personId);
+  const profiler = lesJson(PROFILFIL);
   // SIM_EVA=halv: annenhver samtale (partall) med kvinnestemmen Eva, slik kunden kan velge i profilen («stemme: kvinne»).
   const eva = process.env.SIM_EVA === "alle" || (process.env.SIM_EVA === "halv" && parseInt(personId, 10) % 2 === 0)
     || (process.env.SIM_EVA === "odde" && parseInt(personId, 10) % 2 === 1); // odde: motsatt av halv, for å skille stemme fra oppgave
@@ -572,7 +671,7 @@ async function dom1(res, profil) {
 
 // ---------- kjor: mange samtaler ----------
 async function kjor(ut) {
-  const personer = lesJson(path.join(HER, "personer.json"));
+  const personer = lesJson(PERSONFIL);
   const stemmer = (opsjoner.stemme || "el,gemini").split(",");
   const bare = opsjoner.bare ? new Set(opsjoner.bare.split(",")) : null;
   const parallelt = Number(opsjoner.parallelt) || 5;
@@ -641,6 +740,8 @@ async function rapport(ut) {
 }
 
 if (kommando === "lag") await lag();
+else if (kommando === "lag-ekte") await lagEkte(arg[0], arg[1], arg[2], Number(opsjoner.antall) || 220);
+else if (kommando === "lag-flere") await lagFlere(arg[0], Number(opsjoner.antall) || 22);
 else if (kommando === "en") {
   // Et ubehandlet tidsavbrudd krasjet av og til en samtale uten spor (2.12). Skriv hele stakken til mappa, så vi ser om det er Petter eller testen.
   const krasj = (e) => { try { fs.mkdirSync(arg[2], { recursive: true }); fs.writeFileSync(path.join(arg[2], "krasj.txt"), String((e && e.stack) || e)); } catch {} console.error("KRASJ", e); process.exit(1); };
@@ -651,7 +752,7 @@ else if (kommando === "kjor") await kjor(arg[0]);
 else if (kommando === "rapport") await rapport(arg[0]);
 else if (kommando === "dom") {
   // Dømmer ferdige samtaler på nytt (for eksempel etter at dommerens spørsmål er endret): node tools/sim/simuler.mjs dom <utmappe>
-  const profiler = lesJson(path.join(HER, "profiler.json"));
+  const profiler = lesJson(PROFILFIL);
   const mapper = fs.readdirSync(arg[0]).map((d) => path.join(arg[0], d, "resultat.json")).filter((f) => fs.existsSync(f));
   for (let i = 0; i < mapper.length; i += 5) await Promise.all(mapper.slice(i, i + 5).map(async (f) => {
     const res = lesJson(f), profil = profiler[res.person.bransje] || {};

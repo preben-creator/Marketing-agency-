@@ -1,0 +1,5219 @@
+{
+ "ekte-988106542": {
+  "navn": "Klima og Bygg AS",
+  "kortnavn": "Klima og Bygg",
+  "bransje": "rørleggerfirma",
+  "type": "befaring",
+  "sted": "Oslo",
+  "adresse": "Stanseveien 18, 0975 Oslo",
+  "omraade": "Oslo, Lørenskog, Bærum, Nordre Follo",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent mandag til torsdag fra 07:30 til 16:00, fredag til 15:00. Døgnvakt for akutte vannskader og lekkasjer hele døgnet, også kveld og helg.",
+  "ansatte": [
+   "Per",
+   "Ali",
+   "Marthe"
+  ],
+  "tjenester": [
+   [
+    "Akutt",
+    [
+     [
+      "Lekkasje / vannskade (døgnvakt)",
+      "utrykning fra 2 100 kr",
+      60
+     ],
+     [
+      "Tett avløp",
+      "fra 1 650 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bad og kjøkken",
+    [
+     [
+      "Gratis befaring for nytt bad",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Bytte toalett",
+      "fra 5 100 kr",
+      120
+     ],
+     [
+      "Bytte blandebatteri",
+      "fra 2 100 kr",
+      60
+     ],
+     [
+      "Montere oppvaskmaskin",
+      "fra 1 900 kr",
+      60
+     ],
+     [
+      "Kjøkken: nytt røropplegg",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Varme og vann",
+    [
+     [
+      "Bytte varmtvannsbereder",
+      "fra 15 900 kr",
+      180
+     ],
+     [
+      "Vannbåren varme / varmepumpe",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Service og vedlikehold",
+      "fra 1 350 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (lekkasje, vannskade, tett avløp som renner over, ingen vann): døgnvakten gjelder hele døgnet alle dager, også kveld, natt og helg. Si aldri at firmaet har stengt eller at de må vente til i morgen, og ikke bruk ledige tider for akutte saker. Be kunden stenge hovedkranen hvis vann renner, ta navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med ordet AKUTT først. Si så at vakthavende rørlegger ringer tilbake innen 15 minutter. Utrykning koster fra 2 100 kroner. Vanlige jobber (bad, bereder, service) bookes som befaring i åpningstiden. Klima og Bygg AS er godkjent våtromsbedrift og gir fem års garanti på arbeid. Tar ikke jobber med gass. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Klima og Bygg",
+   "varmtvannsbereder",
+   "blandebatteri",
+   "våtrom",
+   "hovedkran",
+   "Per",
+   "Ali",
+   "Marthe"
+  ],
+  "usikkert": [
+   "ansattnavn",
+   "priser",
+   "eksakt område"
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "988106542",
+   "fylke": "Oslo",
+   "kommune": "Oslo"
+  }
+ },
+ "ekte-914084806": {
+  "navn": "INDIEHAIR AS",
+  "kortnavn": "INDIEHAIR",
+  "bransje": "frisørsalong",
+  "type": "time",
+  "sted": "Larvik",
+  "adresse": "Iver Hesselbergs vei 3, 3260 Larvik",
+  "omraade": "Larvik, Sandefjord og Porsgrunn",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "09:00",
+    "17:00"
+   ],
+   "2": [
+    "09:00",
+    "17:00"
+   ],
+   "3": [
+    "09:00",
+    "17:00"
+   ],
+   "4": [
+    "09:00",
+    "19:00"
+   ],
+   "5": [
+    "09:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Salongen har åpent mandag til onsdag fra ni til fem, torsdag til sju og fredag til tre. Stengt lørdag og søndag.",
+  "ansatte": [
+   "Ingrid",
+   "Maria",
+   "Emma"
+  ],
+  "tjenester": [
+   [
+    "Dameklipp",
+    [
+     [
+      "Vask, klipp og styling",
+      "fra 750 kr",
+      45
+     ],
+     [
+      "Klipp uten vask",
+      "fra 600 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Herreklipp",
+    [
+     [
+      "Vask, klipp og styling",
+      "fra 550 kr",
+      30
+     ],
+     [
+      "Maskinklipp",
+      "fra 350 kr",
+      20
+     ]
+    ]
+   ],
+   [
+    "Fargebehandling",
+    [
+     [
+      "Farge ettervekst",
+      "fra 950 kr",
+      90
+     ],
+     [
+      "Foliestriper (halvt hode)",
+      "fra 1 300 kr",
+      120
+     ],
+     [
+      "Foliestriper (helt hode)",
+      "fra 1 700 kr",
+      150
+     ]
+    ]
+   ],
+   [
+    "Barneklipp",
+    [
+     [
+      "Barn 0–10 år",
+      "fra 350 kr",
+      20
+     ]
+    ]
+   ],
+   [
+    "Kur og pleie",
+    [
+     [
+      "Hårkur med hodebunnsmassasje",
+      "fra 250 kr",
+      15
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "INDIEHAIR AS er en moderne frisørsalong sentralt i Larvik, med fokus på personlig service og kvalitet. Vi tilbyr klipp, farge, styling og pleie for damer, herrer og barn. Book time for ønsket behandling, eller ring oss for veiledning. Prisene kan variere etter hårlengde og tidsbruk. Se flere detaljer og inspirasjon på iconhairspa.no. Dette er en testprofil brukt av Orvelo for å demonstrere KI-sekretær.",
+  "stikkord": [
+   "INDIEHAIR",
+   "frisør",
+   "klipp",
+   "farge",
+   "Larvik",
+   "Iver Hesselbergs vei",
+   "Ingrid",
+   "Maria",
+   "Emma"
+  ],
+  "usikkert": [
+   "ansatte: Ingrid, Maria, Emma",
+   "tjenestepriser og behandlingstyper",
+   "åpningstider"
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "914084806",
+   "fylke": "Vestfold",
+   "kommune": "Larvik"
+  }
+ },
+ "ekte-876082632": {
+  "navn": "Buskerud Malerforretning AS",
+  "kortnavn": "Buskerud Malerforretning",
+  "bransje": "malerfirma",
+  "type": "befaring",
+  "sted": "Kongsberg",
+  "adresse": "Skrubbmoen 6, 3619 Skollenborg",
+  "omraade": "Kongsberg, Øvre Eiker, Flesberg, Notodden",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent mandag til torsdag fra kl 07 til 16, fredag til 15. Befaring etter avtale, også ettermiddag ved behov.",
+  "ansatte": [
+   "Ole",
+   "Martin",
+   "Lise"
+  ],
+  "tjenester": [
+   [
+    "Innendørs maling",
+    [
+     [
+      "Maling av stue (vegger og tak)",
+      "fra 7 900 kr",
+      240
+     ],
+     [
+      "Maling av ett soverom",
+      "fra 3 900 kr",
+      120
+     ],
+     [
+      "Sparkling og maling av gipsvegger",
+      "fra 2 900 kr per rom",
+      180
+     ]
+    ]
+   ],
+   [
+    "Utvendig maling",
+    [
+     [
+      "Maling av enebolig (2 etg)",
+      "fra 29 000 kr",
+      900
+     ],
+     [
+      "Maling av terrasse/balkong",
+      "fra 4 900 kr",
+      180
+     ],
+     [
+      "Beising av hytte",
+      "pris etter befaring",
+      180
+     ]
+    ]
+   ],
+   [
+    "Tapetsering og spesialoppdrag",
+    [
+     [
+      "Tapetsering av vegg",
+      "fra 2 500 kr per vegg",
+      120
+     ],
+     [
+      "Fjerning av gammel tapet",
+      "fra 1 200 kr per vegg",
+      60
+     ],
+     [
+      "Maling av trapp",
+      "fra 5 500 kr",
+      240
+     ]
+    ]
+   ],
+   [
+    "Befaring og rådgivning",
+    [
+     [
+      "Gratis befaring og tilbud",
+      "gratis",
+      60
+     ],
+     [
+      "Farge- og materialvalg, rådgivning",
+      "fra 950 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Buskerud Malerforretning AS utfører innvendig og utvendig malerarbeid, tapetsering og sparkling for private og bedrifter i Kongsberg og omegn. Gratis befaring avtales på dagtid, men vi kan også møte på ettermiddag etter avtale. Vi bruker kvalitetsprodukter og gir garanti på utført arbeid. Priser varierer med underlag og størrelse, endelig tilbud gis etter befaring. For større prosjekter eller spesielle ønsker, anbefales det å avtale tid for gjennomgang på stedet. Vi tar ikke oppdrag med fasadevask alene. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Buskerud Malerforretning",
+   "maling",
+   "innvendig",
+   "utvendig",
+   "befaring",
+   "Kongsberg",
+   "Ole",
+   "Martin",
+   "Lise"
+  ],
+  "usikkert": [
+   "Priseksempler er anslått for typiske jobber i Buskerud.",
+   "Navn på ansatte er antatt.",
+   "Områder utenfor Kongsberg er anslått ut fra vanlig dekningsområde for malerfirma."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "876082632",
+   "fylke": "Buskerud",
+   "kommune": "Kongsberg"
+  }
+ },
+ "ekte-998864232": {
+  "navn": "Tune Byggservice AS",
+  "kortnavn": "Tune Byggservice",
+  "bransje": "tømrer/snekkerfirma",
+  "type": "befaring",
+  "sted": "Sarpsborg",
+  "adresse": "Tuneveien 14, 1710 Sarpsborg",
+  "omraade": "Sarpsborg, Fredrikstad, Rakkestad, Halden, Moss",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "14:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra klokken 07 til 16, fredag til 14. Vi tilbyr gratis befaring og gir uforpliktende pristilbud på alle oppdrag.",
+  "ansatte": [
+   "Thomas",
+   "Jonas"
+  ],
+  "tjenester": [
+   [
+    "Nybygg og tilbygg",
+    [
+     [
+      "Gratis befaring og tilbud",
+      "gratis",
+      60
+     ],
+     [
+      "Bygge tilbygg (pris etter befaring)",
+      "fra 19 000 kr/m²",
+      60
+     ],
+     [
+      "Oppføring av garasje",
+      "fra 160 000 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Rehabilitering og oppussing",
+    [
+     [
+      "Bytte vinduer",
+      "fra 7 500 kr pr stk",
+      60
+     ],
+     [
+      "Bytte dører",
+      "fra 5 500 kr pr stk",
+      60
+     ],
+     [
+      "Etterisolering av bolig",
+      "fra 1 200 kr/m²",
+      60
+     ],
+     [
+      "Legge nytt tak (inkl. tekking)",
+      "fra 1 900 kr/m²",
+      60
+     ],
+     [
+      "Innvendig oppussing (panel, gulv, vegg)",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Småjobber og service",
+    [
+     [
+      "Montering av kjøkken",
+      "fra 18 000 kr",
+      120
+     ],
+     [
+      "Skifte listverk",
+      "fra 150 kr/m",
+      60
+     ],
+     [
+      "Bygge terrasse",
+      "fra 1 200 kr/m²",
+      60
+     ],
+     [
+      "Montering av innerdør",
+      "fra 2 900 kr pr stk",
+      60
+     ],
+     [
+      "Timepris snekker",
+      "fra 790 kr/timen",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Tune Byggservice AS tilbyr gratis befaring i Sarpsborg og nærliggende kommuner. Vi utfører alt fra mindre snekkeroppdrag og service til større prosjekter som tilbygg, rehabilitering og nybygg. Alle jobber prises etter befaring, og vi gir skriftlig tilbud før oppstart. Vi har lang erfaring og fokus på kvalitet. Firmaet har sentral godkjenning og benytter kun faglærte tømrere. Vi tar ikke på oss jobber innen mur, rør eller el, men samarbeider med lokale fagfolk ved behov. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Tune Byggservice",
+   "tømrer",
+   "snekker",
+   "tilbygg",
+   "rehabilitering",
+   "nybygg",
+   "Sarpsborg",
+   "Fredrikstad",
+   "Thomas",
+   "Jonas"
+  ],
+  "usikkert": [
+   "Priser på tilbygg, garasje, etterisolering, tak, terrasse, kjøkkenmontering og timepris er anslått basert på lokale markedspriser for Østfold.",
+   "Navn på ansatte er antatt."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "998864232",
+   "fylke": "Østfold",
+   "kommune": "Sarpsborg"
+  }
+ },
+ "ekte-963825250": {
+  "navn": "SEKO ELEKTRO AS",
+  "kortnavn": "SEKO Elektro",
+  "bransje": "elektrikerfirma",
+  "type": "befaring",
+  "sted": "Lillestrøm",
+  "adresse": "Industriveien 9B, 2020 Skedsmokorset",
+  "omraade": "Lillestrøm, Skedsmo, Rælingen, Lørenskog, Nittedal, Gjerdrum og omegn",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent mandag til torsdag fra kl 07 til 16, fredag til 15. For akutte elektriske feil har vi vakttelefon hele døgnet, også kveld og helg.",
+  "ansatte": [
+   "Per",
+   "Morten",
+   "Maria"
+  ],
+  "tjenester": [
+   [
+    "Akutt",
+    [
+     [
+      "Strømbrudd / sikring går (døgnvakt)",
+      "utrykning fra 2 100 kr",
+      60
+     ],
+     [
+      "Feil på sikringsskap",
+      "fra 1 800 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bolig og oppussing",
+    [
+     [
+      "El-sjekk av bolig",
+      "fra 1 500 kr",
+      60
+     ],
+     [
+      "Bytte sikringsskap",
+      "fra 12 900 kr",
+      180
+     ],
+     [
+      "Montere stikkontakt",
+      "fra 1 400 kr",
+      45
+     ],
+     [
+      "Montere elbillader",
+      "fra 12 500 kr",
+      120
+     ],
+     [
+      "Belysning inne/ute",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Service og næring",
+    [
+     [
+      "Serviceavtale bedrift",
+      "pris etter avtale",
+      60
+     ],
+     [
+      "Utvidelse av anlegg",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Termografering",
+      "fra 2 900 kr",
+      90
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (strømbrudd, sikring som går gjentatte ganger, brent lukt eller gnister): Døgnvakt hele døgnet, alle dager, også kveld og helg. Ikke si at firmaet har stengt eller at kunden må vente til neste dag for akutte saker. Be kunden slå av hovedsikringen hvis det lukter brent, noter navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med ordet AKUTT først. Si at vakthavende elektriker ringer tilbake innen 15 minutter. Utrykning koster fra 2 100 kroner. Vanlige jobber (el-sjekk, elbillader, sikringsskap) bookes som befaring i åpningstiden. SEKO Elektro AS er registrert elinstallatør og tilbyr fem års garanti på arbeid. De tar ikke jobber med høyspent eller industri. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "SEKO Elektro",
+   "elektriker",
+   "elbillader",
+   "sikringsskap",
+   "strømbrudd",
+   "Per",
+   "Morten",
+   "Maria"
+  ],
+  "usikkert": [
+   "Navn på ansatte er anslått.",
+   "Priser og tidsbruk er anslått basert på vanlig nivå for elektrikere i Akershus.",
+   "Områdevalg er anslått ut fra lokasjon og typisk dekningsområde."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "963825250",
+   "fylke": "Akershus",
+   "kommune": "Lillestrøm"
+  }
+ },
+ "ekte-932942577": {
+  "navn": "STAR BILSKADE SELJORD AS",
+  "kortnavn": "Star Bilskade",
+  "bransje": "bilverksted",
+  "type": "time",
+  "sted": "firmaet",
+  "adresse": "Århusmoen 9, 3840 Seljord",
+  "omraade": "Seljord, Kviteseid, Bø, Tokke, Vinje",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Verkstedet har åpent mandag til torsdag fra klokka åtte til seksten, fredag til femten. Stengt lørdag og søndag.",
+  "ansatte": [
+   "Per",
+   "Kari",
+   "Morten"
+  ],
+  "tjenester": [
+   [
+    "Skade og reparasjon",
+    [
+     [
+      "EU-kontroll (personbil)",
+      "fra 1 295 kr",
+      60
+     ],
+     [
+      "Service personbil",
+      "fra 2 990 kr",
+      120
+     ],
+     [
+      "Skadeoppretting (karosseri)",
+      "pris etter takst",
+      60
+     ],
+     [
+      "Lakkering av panel",
+      "fra 3 900 kr",
+      120
+     ]
+    ]
+   ],
+   [
+    "Verkstedtjenester",
+    [
+     [
+      "Bytte bremser foran/bak",
+      "fra 3 500 kr",
+      90
+     ],
+     [
+      "Oljeskift",
+      "fra 1 190 kr",
+      45
+     ],
+     [
+      "Dekkskift (inkl. balansering)",
+      "fra 690 kr",
+      30
+     ],
+     [
+      "AC-service",
+      "fra 1 490 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Ekstra",
+    [
+     [
+      "Gratis taksering av bilskade",
+      "gratis",
+      30
+     ],
+     [
+      "Hente/levering av bil i Seljord",
+      "fra 300 kr",
+      30
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Star Bilskade Seljord AS utfører alle typer bilskadereparasjoner, EU-kontroller, service og vedlikehold på de fleste bilmerker. Gratis taksering av bilskader. Vi samarbeider med alle forsikringsselskap. Henting og levering av bil i Seljord-området kan avtales mot tillegg. Time må alltid avtales på forhånd. For pristilbud på skadeoppretting og lakkering må bilen vises for takst. Dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Star Bilskade",
+   "bilverksted",
+   "EU-kontroll",
+   "bilskade",
+   "karosseri",
+   "Per",
+   "Kari",
+   "Morten",
+   "Seljord"
+  ],
+  "usikkert": [
+   "Priser på service, lakkering, og bremsebytte er anslag basert på vanlige priser i Telemark.",
+   "Navn på ansatte er antatt.",
+   "Område: Kviteseid, Bø, Tokke og Vinje er antatt som naturlige naboområder."
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "932942577",
+   "fylke": "Telemark",
+   "kommune": "Seljord"
+  }
+ },
+ "ekte-980608646": {
+  "navn": "URD KLIMA SANDNES AS",
+  "kortnavn": "URD Klima Sandnes",
+  "bransje": "rørleggerfirma",
+  "type": "befaring",
+  "sted": "Sandnes",
+  "adresse": "Kvålkroken 16, 4323 Sandnes",
+  "omraade": "Sandnes, Stavanger, Sola, Randaberg",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra 07:30 til 16:00, fredag til 15:00. Døgnvakt for akutte rørlekkasjer og vannskader hele døgnet, alle dager.",
+  "ansatte": [
+   "Rune",
+   "Daniel"
+  ],
+  "tjenester": [
+   [
+    "Akutt",
+    [
+     [
+      "Lekkasje / vannskade (døgnvakt)",
+      "utrykning fra 2 100 kr",
+      60
+     ],
+     [
+      "Tett avløp",
+      "fra 1 590 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bad og kjøkken",
+    [
+     [
+      "Gratis befaring og tilbud på nytt bad",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Bytte toalett",
+      "fra 5 200 kr",
+      120
+     ],
+     [
+      "Bytte blandebatteri",
+      "fra 2 200 kr",
+      60
+     ],
+     [
+      "Montere oppvaskmaskin eller kjøkkenkran",
+      "fra 1 800 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Varme og vann",
+    [
+     [
+      "Bytte varmtvannsbereder",
+      "fra 15 900 kr",
+      180
+     ],
+     [
+      "Vannbåren varme / varmepumpe",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Service og kontroll",
+      "fra 1 490 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (lekkasje, vannskade, tett avløp som renner over, ingen vann): Døgnvakt gjelder hele døgnet, alle dager. Ikke si at firmaet har stengt eller at kunden må vente til i morgen, og ikke bruk ledige tider for akutte saker. Be kunden stenge hovedkranen hvis vann renner, ta navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med ordet AKUTT først. Si så at vakthavende rørlegger ringer tilbake innen 15 minutter. Utrykning koster fra 2 100 kroner. Andre jobber (bad, bereder, service) bookes som befaring i åpningstiden. URD Klima Sandnes AS er godkjent våtromsbedrift og gir fem års garanti på arbeid. De utfører ikke gassjobber. Dette er et testfirma brukt av Orvelo for å vise KI-sekretær.",
+  "stikkord": [
+   "URD Klima Sandnes",
+   "rørlegger",
+   "varmtvannsbereder",
+   "våtrom",
+   "hovedkran",
+   "Rune",
+   "Daniel"
+  ],
+  "usikkert": [
+   "Priser er anslått basert på vanlig nivå i Rogaland",
+   "Navn på ansatte er antatt",
+   "Område dekning er anslått ut fra beliggenhet"
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "980608646",
+   "fylke": "Rogaland",
+   "kommune": "Sandnes"
+  }
+ },
+ "ekte-912444759": {
+  "navn": "Strømsheim Bygg AS",
+  "kortnavn": "Strømsheim Bygg",
+  "bransje": "tømrer/snekkerfirma",
+  "type": "befaring",
+  "sted": "Ålesund",
+  "adresse": "Flatholmvegen 7, 6002 Ålesund",
+  "omraade": "Ålesund, Sula, Giske, Haram og omegn",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret er åpent hverdager fra klokka sju til seksten, fredag til femten. Befaringer og håndverksoppdrag utføres i arbeidstiden. For akutte skader, ta kontakt, så prøver vi å hjelpe så raskt vi kan.",
+  "ansatte": [
+   "Ola",
+   "Per",
+   "Martin"
+  ],
+  "tjenester": [
+   [
+    "Befaring og småjobber",
+    [
+     [
+      "Gratis befaring og tilbud",
+      "gratis befaring",
+      45
+     ],
+     [
+      "Bytte dør eller vindu",
+      "fra 4 900 kr per stk",
+      120
+     ],
+     [
+      "Montere listverk eller panel",
+      "fra 790 kr per meter",
+      90
+     ],
+     [
+      "Små reparasjoner (f.eks. kledning, terrasse)",
+      "fra 1 990 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Større prosjekter",
+    [
+     [
+      "Tilbygg og påbygg",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Oppføring av garasje",
+      "fra 249 000 kr",
+      120
+     ],
+     [
+      "Totalrenovering av bolig",
+      "pris etter befaring",
+      90
+     ]
+    ]
+   ],
+   [
+    "Timearbeid",
+    [
+     [
+      "Tømrerarbeid (timepris)",
+      "fra 790 kr/time",
+      60
+     ],
+     [
+      "Montering av kjøkken",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Strømsheim Bygg AS utfører alt av tømrer- og snekkerarbeid for private og bedrifter, fra små reparasjoner til større prosjekter som tilbygg og totalrenovering. Vi tilbyr gratis befaring og uforpliktende pristilbud i Ålesund og omegn. Våre tømrere har lang erfaring og leverer arbeid med høy kvalitet. Akutte skader (f.eks. stormskader, innbrudd) prioriteres så langt vi har kapasitet. Si aldri at firmaet har stengt, men forklar at hastesaker vurderes fortløpende. Book vanlige oppdrag som befaring i åpningstiden. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Strømsheim Bygg",
+   "tømrer",
+   "snekker",
+   "befaring",
+   "Ålesund",
+   "vinduer",
+   "dører",
+   "tilbygg",
+   "Ola",
+   "Per",
+   "Martin"
+  ],
+  "usikkert": [
+   "Prisnivåer for tjenester er anslått ut fra vanlige priser i regionen.",
+   "Navn på ansatte er antatt.",
+   "Områder utenom Ålesund (Sula, Giske, Haram) er antatt som aktuelle nabokommuner."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "912444759",
+   "fylke": "Møre og Romsdal",
+   "kommune": "Ålesund"
+  }
+ },
+ "ekte-992622377": {
+  "navn": "Grimstad Renhold AS",
+  "kortnavn": "Grimstad Renhold",
+  "bransje": "renholdsfirma",
+  "type": "befaring",
+  "sted": "Arendal",
+  "adresse": "Industritoppen 7, 4848 Arendal",
+  "omraade": "Arendal, Grimstad og Froland",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "14:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til fredag fra klokken 08 til 16, lørdager fra 08 til 14. Stengt søndag. For faste kunder tilbyr vi også renhold på kveldstid etter avtale.",
+  "ansatte": [
+   "Anne",
+   "Siri",
+   "Marius"
+  ],
+  "tjenester": [
+   [
+    "Privat renhold",
+    [
+     [
+      "Hovedrengjøring (inntil 100 kvm)",
+      "fra 2 500 kr",
+      180
+     ],
+     [
+      "Flyttevask (befaring og tilbud)",
+      "gratis befaring",
+      30
+     ],
+     [
+      "Vask av leilighet (per gang)",
+      "fra 1 200 kr",
+      90
+     ],
+     [
+      "Fast vaskehjelp (hver uke eller annenhver uke)",
+      "fra 550 kr/timen",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bedrift og næring",
+    [
+     [
+      "Kontorvask (befaring og tilbud)",
+      "gratis befaring",
+      30
+     ],
+     [
+      "Trappevask (per oppgang)",
+      "fra 750 kr",
+      45
+     ],
+     [
+      "Byggvask etter oppussing",
+      "pris etter befaring",
+      30
+     ]
+    ]
+   ],
+   [
+    "Ekstra tjenester",
+    [
+     [
+      "Vindusvask (inntil 10 vinduer)",
+      "fra 950 kr",
+      60
+     ],
+     [
+      "Tepperens (per rom)",
+      "fra 700 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "For flyttevask, kontorvask og større oppdrag tilbyr vi alltid gratis befaring for å gi et nøyaktig tilbud. Vi benytter miljøvennlige produkter og har fornøydgaranti på alle oppdrag. Prisene gjelder for Arendal, Grimstad og Froland, og inkluderer utstyr. For faste kunder kan renhold også utføres på kvelder eller helg etter avtale. Vi har erfaring med både private hjem, kontor, barnehager og borettslag. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Grimstad Renhold",
+   "vask",
+   "flyttevask",
+   "kontorvask",
+   "vindusvask",
+   "Anne",
+   "Siri",
+   "Marius"
+  ],
+  "usikkert": [
+   "Priser for tjenester er anslått basert på typiske renholdsfirma i Agder.",
+   "Navn på ansatte er antatt.",
+   "Områdevalg (Grimstad og Froland i tillegg til Arendal) er anslått som naturlig dekningsområde."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "992622377",
+   "fylke": "Agder",
+   "kommune": "Arendal"
+  }
+ },
+ "ekte-923160388": {
+  "navn": "NBN FLORØ AS",
+  "kortnavn": "NBN Florø",
+  "bransje": "elektrikerfirma",
+  "type": "befaring",
+  "sted": "Kinn",
+  "adresse": "Markegata 63A, Florø",
+  "omraade": "Kinn, Bremanger, Sunnfjord",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent hverdager fra halv åtte til fire, fredag til tre. Vakttelefon for strømbrudd og akutte feil utenom åpningstid.",
+  "ansatte": [
+   "Jan Arild",
+   "Morten",
+   "Sindre"
+  ],
+  "tjenester": [
+   [
+    "Akutt",
+    [
+     [
+      "Strømbrudd / sikring som går (vakt)",
+      "utrykning fra 2 100 kr",
+      60
+     ],
+     [
+      "Feil på sikringsskap",
+      "fra 1 490 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bolig og fritidsbolig",
+    [
+     [
+      "El-sjekk av bolig",
+      "fra 2 490 kr",
+      90
+     ],
+     [
+      "Bytte sikringsskap",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Montere stikkontakt",
+      "fra 1 200 kr",
+      45
+     ],
+     [
+      "Montere lader til elbil",
+      "fra 8 900 kr",
+      120
+     ],
+     [
+      "Montere belysning/lampe",
+      "fra 990 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Næring og service",
+    [
+     [
+      "Serviceavtale for næringsbygg",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Feilsøking elektrisk anlegg",
+      "fra 1 390 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (strømbrudd, feil på sikringsskap eller brannfarlige feil): Vakttelefonen gjelder hele døgnet, også kveld, natt og helg. Ikke si at firmaet har stengt eller at kunden må vente til i morgen for akutte saker. Be kunden slå av strømmen hvis det lukter svidd eller er røyk, ta navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med ordet AKUTT først. Si at vakthavende elektriker ringer tilbake innen 15 minutter. Utrykning koster fra 2 100 kroner. Vanlige jobber (el-sjekk, elbillader, bytte sikringsskap) bookes som befaring i åpningstiden. NBN Florø AS er registrert elektroinstallatør og utfører arbeid i tråd med forskriftene. Tar ikke jobber med høyspenning eller industribygg. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "NBN Florø",
+   "elektriker",
+   "sikringsskap",
+   "elbillader",
+   "strømbrudd",
+   "Jan Arild",
+   "Morten",
+   "Sindre"
+  ],
+  "usikkert": [
+   "Priser på tjenester er anslått etter gjeldende markedsnivå for elektriker i Vestland",
+   "Område antatt ut fra geografisk nærhet og vanlig praksis"
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "923160388",
+   "fylke": "Vestland",
+   "kommune": "Kinn"
+  }
+ },
+ "ekte-943604770": {
+  "navn": "Sulland Harstad AS",
+  "kortnavn": "Sulland Harstad",
+  "bransje": "bilverksted",
+  "type": "time",
+  "sted": "Harstad",
+  "adresse": "Samagata 33, 9403 Harstad",
+  "omraade": "Harstad, Kvæfjord og Tjeldsund",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "16:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Verkstedet har åpent mandag til fredag fra 07:30 til 16:00. Stengt lørdag og søndag.",
+  "ansatte": [
+   "Per",
+   "Anita",
+   "Morten"
+  ],
+  "tjenester": [
+   [
+    "Service og vedlikehold",
+    [
+     [
+      "EU-kontroll (PKK)",
+      "fra 1 195 kr",
+      60
+     ],
+     [
+      "Oljeskift inkl. filter",
+      "fra 1 690 kr",
+      60
+     ],
+     [
+      "Service etter intervall (personbil)",
+      "fra 2 990 kr",
+      120
+     ],
+     [
+      "Bremsebytte (foran eller bak)",
+      "fra 3 900 kr",
+      90
+     ]
+    ]
+   ],
+   [
+    "Feilsøking og reparasjon",
+    [
+     [
+      "Feilsøking elektronikk/diagnose",
+      "fra 1 200 kr",
+      45
+     ],
+     [
+      "Skifte av eksosanlegg",
+      "fra 4 500 kr",
+      120
+     ],
+     [
+      "Bytte av startbatteri",
+      "fra 2 200 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Dekk og hjul",
+    [
+     [
+      "Dekkhotell, sesong",
+      "fra 1 250 kr",
+      10
+     ],
+     [
+      "Dekkskift (4 hjul)",
+      "fra 650 kr",
+      30
+     ],
+     [
+      "Avbalansering",
+      "fra 700 kr",
+      30
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Alle priser er veiledende og avhenger av bilmodell. Verkstedet utfører service, EU-kontroll, reparasjoner og dekktjenester på de fleste bilmerker. Time må avtales på forhånd. For hasteoppdrag eller berging, kontakt Sulland Harstad direkte på telefon. Sulland Harstad AS er autorisert bilverksted og medlem av Bilbransjeforbundet. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Sulland Harstad",
+   "bilservice",
+   "EU-kontroll",
+   "oljeskift",
+   "dekkhotell",
+   "verksted",
+   "Harstad",
+   "Per",
+   "Anita",
+   "Morten"
+  ],
+  "usikkert": [
+   "Priser og tidsbruk er anslag basert på vanlige satser for bilverksted i Troms.",
+   "Navn på ansatte er anslått.",
+   "Områdevalg inkluderer Kvæfjord og Tjeldsund basert på geografisk nærhet."
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "943604770",
+   "fylke": "Troms",
+   "kommune": "Harstad"
+  }
+ },
+ "ekte-817115772": {
+  "navn": "Jurgita Renhold AS",
+  "kortnavn": "Jurgita Renhold",
+  "bransje": "renholdsfirma",
+  "type": "befaring",
+  "sted": "Vardø",
+  "adresse": "Ordfører Halvaris gate 13, 9960 Kiberg",
+  "omraade": "Vardø, Vadsø og Båtsfjord",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "09:00",
+    "14:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra klokken 8 til 16, fredag fra 8 til 16 og lørdag fra 9 til 14. Stengt søndag. For faste kunder kan vi tilby renhold utenfor åpningstid etter avtale.",
+  "ansatte": [
+   "Jurgita",
+   "Agnieszka"
+  ],
+  "tjenester": [
+   [
+    "Privat renhold",
+    [
+     [
+      "Vask av leilighet/bolig (standard, inntil 90 m²)",
+      "fra 1 350 kr",
+      120
+     ],
+     [
+      "Flyttevask (inntil 90 m²)",
+      "fra 3 900 kr",
+      240
+     ],
+     [
+      "Hovedrengjøring (inntil 90 m²)",
+      "fra 2 100 kr",
+      180
+     ],
+     [
+      "Vask av hytte (inntil 60 m²)",
+      "fra 1 100 kr",
+      90
+     ]
+    ]
+   ],
+   [
+    "Bedrift og næring",
+    [
+     [
+      "Kontorvask (per gang, inntil 100 m²)",
+      "fra 1 200 kr",
+      90
+     ],
+     [
+      "Byggrenhold (pris etter befaring)",
+      "etter avtale",
+      60
+     ],
+     [
+      "Vindusvask (inntil 10 vinduer)",
+      "fra 600 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Ekstra tjenester",
+    [
+     [
+      "Tepperens (per rom)",
+      "fra 600 kr",
+      60
+     ],
+     [
+      "Møbelrens (per sofa/stol)",
+      "fra 400 kr",
+      45
+     ],
+     [
+      "Desinfisering (små lokaler)",
+      "fra 900 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Jurgita Renhold AS tilbyr grundig og pålitelig renhold for både private og bedrifter i Vardø, Vadsø og Båtsfjord. Alle oppdrag avtales med gratis befaring, og vi gir fast pris før oppstart. Vi bruker miljøvennlige produkter der det er mulig. For større eller spesielle oppdrag, som byggrenhold eller flyttevask over 100 m², avtales pris etter befaring. Vi har lang erfaring med renhold i arktiske forhold. For faste kunder kan vi tilby rengjøring også på kveldstid eller helg etter avtale.",
+  "stikkord": [
+   "Jurgita Renhold",
+   "renhold",
+   "flyttevask",
+   "kontorvask",
+   "Kiberg",
+   "Vardø",
+   "Agnieszka"
+  ],
+  "usikkert": [
+   "Priser er anslått ut fra gjennomsnitt for Finnmark og kan variere med størrelse og tilstand.",
+   "Område: Vadsø og Båtsfjord er lagt til som realistiske nabokommuner.",
+   "Ansatte: Navnet Agnieszka er antatt som eksempel på en ekstra ansatt."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "817115772",
+   "fylke": "Finnmark",
+   "kommune": "Vardø"
+  }
+ },
+ "ekte-930723266": {
+  "navn": "Lundeberg Malerservice AS",
+  "kortnavn": "Lundeberg Malerservice",
+  "bransje": "malerfirma",
+  "type": "befaring",
+  "sted": "Trondheim",
+  "adresse": "Gammel-lina 52B, 7028 Trondheim",
+  "omraade": "Trondheim, Malvik, Melhus, Skaun",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent hverdager fra klokka sju til fire, fredag til tre. Befaring og arbeid utføres etter avtale, også på kveldstid ved behov.",
+  "ansatte": [
+   "Per Lundeberg",
+   "Anne",
+   "Marius"
+  ],
+  "tjenester": [
+   [
+    "Innvendig maling",
+    [
+     [
+      "Maling av stue (vegger og tak, inntil 25 m²)",
+      "fra 7 900 kr inkl. materiell",
+      240
+     ],
+     [
+      "Sparkling og maling av soverom (inntil 12 m²)",
+      "fra 4 900 kr",
+      180
+     ],
+     [
+      "Oppussing av kjøkken (maling, sparkling, lister)",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Utvendig maling",
+    [
+     [
+      "Maling av enebolig (inntil 120 m² grunnflate)",
+      "fra 29 000 kr inkl. stillas",
+      480
+     ],
+     [
+      "Maling av terrasse eller veranda",
+      "fra 3 500 kr",
+      120
+     ]
+    ]
+   ],
+   [
+    "Tapetsering og spesialarbeid",
+    [
+     [
+      "Tapetsering av ett rom (inntil 15 m²)",
+      "fra 4 500 kr + tapet",
+      180
+     ],
+     [
+      "Legging av glassfiberstrie",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Befaring og rådgivning",
+    [
+     [
+      "Gratis befaring og pristilbud",
+      "gratis",
+      45
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Lundeberg Malerservice AS tilbyr gratis befaring og uforpliktende pristilbud i Trondheim og nabokommunene. Vi utfører alt fra innvendig maling og sparkling til utvendig maling, tapetsering og mindre oppussingsprosjekter. Kvelds- og helgearbeid kan avtales ved behov. Vi bruker miljøvennlige produkter der det er mulig, og gir garanti på utført arbeid. Priser varierer etter omfang og underlag, og endelig tilbud gis etter befaring. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Lundeberg Malerservice",
+   "maling",
+   "sparkling",
+   "tapetsering",
+   "Trondheim",
+   "Per Lundeberg",
+   "befaring"
+  ],
+  "usikkert": [
+   "Priseksempler er anslag basert på typisk markedsnivå for malertjenester i Trøndelag.",
+   "Navn på ansatte (utenom Per Lundeberg) er antatt.",
+   "Områdevalg er anslått ut fra vanlige dekningsområder for malerfirma i Trondheim."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "930723266",
+   "fylke": "Trøndelag",
+   "kommune": "Trondheim"
+  }
+ },
+ "ekte-989877801": {
+  "navn": "Grunnmurspesialisten AS",
+  "kortnavn": "Grunnmurspesialisten",
+  "bransje": "taktekker og grunnmursarbeid",
+  "type": "befaring",
+  "sted": "Hamar",
+  "adresse": "Høyensalgata 75, 2317 Hamar",
+  "omraade": "Hamar, Stange, Ringsaker og Løten",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "14:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra 07 til 16, fredag til 14. For hasteoppdrag utenom åpningstid, ring oss så vurderer vi kapasitet.",
+  "ansatte": [
+   "Ole",
+   "Magnus"
+  ],
+  "tjenester": [
+   [
+    "Taktekking",
+    [
+     [
+      "Gratis befaring og vurdering av tak",
+      "gratis",
+      60
+     ],
+     [
+      "Skifte takstein (inkl. lekter, papp, beslag)",
+      "fra 1 900 kr per m²",
+      120
+     ],
+     [
+      "Reparasjon av taklekkasje",
+      "fra 3 500 kr",
+      90
+     ],
+     [
+      "Montering av snøfanger",
+      "fra 3 200 kr per løpemeter",
+      90
+     ],
+     [
+      "Takrenner, nedløp og beslag",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Grunnmur og fuktsikring",
+    [
+     [
+      "Befaring og fuktsjekk av grunnmur",
+      "gratis",
+      60
+     ],
+     [
+      "Utvendig fuktsikring/drenering",
+      "fra 2 500 kr per løpemeter",
+      180
+     ],
+     [
+      "Reparasjon av sprekker i grunnmur",
+      "fra 4 500 kr",
+      90
+     ]
+    ]
+   ],
+   [
+    "Vedlikehold og service",
+    [
+     [
+      "Årlig taksjekk og rens",
+      "fra 2 900 kr",
+      60
+     ],
+     [
+      "Snørydding på tak (vinter)",
+      "fra 2 500 kr",
+      90
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Grunnmurspesialisten AS er en lokal spesialist på taktekking og grunnmursarbeid i Hamar og omegn. Vi tilbyr gratis befaring på alle oppdrag. For større takjobber og grunnmursarbeid gir vi fastpris etter befaring. Vi har lang erfaring med både rehabilitering og nybygg. Vi tar ikke på oss oppdrag med torvtak eller asbest. Ved akutte lekkasjer kan vi ofte rykke ut samme dag, men dette avhenger av kapasitet. Kontakt oss for en uforpliktende vurdering av ditt tak eller grunnmur. Dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Grunnmurspesialisten",
+   "taktekking",
+   "grunnmur",
+   "fuktsikring",
+   "Ole",
+   "Magnus",
+   "Hamar"
+  ],
+  "usikkert": [
+   "Priser per m² og løpemeter er anslått ut fra lokale markeder.",
+   "Ansattenavn er antatt.",
+   "Områdevalg (Stange, Ringsaker, Løten) er anslått ut fra vanlig praksis.",
+   "Akutt-tilgjengelighet utenom åpningstid er usikker."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "989877801",
+   "fylke": "Innlandet",
+   "kommune": "Hamar"
+  }
+ },
+ "ekte-991238387": {
+  "navn": "HETTY FRISØR NUF",
+  "kortnavn": "Hetty Frisør",
+  "bransje": "frisørsalong",
+  "type": "time",
+  "sted": "Bodø",
+  "adresse": "Mørkvedsentret 15, 8028 Bodø",
+  "omraade": "Bodø, Fauske og omegn",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "09:00",
+    "17:00"
+   ],
+   "2": [
+    "09:00",
+    "17:00"
+   ],
+   "3": [
+    "09:00",
+    "17:00"
+   ],
+   "4": [
+    "09:00",
+    "17:00"
+   ],
+   "5": [
+    "09:00",
+    "16:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Salongen har åpent mandag til torsdag fra 09 til 17, fredag til 16. Lørdag og søndag stengt. Kveldstimer kan avtales på forespørsel.",
+  "ansatte": [
+   "Hetty",
+   "Maria"
+  ],
+  "tjenester": [
+   [
+    "Klipp",
+    [
+     [
+      "Dameklipp",
+      "fra 650 kr",
+      45
+     ],
+     [
+      "Herreklipp",
+      "fra 490 kr",
+      30
+     ],
+     [
+      "Barneklipp (0-12 år)",
+      "fra 390 kr",
+      30
+     ],
+     [
+      "Maskinklipp",
+      "fra 290 kr",
+      15
+     ]
+    ]
+   ],
+   [
+    "Farge og striper",
+    [
+     [
+      "Farge ettervekst",
+      "fra 950 kr",
+      90
+     ],
+     [
+      "Farge hele håret",
+      "fra 1 250 kr",
+      120
+     ],
+     [
+      "Foliestriper",
+      "fra 1 490 kr",
+      120
+     ],
+     [
+      "Balayage",
+      "fra 1 990 kr",
+      150
+     ]
+    ]
+   ],
+   [
+    "Styling og behandling",
+    [
+     [
+      "Vask og føn",
+      "fra 350 kr",
+      30
+     ],
+     [
+      "Kur inkl. massasje",
+      "fra 250 kr",
+      15
+     ],
+     [
+      "Oppsett/brud",
+      "fra 1 200 kr",
+      90
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Alle behandlinger utføres i salongen på Mørkvedsentret. Vi anbefaler å bestille time på forhånd, men drop-in kan være mulig ved ledig kapasitet. Priser varierer etter hårtype og tidsbruk. Hetty Frisør tilbyr også råd om produkter og hårpleie. Se www.hettys.no for mer informasjon. Dette er et demofirma brukt av Orvelo for å vise KI-sekretær.",
+  "stikkord": [
+   "Hetty Frisør",
+   "frisør Bodø",
+   "dameklipp",
+   "herreklipp",
+   "farge",
+   "striper",
+   "Mørkvedsentret",
+   "Maria"
+  ],
+  "usikkert": [
+   "Priser og behandlingstider er anslått ut fra normalt nivå i Nordland.",
+   "Navnet på ansatte er antatt basert på firmanavn og vanlige fornavn."
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "991238387",
+   "fylke": "Nordland",
+   "kommune": "Bodø"
+  }
+ },
+ "ekte-913493931": {
+  "navn": "SPRAYTANHUSET AS",
+  "kortnavn": "Spraytanhuset",
+  "bransje": "skjønnhetssalong",
+  "type": "time",
+  "sted": "Oslo",
+  "adresse": "Jacob Aalls gate 17A, 0364 Oslo",
+  "omraade": "Oslo, Bærum, Lørenskog, Nordre Follo",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "10:00",
+    "18:00"
+   ],
+   "2": [
+    "10:00",
+    "18:00"
+   ],
+   "3": [
+    "10:00",
+    "18:00"
+   ],
+   "4": [
+    "10:00",
+    "18:00"
+   ],
+   "5": [
+    "10:00",
+    "16:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra 10 til 18, fredag fra 10 til 16. Stengt lørdag og søndag. Timebestilling via nettside eller telefon.",
+  "ansatte": [
+   "Maria",
+   "Sofie"
+  ],
+  "tjenester": [
+   [
+    "Spraytan",
+    [
+     [
+      "Spraytan hel kropp",
+      "fra 490 kr",
+      30
+     ],
+     [
+      "Spraytan halv kropp",
+      "fra 350 kr",
+      20
+     ],
+     [
+      "Spraytan med ekstra mørk farge",
+      "fra 550 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Vipper og bryn",
+    [
+     [
+      "Farging av vipper eller bryn",
+      "fra 290 kr",
+      20
+     ],
+     [
+      "Forming av bryn",
+      "fra 350 kr",
+      20
+     ],
+     [
+      "Vippeløft inkl. farge",
+      "fra 790 kr",
+      50
+     ]
+    ]
+   ],
+   [
+    "Voksing",
+    [
+     [
+      "Voksing av legger",
+      "fra 390 kr",
+      30
+     ],
+     [
+      "Voksing av armhuler",
+      "fra 250 kr",
+      15
+     ],
+     [
+      "Voksing av ansikt",
+      "fra 290 kr",
+      20
+     ]
+    ]
+   ],
+   [
+    "Pakker",
+    [
+     [
+      "Spraytan + bryn/vipper",
+      "fra 690 kr",
+      50
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Spraytanhuset AS tilbyr profesjonell spraytan, bryn- og vippebehandlinger samt voksing, utført av erfarne terapeuter. Vi bruker kun kvalitetsprodukter og tilpasser behandlingene etter kundens ønsker. Time må bestilles på forhånd. Gratis konsultasjon før første spraytan. Avbestilling senest 24 timer før time. Se mer på www.spraytanhuset.no. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Spraytanhuset",
+   "spraytan",
+   "bryn",
+   "vipper",
+   "voksing",
+   "skjønnhetssalong",
+   "Maria",
+   "Sofie"
+  ],
+  "usikkert": [
+   "Tjenestepriser og behandlingstyper er anslått ut fra typiske priser i Oslo-området. Navn på ansatte er antatt. Åpningstider er anslått basert på bransjestandard."
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "913493931",
+   "fylke": "Oslo",
+   "kommune": "Oslo"
+  }
+ },
+ "ekte-916696612": {
+  "navn": "PLUG-IN SERVICE AS",
+  "kortnavn": "Plug-In Service",
+  "bransje": "varmepumpe og ventilasjon",
+  "type": "befaring",
+  "sted": "Nittedal",
+  "adresse": "Brennaveien 16, 1481 Hagan",
+  "omraade": "Nittedal, Skedsmo, Lillestrøm, Gjerdrum, Oslo nord",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent hverdager fra åtte til fire, fredag til tre. Henvendelser utenom åpningstid besvares neste virkedag.",
+  "ansatte": [
+   "Per",
+   "Lars",
+   "Ingrid"
+  ],
+  "tjenester": [
+   [
+    "Varmepumpe",
+    [
+     [
+      "Gratis befaring og tilbud på varmepumpe",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Montering av luft/luft-varmepumpe",
+      "fra 21 900 kr inkl. standard montering",
+      240
+     ],
+     [
+      "Årlig service varmepumpe",
+      "fra 1 690 kr",
+      60
+     ],
+     [
+      "Feilsøking/reparasjon varmepumpe",
+      "fra 1 490 kr + deler",
+      60
+     ]
+    ]
+   ],
+   [
+    "Ventilasjon",
+    [
+     [
+      "Gratis befaring og tilbud på ventilasjonsanlegg",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Montering av balansert ventilasjon (enebolig)",
+      "fra 49 000 kr inkl. standard montering",
+      360
+     ],
+     [
+      "Rens og service ventilasjonsanlegg",
+      "fra 2 490 kr",
+      120
+     ],
+     [
+      "Feilsøking/reparasjon ventilasjon",
+      "fra 1 490 kr + deler",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "PLUG-IN SERVICE AS tilbyr gratis befaring og uforpliktende tilbud på varmepumpe og ventilasjon i Nittedal og omegn. Vi leverer og monterer anlegg fra kjente produsenter, og utfører service, feilsøking og rens. Ta kontakt for avtale om befaring eller spørsmål om produkter og løsninger. Vi gir fem års garanti på nyinstallasjon. Priser på montering gjelder standard installasjon – tilleggsarbeid avtales etter befaring. Dette er et demofirma brukt av Orvelo for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Plug-In Service",
+   "varmepumpe",
+   "ventilasjon",
+   "befaring",
+   "service",
+   "Nittedal",
+   "Per",
+   "Lars",
+   "Ingrid"
+  ],
+  "usikkert": [
+   "Priser på montering og service er anslag basert på typiske markedspriser i Akershus.",
+   "Områdevalg inkluderer Oslo nord og nærliggende kommuner etter sannsynlig dekningsområde for denne typen firma.",
+   "Navn på ansatte er antatt."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "916696612",
+   "fylke": "Akershus",
+   "kommune": "Nittedal"
+  }
+ },
+ "ekte-980236226": {
+  "navn": "Askim & Mysen Rør AS",
+  "kortnavn": "Askim & Mysen Rør",
+  "bransje": "rørleggerfirma",
+  "type": "befaring",
+  "sted": "Indre Østfold",
+  "adresse": "Moreneveien 1, 1859 Slitu",
+  "omraade": "Indre Østfold, Marker, Skiptvet, Eidsberg, Trøgstad, Rakkestad, Mysen, Askim",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent mandag til torsdag 07:00–16:00, fredag til 15:00. Døgnvakt for akutte vannlekkasjer og tette avløp hele døgnet, alle dager, også kveld og helg.",
+  "ansatte": [
+   "Jan Erik",
+   "Morten",
+   "Espen",
+   "Line"
+  ],
+  "tjenester": [
+   [
+    "Akutt",
+    [
+     [
+      "Lekkasje / vannskade (døgnvakt)",
+      "utrykning fra 1 990 kr",
+      60
+     ],
+     [
+      "Tett avløp",
+      "fra 1 590 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bad og kjøkken",
+    [
+     [
+      "Gratis befaring og tilbud på nytt bad",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Bytte toalett",
+      "fra 4 900 kr",
+      120
+     ],
+     [
+      "Bytte blandebatteri",
+      "fra 2 100 kr",
+      60
+     ],
+     [
+      "Montere oppvaskmaskin",
+      "fra 1 800 kr",
+      60
+     ],
+     [
+      "Kjøkken: ny vask og kran",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Varme og vann",
+    [
+     [
+      "Bytte varmtvannsbereder",
+      "fra 15 900 kr",
+      180
+     ],
+     [
+      "Service på vannbåren varme",
+      "fra 1 490 kr",
+      60
+     ],
+     [
+      "Installere varmepumpe",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Service og kontroll",
+      "fra 1 390 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (lekkasje, vannskade, tett avløp): Døgnvakt gjelder hele døgnet, alle dager, også kveld, natt og helg. Si aldri at firmaet er stengt eller at kunden må vente til i morgen, og ikke bruk ledige tider for akutte saker. Be kunden stenge hovedkranen hvis vann renner, ta navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med ordet AKUTT først. Si så at vakthavende rørlegger ringer tilbake innen 15 minutter. Utrykning koster fra 1 990 kroner. Vanlige jobber (bad, bereder, service) bookes som befaring i åpningstiden. Askim & Mysen Rør AS er godkjent våtromsbedrift og gir fem års garanti på arbeid. De tar ikke jobber med gass. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Askim & Mysen Rør",
+   "vannlekkasje",
+   "tett avløp",
+   "varmtvannsbereder",
+   "våtrom",
+   "hovedkran",
+   "Jan Erik",
+   "Morten",
+   "Espen",
+   "Line"
+  ],
+  "usikkert": [
+   "ansatte",
+   "priser på tjenester",
+   "nøyaktig område"
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "980236226",
+   "fylke": "Østfold",
+   "kommune": "Indre Østfold"
+  }
+ },
+ "ekte-982777461": {
+  "navn": "ÅL INSTALLASJON AS",
+  "kortnavn": "Ål Installasjon",
+  "bransje": "elektrikerfirma",
+  "type": "befaring",
+  "sted": "Ål",
+  "adresse": "Sundrevegen 172, 3570 Ål",
+  "omraade": "Ål, Hol, Gol, Nesbyen",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent mandag til torsdag fra 07:30 til 16:00, fredag til 15:00. Vakttelefon for strømutfall og feil på det elektriske anlegget utenom åpningstid.",
+  "ansatte": [
+   "Ola",
+   "Marius"
+  ],
+  "tjenester": [
+   [
+    "Akutt elektriker",
+    [
+     [
+      "Strømutfall / sikring som går (vakt)",
+      "utrykning fra 2 100 kr",
+      60
+     ],
+     [
+      "Feil på sikringsskap",
+      "fra 1 800 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "El-installasjon og service",
+    [
+     [
+      "Befaring for nytt elektrisk anlegg",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Bytte sikringsskap til automatsikringer",
+      "fra 14 900 kr",
+      180
+     ],
+     [
+      "Montere stikkontakt / lyspunkt",
+      "fra 1 250 kr",
+      60
+     ],
+     [
+      "El-sjekk / kontroll av el-anlegg",
+      "fra 1 490 kr",
+      90
+     ],
+     [
+      "Ladestasjon for elbil (inkl. montering)",
+      "fra 13 900 kr",
+      150
+     ],
+     [
+      "Montere varmekabler (bad/gang)",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Smarthus og oppgradering",
+    [
+     [
+      "Montering av smarthus-løsninger",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Bytte dimmer eller lysbryter",
+      "fra 1 390 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (strømutfall, sikringer som ikke kan slås på, brent lukt fra sikringsskap): vakttelefonen gjelder hele døgnet, også kveld, natt og helg. Si aldri at firmaet har stengt eller at de må vente til i morgen, og ikke bruk ledige tider for akutte saker. Be kunden slå av hovedsikringen ved røyk eller brent lukt, ta navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med ordet AKUTT først. Si at vakthavende elektriker ringer tilbake innen 15 minutter. Utrykning koster fra 2 100 kroner. Vanlige jobber (nytt sikringsskap, elbil-lader, befaring) bookes som befaring i åpningstiden. Ål Installasjon AS er registrert installatør og gir fem års garanti på arbeid. De tar ikke jobber med høyspent eller industri. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Ål Installasjon",
+   "elektriker",
+   "sikringsskap",
+   "elbil-lader",
+   "smarthus",
+   "Ola",
+   "Marius",
+   "Buskerud"
+  ],
+  "usikkert": [
+   "Priser på bytte sikringsskap, elbil-lader og servicejobber er anslått ut fra typisk nivå i Buskerud.",
+   "Navn på ansatte er antatt."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "982777461",
+   "fylke": "Buskerud",
+   "kommune": "Ål"
+  }
+ },
+ "ekte-816017122": {
+  "navn": "Bjarne W. Sørensen AS",
+  "kortnavn": "Bjarne W. Sørensen",
+  "bransje": "tømrer- og snekkerfirma",
+  "type": "befaring",
+  "sted": "Tønsberg",
+  "adresse": "Orions vei 4, 3113 Tønsberg",
+  "omraade": "Tønsberg, Færder, Sandefjord, Horten",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret er åpent mandag til torsdag fra kl. 07 til 16, fredag til 15. Vi tilbyr befaringer og oppfølging i åpningstiden. For akutte skader utenom åpningstid, ta kontakt via nettsiden.",
+  "ansatte": [
+   "Bjarne W. Sørensen",
+   "Jørgen",
+   "Marius"
+  ],
+  "tjenester": [
+   [
+    "Tømrer- og snekkerarbeid",
+    [
+     [
+      "Gratis befaring og tilbud",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Bytte vinduer eller dører",
+      "fra 5 500 kr pr stk",
+      120
+     ],
+     [
+      "Legge parkett eller laminatgulv",
+      "fra 350 kr pr m²",
+      180
+     ],
+     [
+      "Bygge terrasse/veranda",
+      "fra 1 500 kr pr m²",
+      180
+     ],
+     [
+      "Sette opp lettvegg",
+      "fra 4 900 kr pr vegg",
+      120
+     ],
+     [
+      "Listing av rom (gulv/tak)",
+      "fra 2 500 kr pr rom",
+      120
+     ],
+     [
+      "Montere kjøkken",
+      "pris etter befaring",
+      180
+     ],
+     [
+      "Reparasjon av råteskader",
+      "pris etter befaring",
+      120
+     ]
+    ]
+   ],
+   [
+    "Småjobber og service",
+    [
+     [
+      "Henge opp dør eller vindu",
+      "fra 1 800 kr",
+      90
+     ],
+     [
+      "Montere garderobeskap",
+      "fra 1 500 kr",
+      90
+     ],
+     [
+      "Bytte ut foringer eller lister",
+      "fra 950 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Vi tar på oss alt fra små serviceoppdrag til større prosjekter innen tømrer- og snekkerarbeid. Gratis befaring i Tønsberg-området, og vi gir uforpliktende pristilbud. Vi bruker kun kvalitetsmaterialer fra anerkjente leverandører. Bjarne W. Sørensen AS har sentral godkjenning og over 30 års erfaring i bransjen. Ta kontakt for å avtale befaring, eller send oss en forespørsel via bwsorensen.no. Vi utfører ikke malerarbeid eller elektriske installasjoner, men samarbeider gjerne med andre fagfolk ved behov. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Bjarne W. Sørensen",
+   "tømrer",
+   "snekker",
+   "vinduer",
+   "dører",
+   "gulv",
+   "terasse",
+   "Tønsberg",
+   "Jørgen",
+   "Marius"
+  ],
+  "usikkert": [
+   "Priser per m² og småjobber er anslått etter vanlige Vestfold-nivåer",
+   "Navn på ansatte utenom Bjarne er antatt",
+   "Områdedekning antatt ut fra lokasjon"
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "816017122",
+   "fylke": "Vestfold",
+   "kommune": "Tønsberg"
+  }
+ },
+ "ekte-973192302": {
+  "navn": "KOMPONISTEN FRISØRSALONG AS",
+  "kortnavn": "Komponisten Frisørsalong",
+  "bransje": "frisør",
+  "type": "time",
+  "sted": "Kristiansand",
+  "adresse": "Østre ringvei 20, 4632 Kristiansand S",
+  "omraade": "Kristiansand, Vennesla og Lillesand",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "09:00",
+    "17:00"
+   ],
+   "2": [
+    "09:00",
+    "17:00"
+   ],
+   "3": [
+    "09:00",
+    "17:00"
+   ],
+   "4": [
+    "09:00",
+    "19:00"
+   ],
+   "5": [
+    "09:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Salongen har åpent mandag til onsdag fra ni til fem, torsdag til sju og fredag til tre. Stengt lørdag og søndag.",
+  "ansatte": [
+   "Maria",
+   "Sofie"
+  ],
+  "tjenester": [
+   [
+    "Dameklipp",
+    [
+     [
+      "Dameklipp (inkl. vask og føn)",
+      "fra 690 kr",
+      45
+     ],
+     [
+      "Vask, føn og styling",
+      "fra 400 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Herreklipp",
+    [
+     [
+      "Herreklipp",
+      "fra 490 kr",
+      30
+     ],
+     [
+      "Maskinklipp",
+      "fra 300 kr",
+      20
+     ]
+    ]
+   ],
+   [
+    "Barneklipp",
+    [
+     [
+      "Barn (under 10 år)",
+      "fra 350 kr",
+      25
+     ]
+    ]
+   ],
+   [
+    "Farge og striper",
+    [
+     [
+      "Farge hele håret (kort)",
+      "fra 950 kr",
+      90
+     ],
+     [
+      "Foliestriper (kort hår)",
+      "fra 1 250 kr",
+      120
+     ],
+     [
+      "Farge ettervekst",
+      "fra 850 kr",
+      75
+     ]
+    ]
+   ],
+   [
+    "Diverse",
+    [
+     [
+      "Bryn og vipper",
+      "fra 250 kr",
+      20
+     ],
+     [
+      "Kur med massasje",
+      "fra 300 kr",
+      20
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Komponisten Frisørsalong tilbyr klipp, farge, styling og hårpleie for dame, herre og barn. Vi anbefaler å bestille time på forhånd. Konsultasjon og råd om produkter er inkludert. Priser kan variere avhengig av hårtype og ønsket behandling. For større fargebehandlinger anbefales det å ringe for vurdering. Vi har gratis parkering rett utenfor. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Komponisten Frisørsalong",
+   "frisør",
+   "dameklipp",
+   "herreklipp",
+   "barneklipp",
+   "farge",
+   "striping",
+   "Maria",
+   "Sofie"
+  ],
+  "usikkert": [
+   "Prisnivå for tjenester",
+   "Navn på ansatte",
+   "Åpningstider",
+   "Område: Vennesla og Lillesand"
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "973192302",
+   "fylke": "Agder",
+   "kommune": "Kristiansand"
+  }
+ },
+ "ekte-925359955": {
+  "navn": "RBH GRUPPEN AS",
+  "kortnavn": "RBH Gruppen",
+  "bransje": "renholdsfirma",
+  "type": "befaring",
+  "sted": "Alver",
+  "adresse": "Galtenesvegen 20, FREKHAUG",
+  "omraade": "Alver, Bergen, Askøy, Austrheim, Meland, Lindås",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent hverdager fra åtte til fire, fredag til tre. Renhold utføres etter avtale på dagtid, men vi tilbyr også fleksible tider for bedriftskunder og faste oppdrag.",
+  "ansatte": [
+   "Ragnhild",
+   "Bjørn",
+   "Hassan"
+  ],
+  "tjenester": [
+   [
+    "Privat renhold",
+    [
+     [
+      "Vask av bolig (standard, inntil 100 m²)",
+      "fra 1 290 kr",
+      120
+     ],
+     [
+      "Flyttevask (inntil 100 m²)",
+      "fra 3 900 kr",
+      300
+     ],
+     [
+      "Hovedrengjøring/vårvask",
+      "fra 2 490 kr",
+      180
+     ],
+     [
+      "Vindusvask (inntil 10 vinduer)",
+      "fra 890 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bedrift og næring",
+    [
+     [
+      "Kontorvask (per gang, inntil 150 m²)",
+      "fra 1 590 kr",
+      90
+     ],
+     [
+      "Fast renhold (avtale, per måned)",
+      "pris etter avtale",
+      60
+     ],
+     [
+      "Byggvask / grovrengjøring",
+      "fra 3 500 kr",
+      240
+     ]
+    ]
+   ],
+   [
+    "Ekstra tjenester",
+    [
+     [
+      "Tepperens (inntil 20 m²)",
+      "fra 1 200 kr",
+      90
+     ],
+     [
+      "Desinfisering / smittevask",
+      "fra 1 990 kr",
+      90
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "RBH Gruppen AS tilbyr profesjonelt renhold til private og bedrifter i Alver og omkringliggende kommuner. Vi utfører både faste og engangsoppdrag, og tilpasser oss kundens behov. Priser varierer etter størrelse og omfang – endelig tilbud gis etter befaring. Vi bruker miljøvennlige produkter der det er mulig. For større eller faste oppdrag, kontakt oss for et uforpliktende tilbud. Dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "RBH Gruppen",
+   "renhold",
+   "flyttevask",
+   "kontorvask",
+   "byggvask",
+   "vårvask",
+   "vindusvask",
+   "Frekhaug",
+   "Alver",
+   "Ragnhild",
+   "Bjørn",
+   "Hassan"
+  ],
+  "usikkert": [
+   "Priser og tjenesteliste er anslått ut fra vanlige renholdsfirma i Vestland.",
+   "Ansatte er antatt navn."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "925359955",
+   "fylke": "Vestland",
+   "kommune": "Alver"
+  }
+ },
+ "ekte-886670362": {
+  "navn": "Angvik Elektro AS",
+  "kortnavn": "Angvik Elektro",
+  "bransje": "elektrikerfirma",
+  "type": "befaring",
+  "sted": "Molde",
+  "adresse": "Kråkholmvegen 22, 6460 Eidsvåg I Romsdal",
+  "omraade": "Molde, Hustadvika, Sunndal, Gjemnes og Nesset",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret er åpent mandag til torsdag fra 07:30 til 16:00, fredag til 15:00. Vakttelefon for strømstans og akutte feil hele døgnet, alle dager.",
+  "ansatte": [
+   "Ola",
+   "Morten",
+   "Kristian"
+  ],
+  "tjenester": [
+   [
+    "Akutt",
+    [
+     [
+      "Strømstans / sikring gått (døgnvakt)",
+      "utrykning fra 2 150 kr",
+      60
+     ],
+     [
+      "Feil på sikringsskap",
+      "fra 1 700 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bolig og fritidsbolig",
+    [
+     [
+      "El-sjekk / kontroll av el-anlegg",
+      "fra 1 490 kr",
+      60
+     ],
+     [
+      "Bytte sikringsskap",
+      "fra 14 900 kr",
+      180
+     ],
+     [
+      "Montere stikkontakt eller bryter",
+      "fra 1 290 kr",
+      60
+     ],
+     [
+      "Montere elbillader",
+      "befaring og tilbud",
+      60
+     ],
+     [
+      "Belysning inne og ute",
+      "befaring og tilbud",
+      60
+     ]
+    ]
+   ],
+   [
+    "Service og næring",
+    [
+     [
+      "Serviceavtale bedrift",
+      "pris etter avtale",
+      60
+     ],
+     [
+      "Feilsøking og reparasjon",
+      "fra 1 290 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (strømstans, sikring som ikke kan settes inn, brent lukt, fare for brann): Vakttelefonen er døgnåpen alle dager, også kveld og helg. For akutte saker: be kunden slå av hovedbryter hvis det lukter svidd, ta navn, mobil og adresse, og bruk legg_igjen_beskjed med ordet AKUTT først. Si at vakthavende elektriker ringer tilbake innen 15 minutter. Utrykning koster fra 2 150 kroner. Vanlige jobber (el-sjekk, montering, elbillader) bookes som befaring i åpningstiden. Angvik Elektro er registrert el-installatør og gir fem års garanti på arbeid. De tar ikke jobber med høyspent eller større næringsbygg. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Angvik Elektro",
+   "elektriker",
+   "sikringsskap",
+   "elbillader",
+   "Ola",
+   "Morten",
+   "Kristian",
+   "Molde",
+   "Eidsvåg"
+  ],
+  "usikkert": [
+   "Priser på tjenester er anslått ut fra vanlig nivå for elektrikere i Møre og Romsdal.",
+   "Område: Hustadvika, Sunndal og Gjemnes antatt som naturlige naboområder.",
+   "Navn på ansatte er antatt."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "886670362",
+   "fylke": "Møre og Romsdal",
+   "kommune": "Molde"
+  }
+ },
+ "ekte-881596822": {
+  "navn": "Malerbua AS",
+  "kortnavn": "Malerbua",
+  "bransje": "malerfirma",
+  "type": "befaring",
+  "sted": "Skien",
+  "adresse": "Rødmyrjordet 57, 3735 Skien",
+  "omraade": "Skien, Porsgrunn, Siljan, Bamble",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "14:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent hverdager fra kl 07 til 16, fredag til 14. Befaring etter avtale. Ingen døgnvakt.",
+  "ansatte": [
+   "Martin",
+   "Lise"
+  ],
+  "tjenester": [
+   [
+    "Innendørs maling",
+    [
+     [
+      "Maling av stue (40 m² veggflate)",
+      "fra 7 500 kr",
+      180
+     ],
+     [
+      "Sparkling og maling av tak (20 m²)",
+      "fra 5 500 kr",
+      120
+     ],
+     [
+      "Maling av lister og karmer",
+      "fra 1 900 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Utvendig maling",
+    [
+     [
+      "Fasademaling enebolig (150 m² veggflate)",
+      "fra 29 000 kr",
+      360
+     ],
+     [
+      "Maling av terrasse (25 m²)",
+      "fra 3 900 kr",
+      90
+     ]
+    ]
+   ],
+   [
+    "Tapetsering og annet",
+    [
+     [
+      "Tapetsering av én vegg (10 m²)",
+      "fra 2 900 kr",
+      60
+     ],
+     [
+      "Fjerning av gammel tapet",
+      "fra 1 500 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Befaring og tilbud",
+    [
+     [
+      "Gratis befaring og pristilbud",
+      "gratis",
+      45
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Malerbua AS tilbyr profesjonelle malertjenester for både private og bedrifter i Skien og omegn. Gratis befaring og uforpliktende tilbud. Alle priser er fra-priser og avhenger av tilstand, underlag og ønsket finish. Firmaet bruker kvalitetsmaling og følger bransjestandarder. Ingen døgnvakt eller akutttjenester. For pristilbud anbefales alltid befaring. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Malerbua",
+   "maler",
+   "innendørs maling",
+   "utvendig maling",
+   "Martin",
+   "Lise",
+   "Skien"
+  ],
+  "usikkert": [
+   "Priseksempler er anslått basert på typiske markedspriser for malerarbeid i Telemark.",
+   "Navn på ansatte er antatt."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "881596822",
+   "fylke": "Telemark",
+   "kommune": "Skien"
+  }
+ },
+ "ekte-994536176": {
+  "navn": "AUTOPARTNER EGERSUND AS",
+  "kortnavn": "Autopartner Egersund",
+  "bransje": "bilverksted",
+  "type": "time",
+  "sted": "Eigersund",
+  "adresse": "Svanavågveien 12, 4374 Egersund",
+  "omraade": "Eigersund, Sokndal, Bjerkreim, Lund",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Verkstedet har åpent mandag til torsdag fra 07:30 til 16:00, fredag til 15:00. Stengt lørdag og søndag.",
+  "ansatte": [
+   "Jan",
+   "Stian",
+   "Lene"
+  ],
+  "tjenester": [
+   [
+    "Service og vedlikehold",
+    [
+     [
+      "EU-kontroll (PKK)",
+      "fra 1 150 kr",
+      60
+     ],
+     [
+      "Oljeskift inkl. filter",
+      "fra 1 490 kr",
+      60
+     ],
+     [
+      "Service etter servicehefte",
+      "fra 2 490 kr",
+      120
+     ]
+    ]
+   ],
+   [
+    "Reparasjoner",
+    [
+     [
+      "Bremsebytte (foran eller bak)",
+      "fra 2 900 kr",
+      120
+     ],
+     [
+      "Skifte registerreim",
+      "fra 4 900 kr",
+      180
+     ],
+     [
+      "Feilsøking elektrisk",
+      "fra 990 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Dekk og hjul",
+    [
+     [
+      "Dekkskift (løse hjul)",
+      "fra 450 kr",
+      30
+     ],
+     [
+      "Avbalansering per hjul",
+      "fra 300 kr",
+      20
+     ],
+     [
+      "Dekkhotell (per sesong)",
+      "fra 1 200 kr",
+      0
+     ]
+    ]
+   ],
+   [
+    "Klimaservice",
+    [
+     [
+      "Service AC/klimaanlegg",
+      "fra 1 690 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Timebestilling gjelder for alle tjenester. Prisene gjelder personbil og kan variere etter bilmodell og omfang. EU-kontroll utføres på alle typer personbiler. Gratis uforpliktende prisoverslag på større reparasjoner. Verkstedet er godkjent av Statens vegvesen. Vi har moderne utstyr og er autorisert bilverksted. For bestilling, oppgi bilens registreringsnummer. For akutte problemer (f.eks. startproblemer eller punktering) prøver vi å hjelpe så raskt som mulig innen åpningstid. Dette er et testfirma brukt av Orvelo for å vise KI-sekretærens funksjonalitet.",
+  "stikkord": [
+   "Autopartner",
+   "bilverksted",
+   "EU-kontroll",
+   "service",
+   "Egersund",
+   "Sokndal",
+   "Bjerkreim",
+   "Lund",
+   "Jan",
+   "Stian",
+   "Lene"
+  ],
+  "usikkert": [
+   "Priser for tjenester er anslått basert på vanlige verkstedpriser i Rogaland.",
+   "Dekkhotell tilbys sannsynligvis, men ikke bekreftet.",
+   "Navn på ansatte er antatt."
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "994536176",
+   "fylke": "Rogaland",
+   "kommune": "Eigersund"
+  }
+ },
+ "ekte-927233096": {
+  "navn": "COB GROUP AS",
+  "kortnavn": "COB Group",
+  "bransje": "tømrer/snekkerfirma",
+  "type": "befaring",
+  "sted": "Trondheim",
+  "adresse": "Fossegrenda 14, 7038 Trondheim",
+  "omraade": "Trondheim, Malvik, Melhus, Skaun",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent mandag til fredag fra klokka sju til fire, fredag til tre. Befaringer og oppdrag avtales på forhånd.",
+  "ansatte": [
+   "Ola",
+   "Per"
+  ],
+  "tjenester": [
+   [
+    "Befaring og småjobber",
+    [
+     [
+      "Gratis befaring og tilbud",
+      "gratis",
+      45
+     ],
+     [
+      "Bytte dør eller vindu (standard)",
+      "fra 3 900 kr pr stk",
+      120
+     ],
+     [
+      "Legge parkett/laminat (inntil 20 m²)",
+      "fra 7 900 kr",
+      240
+     ],
+     [
+      "Montere listverk (inntil 20 m)",
+      "fra 2 900 kr",
+      120
+     ]
+    ]
+   ],
+   [
+    "Større prosjekter",
+    [
+     [
+      "Oppussing av bolig (etter avtale)",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Tilbygg/ombygging",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Bygging av terrasse (inntil 20 m²)",
+      "fra 34 900 kr",
+      480
+     ]
+    ]
+   ],
+   [
+    "Service og reparasjon",
+    [
+     [
+      "Reparere lås/dør",
+      "fra 1 490 kr",
+      60
+     ],
+     [
+      "Bytte kledning (inntil 10 m²)",
+      "fra 9 900 kr",
+      180
+     ],
+     [
+      "Småreparasjoner",
+      "fra 950 kr pr time",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "COB Group AS utfører alt av tømrer- og snekkerarbeid for private og bedrifter i Trondheim og omegn. Gratis befaring og uforpliktende tilbud. Vi har erfarne tømrere og fokus på kvalitet og god service. Ta kontakt for små og store prosjekter. Priser gjelder for standard jobber, endelig pris avtales etter befaring. Vi utfører ikke arbeid med våtromsmembran eller elektriske installasjoner. Dersom noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "COB Group",
+   "tømrer",
+   "snekker",
+   "Trondheim",
+   "Ola",
+   "Per",
+   "befaring",
+   "parkett",
+   "tilbygg",
+   "vinduer"
+  ],
+  "usikkert": [
+   "Priseksempler er anslag basert på vanlig markedspris for tømrer/snekker i Trøndelag.",
+   "Ansatte-navn er antatt.",
+   "Område er anslått ut fra vanlig dekningsområde for slike firma."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "927233096",
+   "fylke": "Trøndelag",
+   "kommune": "Trondheim"
+  }
+ },
+ "ekte-983507638": {
+  "navn": "JOTO RENHOLDSERVICE AS",
+  "kortnavn": "JOTO Renhold",
+  "bransje": "renholdsfirma",
+  "type": "befaring",
+  "sted": "Øyer",
+  "adresse": "Lerkevegen 2, 2636 Øyer",
+  "omraade": "Øyer, Lillehammer, Gausdal, Ringebu",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra kl 08 til 16, fredag til 15. Vi tilbyr renholdstjenester både til private og bedrifter i Øyer og omegn.",
+  "ansatte": [
+   "Joakim",
+   "Tove"
+  ],
+  "tjenester": [
+   [
+    "Privat renhold",
+    [
+     [
+      "Vask av bolig (standard, inntil 100 m²)",
+      "fra 1 350 kr",
+      120
+     ],
+     [
+      "Flyttevask (befaring og tilbud)",
+      "gratis befaring",
+      30
+     ],
+     [
+      "Vask av hytte (inntil 80 m²)",
+      "fra 1 200 kr",
+      90
+     ]
+    ]
+   ],
+   [
+    "Bedriftsrenhold",
+    [
+     [
+      "Kontorvask (per gang, inntil 150 m²)",
+      "fra 1 700 kr",
+      120
+     ],
+     [
+      "Trappevask (per oppgang)",
+      "fra 950 kr",
+      60
+     ],
+     [
+      "Renhold av fellesareal",
+      "pris etter befaring",
+      30
+     ]
+    ]
+   ],
+   [
+    "Ekstra tjenester",
+    [
+     [
+      "Vindusvask (inntil 10 vinduer)",
+      "fra 750 kr",
+      60
+     ],
+     [
+      "Tepperens (pris per m²)",
+      "fra 55 kr",
+      30
+     ],
+     [
+      "Desinfisering/smittevask",
+      "pris etter befaring",
+      30
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Alle priser er veiledende og avhenger av areal, tilstand og omfang. Vi tilbyr gratis befaring for å gi et nøyaktig pristilbud på større oppdrag, flyttevask eller bedriftsrenhold. JOTO RENHOLDSERVICE AS har lang erfaring med både privat og bedriftsrenhold i Øyer og nabokommunene. Ta kontakt for uforpliktende tilbud. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "JOTO Renhold",
+   "renhold",
+   "boligvask",
+   "flyttevask",
+   "hyttevask",
+   "kontorvask",
+   "Joakim",
+   "Tove",
+   "Lerkevegen",
+   "Øyer"
+  ],
+  "usikkert": [
+   "Priser er anslått basert på typiske satser for Innlandet.",
+   "Tjenesteliste og ansatte er antatt."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "983507638",
+   "fylke": "Innlandet",
+   "kommune": "Øyer"
+  }
+ },
+ "ekte-979703090": {
+  "navn": "NORDKAPP AUTO AS",
+  "kortnavn": "Nordkapp Auto",
+  "bransje": "bilverksted",
+  "type": "time",
+  "sted": "Nordkapp",
+  "adresse": "Nordkappveien 14B, 9750 Honningsvåg",
+  "omraade": "Nordkapp, Porsanger og Måsøy",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Verkstedet har åpent mandag til torsdag fra 8 til 16, fredag til 15. For timebestilling og henvendelser utenom åpningstid kan du sende e-post eller bruke kontaktskjemaet på nettsiden.",
+  "ansatte": [
+   "Jan Erik",
+   "Lene",
+   "Mikael"
+  ],
+  "tjenester": [
+   [
+    "Service og vedlikehold",
+    [
+     [
+      "EU-kontroll (PKK)",
+      "fra 1 290 kr",
+      60
+     ],
+     [
+      "Oljeskift inkl. filter",
+      "fra 1 590 kr",
+      60
+     ],
+     [
+      "Service, liten",
+      "fra 2 490 kr",
+      90
+     ],
+     [
+      "Service, stor",
+      "fra 4 290 kr",
+      120
+     ]
+    ]
+   ],
+   [
+    "Reparasjoner",
+    [
+     [
+      "Bremsebytte (foran eller bak)",
+      "fra 2 900 kr",
+      90
+     ],
+     [
+      "Bytte av eksosanlegg",
+      "fra 3 500 kr",
+      120
+     ],
+     [
+      "Feilsøking elektronikk",
+      "fra 990 kr",
+      60
+     ],
+     [
+      "Skifte av registerreim",
+      "pris etter avtale",
+      180
+     ]
+    ]
+   ],
+   [
+    "Dekk og hjul",
+    [
+     [
+      "Dekkskift (4 hjul)",
+      "fra 650 kr",
+      30
+     ],
+     [
+      "Avbalansering (4 hjul)",
+      "fra 600 kr",
+      30
+     ],
+     [
+      "Dekkhotell, sesong",
+      "fra 1 090 kr",
+      0
+     ]
+    ]
+   ],
+   [
+    "Andre tjenester",
+    [
+     [
+      "Klimaservice",
+      "fra 1 490 kr",
+      60
+     ],
+     [
+      "Diagnose (OBD)",
+      "fra 690 kr",
+      30
+     ],
+     [
+      "Bilglass (reparasjon/skifte)",
+      "pris etter avtale",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Nordkapp Auto AS er et godkjent bilverksted som utfører service, EU-kontroll, reparasjoner og dekkarbeid på de fleste bilmerker. Verkstedet bruker originale eller tilsvarende deler og gir garanti på utført arbeid. Timebestilling gjøres på telefon, e-post eller via www.nordkappauto.no. Ved akutte problemer anbefales det å ringe i åpningstiden. Verkstedet tilbyr ikke bilberging eller karosserireparasjoner. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Nordkapp Auto",
+   "bilverksted",
+   "EU-kontroll",
+   "service",
+   "oljeskift",
+   "dekkhotell",
+   "Jan Erik",
+   "Lene",
+   "Mikael"
+  ],
+  "usikkert": [
+   "Priser på tjenester er anslått ut fra typiske bilverkstedpriser i Finnmark",
+   "Område: Porsanger og Måsøy antatt som naturlige nabokommuner",
+   "Navn på ansatte er antatt"
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "979703090",
+   "fylke": "Finnmark",
+   "kommune": "Nordkapp"
+  }
+ },
+ "ekte-917010609": {
+  "navn": "STUDIO 5 AS",
+  "kortnavn": "Studio 5",
+  "bransje": "frisørsalong",
+  "type": "time",
+  "sted": "Tromsø",
+  "adresse": "Skippergata 32, 9008 Tromsø",
+  "omraade": "Tromsø og omegn (bl.a. Tromsø, Balsfjord, Karlsøy)",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "09:00",
+    "18:00"
+   ],
+   "2": [
+    "09:00",
+    "18:00"
+   ],
+   "3": [
+    "09:00",
+    "18:00"
+   ],
+   "4": [
+    "09:00",
+    "18:00"
+   ],
+   "5": [
+    "09:00",
+    "17:00"
+   ],
+   "6": [
+    "10:00",
+    "15:00"
+   ]
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra 09 til 18, fredag 09 til 17 og lørdag 10 til 15. Søndag stengt. Kveldstimer kan avtales etter ønske.",
+  "ansatte": [
+   "Marie",
+   "Siv",
+   "Lene"
+  ],
+  "tjenester": [
+   [
+    "Dameklipp",
+    [
+     [
+      "Vask, klipp og føn",
+      "fra 690 kr",
+      45
+     ],
+     [
+      "Klipp og styling",
+      "fra 790 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Herreklipp",
+    [
+     [
+      "Klipp",
+      "fra 490 kr",
+      30
+     ],
+     [
+      "Maskinklipp",
+      "fra 350 kr",
+      20
+     ]
+    ]
+   ],
+   [
+    "Barneklipp",
+    [
+     [
+      "Barn (0–10 år)",
+      "fra 350 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Farge og kjemi",
+    [
+     [
+      "Farge ettervekst",
+      "fra 950 kr",
+      90
+     ],
+     [
+      "Foliestriper (halvt hode)",
+      "fra 1 190 kr",
+      90
+     ],
+     [
+      "Foliestriper (helt hode)",
+      "fra 1 690 kr",
+      120
+     ],
+     [
+      "Balayage",
+      "fra 2 100 kr",
+      150
+     ],
+     [
+      "Kur og hodebunnsmassasje",
+      "fra 350 kr",
+      20
+     ]
+    ]
+   ],
+   [
+    "Styling og bryn",
+    [
+     [
+      "Vask og føn",
+      "fra 350 kr",
+      30
+     ],
+     [
+      "Oppsett (enkel)",
+      "fra 750 kr",
+      60
+     ],
+     [
+      "Brynforming og farging",
+      "fra 350 kr",
+      25
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Studio 5 AS er en moderne frisørsalong sentralt i Tromsø. Vi tilbyr klipp, farge, styling og behandlinger for damer, herrer og barn. Vi bruker kun anerkjente produkter, og alle våre frisører er faglærte. Priser kan variere etter hårlengde og tidsbruk – endelig pris avtales i salongen. Vi anbefaler å bestille time, men tar også drop-in hvis ledig kapasitet. Gratis konsultasjon for fargebehandlinger. Avbestilling senest 24 timer før. Dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Studio 5",
+   "frisør Tromsø",
+   "hårklipp",
+   "farge",
+   "styling",
+   "Marie",
+   "Siv",
+   "Lene"
+  ],
+  "usikkert": [
+   "Priser er anslått ut fra lokale markedspriser i Tromsø.",
+   "Ansattnavn er antatt.",
+   "Områdevalg inkluderer nærliggende kommuner basert på vanlig praksis for frisørsalonger."
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "917010609",
+   "fylke": "Troms",
+   "kommune": "Tromsø"
+  }
+ },
+ "ekte-967901172": {
+  "navn": "FINSTAD GLASS AS",
+  "kortnavn": "Finstad Glass",
+  "bransje": "malerfirma",
+  "type": "befaring",
+  "sted": "Vestvågøy",
+  "adresse": "Storgata 81, 8370 Leknes",
+  "omraade": "Vestvågøy, Flakstad, Vågan, Moskenes",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret er åpent mandag til torsdag fra 08 til 16, fredag til 15. Befaring og arbeid utføres etter avtale. Ta kontakt for uforpliktende tilbud.",
+  "ansatte": [
+   "Ola",
+   "Magnus"
+  ],
+  "tjenester": [
+   [
+    "Innendørs maling",
+    [
+     [
+      "Maling av stue, soverom eller kontor (vegger og tak)",
+      "fra 120 kr/m², inkl. materiell",
+      60
+     ],
+     [
+      "Sparkling og grunning av vegger/tak",
+      "fra 60 kr/m²",
+      60
+     ],
+     [
+      "Maling av dører og vinduskarmer",
+      "fra 900 kr pr. stk",
+      30
+     ]
+    ]
+   ],
+   [
+    "Utvendig maling",
+    [
+     [
+      "Maling av husfasade (treverk)",
+      "fra 180 kr/m², inkl. vask og forarbeid",
+      60
+     ],
+     [
+      "Beising av terrasse eller veranda",
+      "fra 90 kr/m²",
+      60
+     ]
+    ]
+   ],
+   [
+    "Tapetsering og spesialarbeid",
+    [
+     [
+      "Tapetsering av vegg",
+      "fra 180 kr/m²",
+      60
+     ],
+     [
+      "Fjerning av gammel tapet",
+      "fra 65 kr/m²",
+      60
+     ]
+    ]
+   ],
+   [
+    "Befaring og tilbud",
+    [
+     [
+      "Gratis befaring og pristilbud",
+      "gratis",
+      30
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "FINSTAD GLASS AS tilbyr profesjonelle malertjenester innendørs og utendørs for private og bedrifter i Lofoten-området. Vi gir gratis befaring og uforpliktende tilbud, og sørger for grundig forarbeid og kvalitetsprodukter. Vi kan ta mindre oppdrag på kort varsel, og hjelper gjerne med fargevalg og materialvalg. Kontakt oss for spørsmål om større prosjekter, vedlikehold eller spesialoppdrag. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Finstad Glass",
+   "maler",
+   "maling",
+   "Vestvågøy",
+   "Leknes",
+   "innendørs",
+   "utvendig",
+   "befaring",
+   "Ola",
+   "Magnus"
+  ],
+  "usikkert": [
+   "Priser er anslått basert på vanlige satser for malerarbeid i Nordland.",
+   "Navn på ansatte er antatt.",
+   "Område er anslått ut fra geografisk nærhet.",
+   "Åpningstider er antatt standard for bransjen."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "967901172",
+   "fylke": "Nordland",
+   "kommune": "Vestvågøy"
+  }
+ },
+ "ekte-930951897": {
+  "navn": "SLK Boligventilasjon AS",
+  "kortnavn": "SLK Boligventilasjon",
+  "bransje": "varmepumpe og ventilasjon",
+  "type": "befaring",
+  "sted": "Nordre Follo",
+  "adresse": "Trollåsveien 4, 1414 Trollåsen",
+  "omraade": "Nordre Follo, Oslo sør, Ås, Oppegård, Ski",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret og telefonen er åpen mandag til torsdag fra klokka 08 til 16, fredag til 15. Befaringer og service utføres i arbeidstiden. Ta kontakt for avtale om befaring eller tilbud.",
+  "ansatte": [
+   "Stian",
+   "Lene",
+   "Kristoffer"
+  ],
+  "tjenester": [
+   [
+    "Varmepumpe",
+    [
+     [
+      "Gratis befaring og tilbud på varmepumpe",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Levering og montering av luft-til-luft varmepumpe",
+      "fra 22 500 kr inkl. standard montering",
+      240
+     ],
+     [
+      "Service på varmepumpe",
+      "fra 1 690 kr",
+      60
+     ],
+     [
+      "Feilsøking varmepumpe",
+      "fra 1 290 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Ventilasjon",
+    [
+     [
+      "Befaring og tilbud på balansert ventilasjon",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Montering av balansert ventilasjonsanlegg (enebolig)",
+      "fra 59 000 kr",
+      480
+     ],
+     [
+      "Service på ventilasjonsanlegg",
+      "fra 2 190 kr",
+      90
+     ],
+     [
+      "Rens av ventilasjonskanaler",
+      "fra 3 500 kr",
+      120
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "SLK Boligventilasjon AS tilbyr gratis befaring på varmepumpe og ventilasjon i Nordre Follo og nærområdene. Vi leverer og monterer energieffektive varmepumper og ventilasjonsanlegg for privatboliger og mindre næringsbygg. Alle våre installasjoner leveres med fem års garanti. Service og rens anbefales hvert 2. år for optimal drift. Priser kan variere avhengig av boligtype og behov – endelig tilbud gis etter befaring. Vi utfører ikke arbeid på oljefyr eller større industriløsninger. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "SLK Boligventilasjon",
+   "varmepumpe",
+   "ventilasjon",
+   "befaring",
+   "service",
+   "Stian",
+   "Lene",
+   "Kristoffer",
+   "Trollåsen",
+   "Nordre Follo"
+  ],
+  "usikkert": [
+   "Priser på montering og service er anslag basert på typiske markedspriser i Akershus.",
+   "Navn på ansatte er antatt.",
+   "Områdevalg er basert på geografisk nærhet og vanlig praksis for små håndverksfirma."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "930951897",
+   "fylke": "Akershus",
+   "kommune": "Nordre Follo"
+  }
+ },
+ "ekte-913979435": {
+  "navn": "Lashes by Kasja AS",
+  "kortnavn": "Lashes by Kasja",
+  "bransje": "skjønnhetssalong",
+  "type": "time",
+  "sted": "Oslo",
+  "adresse": "Tordenskiolds gate 7, 0160 Oslo",
+  "omraade": "Oslo, Bærum og Lillestrøm",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "10:00",
+    "18:00"
+   ],
+   "2": [
+    "10:00",
+    "18:00"
+   ],
+   "3": [
+    "10:00",
+    "18:00"
+   ],
+   "4": [
+    "10:00",
+    "18:00"
+   ],
+   "5": [
+    "10:00",
+    "16:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Salongen har åpent mandag til fredag fra ti til seks, lørdag fra ti til fire. Søndag stengt. Kvelds- og helgetimer kan avtales på forespørsel.",
+  "ansatte": [
+   "Kasja",
+   "Maria",
+   "Elena"
+  ],
+  "tjenester": [
+   [
+    "Vippe- og brynstjenester",
+    [
+     [
+      "Nytt sett klassiske vippe-extensions",
+      "1 390 kr",
+      120
+     ],
+     [
+      "Nytt sett volumvipper",
+      "1 690 kr",
+      120
+     ],
+     [
+      "Påfyll klassiske vipper (2 uker)",
+      "690 kr",
+      60
+     ],
+     [
+      "Påfyll volumvipper (2 uker)",
+      "790 kr",
+      60
+     ],
+     [
+      "Fjerning av vippe-extensions",
+      "350 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Bryn",
+    [
+     [
+      "Brynslaminering inkl. forming og farging",
+      "850 kr",
+      60
+     ],
+     [
+      "Farge og forming av bryn",
+      "490 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Andre behandlinger",
+    [
+     [
+      "Vippeløft inkl. farge",
+      "890 kr",
+      60
+     ],
+     [
+      "Brow lift inkl. farge og forming",
+      "950 kr",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Lashes by Kasja AS tilbyr profesjonelle behandlinger innen vippe-extensions, vippeløft, brynsforming og brynslaminering. Vi bruker kun godkjente produkter og har fokus på hygiene og kundetilfredshet. Avbestilling må skje senest 24 timer før timen. Bestill time på www.kasja.no eller kontakt oss for spørsmål. Vi tar imot kunder fra hele Oslo og nærliggende områder. Dette er et demofirma Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Lashes by Kasja",
+   "vippe-extensions",
+   "vippeløft",
+   "brynslaminering",
+   "Kasja",
+   "Maria",
+   "Elena"
+  ],
+  "usikkert": [
+   "Priser og behandlingstider er anslått ut fra markedsnivå for skjønnhetssalonger i Oslo.",
+   "Ansattene er antatt basert på vanlig bemanning i små salonger.",
+   "Områdedekning inkluderer Oslo, Bærum og Lillestrøm som realistiske nærområder."
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "913979435",
+   "fylke": "Oslo",
+   "kommune": "Oslo"
+  }
+ },
+ "ekte-985871094": {
+  "navn": "ELEKTROTJENESTER AS",
+  "kortnavn": "Elektrotjenester",
+  "bransje": "elektrikerfirma",
+  "type": "befaring",
+  "sted": "Lier",
+  "adresse": "Tuverudveien 1A, 3426 Gullaug",
+  "omraade": "Lier, Drammen, Asker og Røyken",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra 07:30 til 16:00, fredag til 15:00. For akutte strømproblemer har vi døgnvakt hele året, også kveld og helg.",
+  "ansatte": [
+   "Morten",
+   "Sivert",
+   "Elin"
+  ],
+  "tjenester": [
+   [
+    "Akutt elektriker",
+    [
+     [
+      "Strømbrudd / sikring går (døgnvakt)",
+      "utrykning fra 2 100 kr",
+      60
+     ],
+     [
+      "Jordfeil / feil på anlegg",
+      "fra 1 590 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bolig og hytte",
+    [
+     [
+      "El-sjekk / kontroll av elektrisk anlegg",
+      "gratis befaring",
+      45
+     ],
+     [
+      "Bytte sikringsskap",
+      "fra 15 900 kr",
+      180
+     ],
+     [
+      "Montere stikkontakt / lysbryter",
+      "fra 1 290 kr",
+      60
+     ],
+     [
+      "Montere elbillader",
+      "fra 7 900 kr",
+      120
+     ],
+     [
+      "Bytte varmepumpe (elektrisk tilkobling)",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bedrift og næring",
+    [
+     [
+      "Serviceavtale / fast elektriker",
+      "pris etter avtale",
+      60
+     ],
+     [
+      "Belysning, kontor og butikk",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT: Ved strømbrudd, sikringer som går, jordfeil eller andre elektriske problemer tilbyr vi døgnvakt hele døgnet, alle dager. Ikke si at firmaet har stengt for akutte saker. For akutt hjelp: ta navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med ordet AKUTT først. Si at vakthavende elektriker ringer tilbake innen 15 minutter. Utrykning koster fra 2 100 kroner. For vanlige oppdrag (elbillader, sikringsskap, el-sjekk) bookes befaring i åpningstiden. ELEKTROTJENESTER AS er registrert elektroinstallatør og utfører alt arbeid etter gjeldende forskrifter. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Elektrotjenester",
+   "elektriker",
+   "sikringsskap",
+   "elbillader",
+   "jordfeil",
+   "Morten",
+   "Sivert",
+   "Elin"
+  ],
+  "usikkert": [
+   "Priser for tjenester er anslått ut fra typiske satser i Buskerud.",
+   "Navn på ansatte er antatt.",
+   "Område: Asker og Røyken er lagt til som realistiske nabokommuner."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "985871094",
+   "fylke": "Buskerud",
+   "kommune": "Lier"
+  }
+ },
+ "ekte-922164460": {
+  "navn": "KL-BYGG AS",
+  "kortnavn": "KL-BYGG",
+  "bransje": "tømrer/snekkerfirma",
+  "type": "befaring",
+  "sted": "Sandefjord",
+  "adresse": "Pindsleveien 7, 3221 Sandefjord",
+  "omraade": "Sandefjord, Larvik og Tønsberg",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "14:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra klokka sju til fire, fredag til klokka to. Kontoret er stengt lørdag og søndag.",
+  "ansatte": [
+   "Knut",
+   "Lars",
+   "Bjørn"
+  ],
+  "tjenester": [
+   [
+    "Befaring og småjobber",
+    [
+     [
+      "Gratis befaring og tilbud",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Bytte dør/vindu (standard)",
+      "fra 2 900 kr pr stk, inkl. montering",
+      120
+     ],
+     [
+      "Montere listverk (pr meter)",
+      "fra 120 kr pr meter",
+      60
+     ],
+     [
+      "Bytte av kledning (pr m²)",
+      "fra 590 kr pr m²",
+      180
+     ]
+    ]
+   ],
+   [
+    "Større prosjekter",
+    [
+     [
+      "Tilbygg/påbygg",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Rehabilitering av bolig",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Oppføring av terrasse",
+      "fra 2 500 kr pr m²",
+      120
+     ]
+    ]
+   ],
+   [
+    "Annet",
+    [
+     [
+      "Tømrerarbeid timepris",
+      "fra 690 kr pr time",
+      60
+     ],
+     [
+      "Akutt sikring etter skade",
+      "fra 2 500 kr, inkl. utrykning",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "KL-BYGG AS tilbyr gratis befaring og gir uforpliktende tilbud på både små og store oppdrag. Vi tar alt fra bytte av vinduer og dører til større tilbygg og rehabilitering. Timepris gjelder for mindre oppdrag og servicearbeid. Akutte sikringsjobber etter skade kan håndteres raskt i åpningstiden. Vi dekker Sandefjord, Larvik og Tønsberg. Alle priser er veiledende og avhenger av omfang og materialvalg. For større prosjekter avtales pris etter befaring. KL-BYGG AS er godkjent håndverksbedrift. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "KL-BYGG",
+   "tømrer",
+   "snekker",
+   "befaring",
+   "Sandefjord",
+   "Larvik",
+   "Tønsberg",
+   "Knut",
+   "Lars",
+   "Bjørn"
+  ],
+  "usikkert": [
+   "Timepris, stykkpris og kvadratmeterpris er anslått ut fra vanlige priser i Vestfold.",
+   "Navn på ansatte er antatt.",
+   "Områdevalg (Larvik og Tønsberg) er anslått ut fra normal dekningsgrad."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "922164460",
+   "fylke": "Vestfold",
+   "kommune": "Sandefjord"
+  }
+ },
+ "ekte-827456802": {
+  "navn": "JENSSEN-SYSTEM AS",
+  "kortnavn": "JENSSEN-SYSTEM",
+  "bransje": "rørleggerfirma",
+  "type": "befaring",
+  "sted": "Moss",
+  "adresse": "Holteveien 14A, 1580 Rygge",
+  "omraade": "Moss, Rygge, Råde, Våler og Fredrikstad",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:00",
+    "16:00"
+   ],
+   "2": [
+    "07:00",
+    "16:00"
+   ],
+   "3": [
+    "07:00",
+    "16:00"
+   ],
+   "4": [
+    "07:00",
+    "16:00"
+   ],
+   "5": [
+    "07:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret har åpent mandag til fredag fra klokken sju til fire, fredag til tre. Døgnvakt for akutte vannskader og lekkasjer, hele døgnet, også kveld og helg.",
+  "ansatte": [
+   "Jens",
+   "Marius"
+  ],
+  "tjenester": [
+   [
+    "Akutt",
+    [
+     [
+      "Lekkasje / vannskade (døgnvakt)",
+      "utrykning fra 2 050 kr",
+      60
+     ],
+     [
+      "Tett avløp",
+      "fra 1 590 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Bad og kjøkken",
+    [
+     [
+      "Gratis befaring for nytt bad",
+      "gratis befaring",
+      60
+     ],
+     [
+      "Bytte toalett",
+      "fra 5 200 kr",
+      120
+     ],
+     [
+      "Bytte blandebatteri",
+      "fra 2 100 kr",
+      60
+     ],
+     [
+      "Montere oppvaskmaskin",
+      "fra 1 650 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Varme og vann",
+    [
+     [
+      "Bytte varmtvannsbereder",
+      "fra 15 900 kr",
+      180
+     ],
+     [
+      "Service på varmeanlegg",
+      "fra 1 390 kr",
+      60
+     ],
+     [
+      "Installasjon av vannbåren varme",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "AKUTT (lekkasje, vannskade, tett avløp som renner over, ingen vann): Døgnvakten gjelder hele døgnet, alle dager, også kveld, natt og helg. Si aldri at firmaet har stengt eller at kunden må vente til i morgen, og ikke bruk ledige tider for akutte saker. Be kunden stenge hovedkranen hvis vann renner, ta navn, mobilnummer og adresse, og bruk legg_igjen_beskjed med ordet AKUTT først. Si at vakthavende rørlegger ringer tilbake innen 15 minutter. Utrykning koster fra 2 050 kroner. Vanlige jobber (bad, bereder, service) bookes som befaring i åpningstiden. JENSSEN-SYSTEM AS er godkjent våtromsbedrift og gir fem års garanti på arbeid. De tar ikke jobber med gass. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "JENSSEN-SYSTEM",
+   "vannskade",
+   "varmtvannsbereder",
+   "blandebatteri",
+   "våtrom",
+   "hovedkran",
+   "Jens",
+   "Marius"
+  ],
+  "usikkert": [
+   "Priser og ansatte er anslått ut fra typiske rørleggerfirma i Østfold.",
+   "Områdevalg er anslått ut fra beliggenhet og vanlig dekningsområde."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "827456802",
+   "fylke": "Østfold",
+   "kommune": "Moss"
+  }
+ },
+ "ekte-989402048": {
+  "navn": "MAJAS SALONG AS",
+  "kortnavn": "Majas Salong",
+  "bransje": "frisør",
+  "type": "time",
+  "sted": "Kristiansand",
+  "adresse": "Kartheia 5, 4626 Kristiansand S",
+  "omraade": "Kristiansand, Søgne, Vennesla",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "09:00",
+    "17:00"
+   ],
+   "2": [
+    "09:00",
+    "17:00"
+   ],
+   "3": [
+    "09:00",
+    "17:00"
+   ],
+   "4": [
+    "09:00",
+    "19:00"
+   ],
+   "5": [
+    "09:00",
+    "16:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Salongen har åpent mandag til onsdag 09-17, torsdag 09-19 og fredag 09-16. Stengt lørdag og søndag.",
+  "ansatte": [
+   "Maja",
+   "Siri",
+   "Lene"
+  ],
+  "tjenester": [
+   [
+    "Dameklipp",
+    [
+     [
+      "Dameklipp inkl. vask og styling",
+      "fra 690 kr",
+      45
+     ],
+     [
+      "Vask og føn",
+      "fra 390 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Herreklipp",
+    [
+     [
+      "Herreklipp",
+      "fra 490 kr",
+      30
+     ],
+     [
+      "Maskinklipp",
+      "fra 290 kr",
+      20
+     ]
+    ]
+   ],
+   [
+    "Barneklipp",
+    [
+     [
+      "Barn (0-10 år)",
+      "fra 350 kr",
+      30
+     ]
+    ]
+   ],
+   [
+    "Farge og striper",
+    [
+     [
+      "Farge ettervekst",
+      "fra 950 kr",
+      90
+     ],
+     [
+      "Foliestriper",
+      "fra 1 350 kr",
+      120
+     ],
+     [
+      "Balayage",
+      "fra 1 690 kr",
+      150
+     ]
+    ]
+   ],
+   [
+    "Andre behandlinger",
+    [
+     [
+      "Kur med massasje",
+      "fra 290 kr",
+      20
+     ],
+     [
+      "Bryn og vipper farging",
+      "fra 350 kr",
+      30
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "MAJAS SALONG AS tilbyr klipp, farge, striper og styling for dame, herre og barn. Vi har lang erfaring og legger vekt på personlig service og gode råd om hårpleie. Timebestilling anbefales, men vi tar også imot drop-in hvis det er ledig kapasitet. Sjekk www.majas.no for mer informasjon og inspirasjon. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Majas Salong",
+   "frisør",
+   "hårklipp",
+   "farge",
+   "Kristiansand",
+   "Maja",
+   "Siri",
+   "Lene"
+  ],
+  "usikkert": [
+   "Priser og behandlingstid er anslag basert på vanlige frisørpriser i Agder.",
+   "Åpningstider og ansatte er anslått ut fra bransjestandard og kan avvike fra faktisk bemanning."
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "989402048",
+   "fylke": "Agder",
+   "kommune": "Kristiansand"
+  }
+ },
+ "ekte-979954158": {
+  "navn": "Haugesund Lakksenter AS",
+  "kortnavn": "Haugesund Lakksenter",
+  "bransje": "bilverksted",
+  "type": "time",
+  "sted": "Haugesund",
+  "adresse": "Hemmingstadvegen 25, 5535 Haugesund",
+  "omraade": "Haugesund, Karmøy, Tysvær, Sveio",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Verkstedet har åpent mandag til torsdag 8–16, fredag 8–15. Stengt lørdag og søndag.",
+  "ansatte": [
+   "Per",
+   "Morten",
+   "Linda"
+  ],
+  "tjenester": [
+   [
+    "Lakk og karosseri",
+    [
+     [
+      "Lakkering av personbil (pristilbud etter vurdering)",
+      "fra 7 500 kr",
+      60
+     ],
+     [
+      "Steinsprutskade – reparasjon",
+      "fra 1 200 kr",
+      30
+     ],
+     [
+      "Oppretting av mindre bulker",
+      "fra 2 500 kr",
+      60
+     ]
+    ]
+   ],
+   [
+    "Verkstedtjenester",
+    [
+     [
+      "EU-kontroll",
+      "1 295 kr",
+      60
+     ],
+     [
+      "Service (personbil)",
+      "fra 2 990 kr",
+      90
+     ],
+     [
+      "Skifte av frontrute",
+      "fra 3 900 kr",
+      90
+     ]
+    ]
+   ],
+   [
+    "Bilpleie",
+    [
+     [
+      "Polering og voks",
+      "fra 2 200 kr",
+      120
+     ],
+     [
+      "Innvendig rens",
+      "fra 1 800 kr",
+      90
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Timebestilling kreves for alle tjenester. Pris på lakkering og karosseriarbeid varierer med skadeomfang og biltype – endelig tilbud gis etter vurdering på verkstedet. Haugesund Lakksenter AS er godkjent bilverksted, og bruker kun kvalitetsdeler og profesjonelle produkter. Verkstedet tilbyr også samarbeid med forsikringsselskap ved skadesaker. For spørsmål om time eller tjenester, kontakt oss på telefon eller via kontaktskjema på haugesund-lakksenter.no.",
+  "stikkord": [
+   "Haugesund Lakksenter",
+   "bilverksted",
+   "lakkering",
+   "karosseri",
+   "EU-kontroll",
+   "polering",
+   "Per",
+   "Morten",
+   "Linda"
+  ],
+  "usikkert": [
+   "Ansatte: navn antatt",
+   "Priser: anslag basert på lokale bilverksted",
+   "Område: nabokommuner anslått"
+  ],
+  "kalender": true,
+  "ekte": {
+   "orgnr": "979954158",
+   "fylke": "Rogaland",
+   "kommune": "Haugesund"
+  }
+ },
+ "ekte-998915805": {
+  "navn": "S2 BYGG AS",
+  "kortnavn": "S2 Bygg",
+  "bransje": "tømrer/snekkerfirma",
+  "type": "befaring",
+  "sted": "Hustadvika",
+  "adresse": "Torvvegen 20, 6490 Eide",
+  "omraade": "Hustadvika, Molde, Averøy, Gjemnes",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret er åpent mandag til torsdag fra 07:30 til 16:00, fredag til 15:00. Befaringer og oppdrag avtales på forhånd. For akutte skader kan vi ofte stille raskt, ta kontakt for vurdering.",
+  "ansatte": [
+   "Svein",
+   "Andreas"
+  ],
+  "tjenester": [
+   [
+    "Tømrerarbeid",
+    [
+     [
+      "Gratis befaring og pristilbud",
+      "gratis",
+      60
+     ],
+     [
+      "Bytte vinduer og dører",
+      "fra 3 500 kr per stk",
+      120
+     ],
+     [
+      "Oppføring av terrasse",
+      "fra 2 000 kr per kvm",
+      180
+     ],
+     [
+      "Etterisolering av hus",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Rehabilitering av bolig",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ],
+   [
+    "Snekkerarbeid",
+    [
+     [
+      "Montering av kjøkken",
+      "fra 12 000 kr",
+      360
+     ],
+     [
+      "Gulvlegging (parkett/laminat)",
+      "fra 400 kr per kvm",
+      180
+     ],
+     [
+      "Småreparasjoner og vedlikehold",
+      "fra 900 kr per time",
+      60
+     ]
+    ]
+   ],
+   [
+    "Tak og fasade",
+    [
+     [
+      "Bytte tak (takstein/papp)",
+      "fra 1 800 kr per kvm",
+      240
+     ],
+     [
+      "Kledning og maling av fasade",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "S2 Bygg AS utfører alt av tømrer- og snekkerarbeid for private og næring, fra små reparasjoner til større prosjekter. Vi tilbyr gratis befaring og gir alltid et uforpliktende pristilbud. For akutte skader, som inntrenging av vann eller stormskader, kan vi ofte rykke ut på kort varsel. Vi har sentral godkjenning og bruker kun faglærte tømrere. S2 Bygg AS tar ikke på seg jobber med våtromsarbeid eller større murarbeid. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "S2 Bygg",
+   "tømrer",
+   "snekker",
+   "Hustadvika",
+   "Svein",
+   "Andreas",
+   "terrasse",
+   "vinduer",
+   "gulv",
+   "tak",
+   "gratis befaring"
+  ],
+  "usikkert": [
+   "Priser på tjenester er anslått ut fra gjennomsnitt for Møre og Romsdal.",
+   "Dekningsområdet inkluderer nabokommunene basert på vanlig praksis.",
+   "Navn på ansatte er antatt."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "998915805",
+   "fylke": "Møre og Romsdal",
+   "kommune": "Hustadvika"
+  }
+ },
+ "ekte-916112246": {
+  "navn": "Ulriken Services Partner Kathiravetpillai",
+  "kortnavn": "Ulriken Services",
+  "bransje": "renholdsfirma",
+  "type": "befaring",
+  "sted": "Bergen",
+  "adresse": "Benshaugen 4B, FYLLINGSDALEN",
+  "omraade": "Bergen, Askøy, Øygarden, Bjørnafjorden",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "08:00",
+    "16:00"
+   ],
+   "2": [
+    "08:00",
+    "16:00"
+   ],
+   "3": [
+    "08:00",
+    "16:00"
+   ],
+   "4": [
+    "08:00",
+    "16:00"
+   ],
+   "5": [
+    "08:00",
+    "15:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Vi har åpent mandag til torsdag fra klokken åtte til seksten, fredag til femten. Vi tilbyr fleksible avtaler for faste kunder og kan avtale ekstra oppdrag ved behov.",
+  "ansatte": [
+   "Kathiravetpillai"
+  ],
+  "tjenester": [
+   [
+    "Privat renhold",
+    [
+     [
+      "Hovedrengjøring (befaring og tilbud)",
+      "gratis befaring",
+      30
+     ],
+     [
+      "Flyttevask",
+      "fra 2 900 kr for leilighet (inntil 60 m²)",
+      120
+     ],
+     [
+      "Vask av leilighet (fast avtale)",
+      "fra 650 kr per gang (inntil 60 m²)",
+      90
+     ],
+     [
+      "Vask av enebolig (fast avtale)",
+      "fra 1 200 kr per gang (inntil 120 m²)",
+      120
+     ]
+    ]
+   ],
+   [
+    "Bedrift og næring",
+    [
+     [
+      "Kontorvask (fast avtale)",
+      "fra 850 kr per gang (inntil 100 m²)",
+      90
+     ],
+     [
+      "Byggvask / Brakkevask",
+      "pris etter befaring",
+      60
+     ],
+     [
+      "Trappevask sameie",
+      "fra 1 800 kr per måned (4 etasjer)",
+      60
+     ]
+    ]
+   ],
+   [
+    "Ekstra tjenester",
+    [
+     [
+      "Vindusvask",
+      "fra 450 kr (inntil 10 vinduer)",
+      60
+     ],
+     [
+      "Tepperens",
+      "fra 550 kr per rom",
+      60
+     ],
+     [
+      "Desinfisering / smittevask",
+      "pris etter befaring",
+      60
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Ulriken Services Partner Kathiravetpillai tilbyr profesjonelt renhold for privatpersoner, bedrifter og borettslag i Bergen og nærliggende kommuner. Alle priser er veiledende og avhenger av størrelse og omfang – endelig tilbud gis etter gratis befaring. Vi bruker miljøvennlige rengjøringsmidler der det er mulig. Flyttevask inkluderer garanti for godkjenning ved overtakelse. For faste avtaler tilpasses frekvens og tidspunkt etter kundens behov. Vi har taushetsplikt og er opptatt av tillit og kvalitet. Hvis noen spør: dette er et demofirma som Orvelo bruker for å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Ulriken Services",
+   "renhold",
+   "flyttevask",
+   "kontorvask",
+   "Bergen",
+   "Fyllingsdalen",
+   "Kathiravetpillai"
+  ],
+  "usikkert": [
+   "Priser og tjenesteliste er anslått ut fra typiske nivåer for små renholdsfirma i Bergen-området.",
+   "Områdevalg (Askøy, Øygarden, Bjørnafjorden) er anslått ut fra vanlig praksis for små renholdsfirma.",
+   "Ansatte: kun eier oppført, kan ha flere ansatte."
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "916112246",
+   "fylke": "Vestland",
+   "kommune": "Bergen"
+  }
+ },
+ "ekte-983033601": {
+  "navn": "Malerfirma Engvold & Sønn AS",
+  "kortnavn": "Engvold & Sønn",
+  "bransje": "malerfirma",
+  "type": "befaring",
+  "sted": "Bamble",
+  "adresse": "Strandgata 16C, 3960 Stathelle",
+  "omraade": "Bamble, Porsgrunn, Skien, Kragerø",
+  "telefon": "",
+  "epost": "",
+  "apent": {
+   "0": null,
+   "1": [
+    "07:30",
+    "16:00"
+   ],
+   "2": [
+    "07:30",
+    "16:00"
+   ],
+   "3": [
+    "07:30",
+    "16:00"
+   ],
+   "4": [
+    "07:30",
+    "16:00"
+   ],
+   "5": [
+    "07:30",
+    "14:00"
+   ],
+   "6": null
+  },
+  "apentTekst": "Kontoret er åpent mandag til torsdag fra 07:30 til 16:00, fredag til 14:00. Befaringer og oppdrag avtales etter avtale innenfor åpningstiden.",
+  "ansatte": [
+   "Per Engvold",
+   "Jonas Engvold"
+  ],
+  "tjenester": [
+   [
+    "Innendørs maling",
+    [
+     [
+      "Maling av stue (inkl. forarbeid)",
+      "fra 6 000 kr",
+      240
+     ],
+     [
+      "Maling av soverom (inkl. forarbeid)",
+      "fra 4 500 kr",
+      180
+     ],
+     [
+      "Sparkling og pussing av vegger",
+      "fra 120 kr/m²",
+      60
+     ],
+     [
+      "Befaring og tilbud",
+      "gratis befaring",
+      45
+     ]
+    ]
+   ],
+   [
+    "Utvendig maling",
+    [
+     [
+      "Maling av enebolig (2 etg)",
+      "fra 35 000 kr",
+      1440
+     ],
+     [
+      "Maling av terrasse/platting",
+      "fra 3 500 kr",
+      180
+     ],
+     [
+      "Fasadevask og soppfjerning",
+      "fra 2 500 kr",
+      120
+     ]
+    ]
+   ],
+   [
+    "Tapetsering og gulv",
+    [
+     [
+      "Tapetsering av rom",
+      "fra 3 500 kr",
+      180
+     ],
+     [
+      "Legging av våtromsbelegg",
+      "fra 5 500 kr",
+      240
+     ]
+    ]
+   ]
+  ],
+  "ekstra": "Engvold & Sønn AS har lang erfaring med både innendørs og utendørs malerarbeid for private og bedrifter. Vi tilbyr gratis befaring og uforpliktende tilbud i Bamble og nærliggende kommuner. Alle priser er veiledende og inkluderer standard materialer og arbeid. Vi bruker kvalitetsmaling og utfører grundig forarbeid. For større prosjekter eller spesielle ønsker, ta kontakt for pris og avtale. Vi tar ikke oppdrag med asbest eller omfattende byggvask. Dette er et demofirma brukt av Orvelo til å vise hvordan KI-sekretæren fungerer.",
+  "stikkord": [
+   "Engvold & Sønn",
+   "maler",
+   "innendørs maling",
+   "utvendig maling",
+   "befaring",
+   "Per Engvold",
+   "Jonas Engvold",
+   "Stathelle",
+   "Bamble"
+  ],
+  "usikkert": [
+   "Priseksempler er anslått ut fra typiske malerpriser i Telemark",
+   "Navn på ansatte er antatt basert på firmanavn",
+   "Områdevalg (Porsgrunn, Skien, Kragerø) er anslått ut fra geografisk nærhet"
+  ],
+  "kalender": false,
+  "ekte": {
+   "orgnr": "983033601",
+   "fylke": "Telemark",
+   "kommune": "Bamble"
+  }
+ }
+}
