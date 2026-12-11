@@ -644,7 +644,7 @@ export async function geminiSkrivNed(env, wav, ledetekst = "") {
   const modell = env.ANDRE_ORE_MODELL || "gemini-flash-latest";
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-    signal: AbortSignal.timeout(Number(env.ANDRE_ORE_VENT_MS) || 3000),
+    signal: AbortSignal.timeout(Number(env.ANDRE_ORE_VENT_MS) || 2000), // 11.12: 3000 → 2000 ms (svarer vanligvis på ~1,6 s)
     body: JSON.stringify({ contents: [{ role: "user", parts: [
       { text: `Skriv ned nøyaktig hva innringeren sier i dette norske telefonopptaket, ord for ord. Svar bare med det som ble sagt, uten innledning eller kommentarer. ${ledetekst}` },
       { inlineData: { mimeType: "audio/wav", data: tilBase64(wav) } }] }],
@@ -844,7 +844,8 @@ export function lytteOppsett(env, kunde = {}, sporsmal = "") {
           prefix_padding_ms: 300,
           // Kortere deler «Ja. Det stemmer.» i to replikker. Etter spørsmål om navn, adresse eller nummer venter vi lenger:
           // folk tar pauser midt i en adresse eller et nummer, og i simuleringen 2.12 svarte Petter da før de var ferdige (40 avbrudd).
-          silence_duration_ms: SPURT_KONTAKT.test(String(sporsmal)) ? (Number(env.LYTTE_STILLE_KONTAKT_MS) || 1000) : (Number(env.LYTTE_STILLE_MS) || 600),
+          // 11.12: 1000/600 → 800/500 ms (20 lydsamtaler: svartid ned, adresser riktig 7 → 12, ikke flere avbrudd midt i adresser).
+          silence_duration_ms: SPURT_KONTAKT.test(String(sporsmal)) ? (Number(env.LYTTE_STILLE_KONTAKT_MS) || 800) : (Number(env.LYTTE_STILLE_MS) || 500),
         },
       },
     },
@@ -907,6 +908,8 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   const brregTreff = new Map(); // org.nr -> treff fra Brønnøysund i denne samtalen
   // Gemini kan bli stille etter et verktøysvar eller når kunden snakket mens den svarte. Da dytter vi den i gang igjen.
   let venterSvarFra = 0, dyttet = false;
+  let kundeSnakker = false; // lytteren hører tale nå (fra speech_started til speech_stopped): ikke dytt midt i
+  let kundeSnakkerFra = 0;
   let demoLaget = 0, jobber = false; // jobber: lager sekretær nå, ikke spør «er du der?»
   const linjeData = { bookinger: [], beskjeder: [], verktoy: [] }; // telefonlinje: det som ble booket og sendt
   const tid = () => {
@@ -943,7 +946,9 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     else if (streamSid) tilTlf({ event: "media", streamSid, media: { payload } });
   };
   let elStopp = () => {}; // ElevenLabs: stopp svaret som lages (settes nedenfor)
+  const lydDbg = (...a) => { if (env.LYD_DEBUG) console.log("LYD", Date.now() % 1000000, ...a); };
   const stoppLyd = () => {
+    lydDbg("stoppLyd", "rest", Math.max(0, lydSlutt - Date.now()));
     elStopp();
     lydSlutt = Date.now();
     if (erTelnyx) tilTlf({ event: "clear" }); else if (streamSid) tilTlf({ event: "clear", streamSid });
@@ -960,6 +965,12 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   let langTale = null;
   let taleMs = 0;
   let lokalStopp = false; // vi stoppet lyden selv: dropp resten av dette svaret
+  // Gemini holder på med en replikk (fra første bit til turnComplete/interrupted). lokalStopp skal bare gjelde den
+  // replikken som ble avbrutt. Ellers ble neste svar kastet: 11.12 hørte innringeren 25 sek stillhet i 3 av 20 lydsimuleringer,
+  // mens svaret sto i loggen. dropFra: når lokalStopp ble satt (sikring: slippes etter 8 sek).
+  let genererer = false, dropFra = 0;
+  let lydBitTeller = 0; // lydbiter fra Gemini i denne replikken (LYD_DEBUG)
+  let navneForsok = 0; // sjekk_navn i denne samtalen
   let kuttet = false; // Petter ble avbrutt: kunden hørte ikke slutten (sies til modellen sammen med neste kundetekst)
   // Hilsenen («… mannlig eller kvinnelig sekretær?») kan ikke avbrytes. Folk sier gjerne «hallo?» når de blir koblet
   // til, og da ble hilsenen kuttet før spørsmålet kom (Preben 2.12). Vernet slipper når første replikk er ferdig spilt.
@@ -973,7 +984,10 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   const stoppPetter = () => {
     clearTimeout(langTale);
     if (!snakker()) return;
-    lokalStopp = true; avbrutt = true; kuttet = true;
+    lokalStopp = !gemini || genererer; if (lokalStopp) dropFra = Date.now(); avbrutt = true; kuttet = true;
+    // Kommer det ingen tekst etter avbruddet (støy, et kremt), må Petter ikke bli stående stille: svarvakten dytter etter 4 sek.
+    // 11.12: to av 20 lydsimuleringer fikk 17–24 sek stillhet etter et avbrudd, til «Er du der fortsatt?».
+    venterSvarFra = Date.now(); dyttet = false;
     stoppLyd();
   };
   const sjekkAvbryt = (payload) => {
@@ -982,7 +996,8 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     taleMs = ms.tale ? taleMs + ms.ms : Math.max(0, taleMs - ms.ms);
     if (taleMs >= (lytterKlar ? langTaleMs : avbrytMs)) {
       taleMs = 0;
-      lokalStopp = true;
+      lokalStopp = !gemini || genererer; if (lokalStopp) dropFra = Date.now();
+      venterSvarFra = Date.now(); dyttet = false; // se stoppPetter
       avbrutt = true;
       kuttet = true;
       stoppLyd();
@@ -1031,10 +1046,13 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   const stilleSjekk = setInterval(() => {
     if (avslutter || !xai) return;
     if (jobber) { sisteAktivitet = Date.now(); return; }
-    if (gemini && venterSvarFra && !dyttet && Date.now() - venterSvarFra > (Number(env.DYTT_MS) || 4000) && Date.now() > lydSlutt) {
+    if (kundeSnakker && Date.now() - kundeSnakkerFra > 30000) kundeSnakker = false; // sikring hvis speech_stopped uteblir
+    if (gemini && venterSvarFra && !dyttet && !kundeSnakker && Date.now() - venterSvarFra > (Number(env.DYTT_MS) || 4000) && Date.now() > lydSlutt) {
       dyttet = true;
       logg.push(`[${tid()}] (svarte ikke, dyttet)`);
-      be("Innringeren venter på svar. Svar nå kort på det de sa sist, eller si hva som skjer videre.");
+      be(kuttet
+        ? "Du ble avbrutt, men innringeren sa ikke noe du fikk med deg. Si kort det viktigste av det du holdt på å si, eller still spørsmålet ditt på nytt."
+        : "Innringeren venter på svar. Svar nå kort på det de sa sist, eller si hva som skjer videre.");
     }
     const stille = Date.now() - Math.max(sisteAktivitet, lydSlutt);
     if (!spurtOmTilstede && stille > stilleMs) {
@@ -1075,6 +1093,11 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   }
 
   async function kjorVerktoy(navn, args) {
+    // Navne-løkka (lydsim 11.12: åtte runder «Takk, da retter jeg til …» på ett etternavn). Etter to forsøk noteres navnet
+    // som usikkert, og kunden retter det på SMS-en (Preben 11.12). NAVNEFORSOK overstyrer.
+    if (navn === "sjekk_navn" && ++navneForsok > (Number(env.NAVNEFORSOK) || 2)) {
+      return { info: "Ikke spør om navnet flere ganger. Si «Takk, da skriver jeg det slik, og du får alt på SMS, så kan du rette det der.», skriv navnet slik du best har forstått det med «(usikker)» bak, og gå videre til neste ting." };
+    }
     if (kunde.linje && navn !== "legg_paa") {
       // Kundens egen sekretær: verktøyet kjøres i orvelo-sekretar, likt med chatten.
       try {
@@ -1183,6 +1206,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         try { e = JSON.parse(m.data); } catch { return; }
         if (env.LYTT_DEBUG) console.log("LYTT", e.type, e.transcript || (e.error && e.error.message) || "");
         if (e.type === "input_audio_buffer.speech_started") {
+          kundeSnakker = true; kundeSnakkerFra = Date.now();
           taleStart = Math.max(lydForste, lydForste + lydBiter.length - 15); // 300 ms før talen
           // Innringeren begynner å snakke: stopp Petter med en gang (resten av svaret droppes).
           sisteAktivitet = Date.now();
@@ -1192,7 +1216,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           if (env.AVBRYT !== "av" && snakker()) langTale = setTimeout(stoppPetter, langTaleMs);
           return;
         }
-        if (e.type === "input_audio_buffer.speech_stopped") { clearTimeout(langTale); return; }
+        if (e.type === "input_audio_buffer.speech_stopped") { kundeSnakker = false; if (venterSvarFra) venterSvarFra = Math.max(venterSvarFra, Date.now()); clearTimeout(langTale); return; }
         if (e.type === "input_audio_buffer.committed") {
           if (taleStart >= 0 && e.item_id) {
             svarLyd.set(e.item_id, lydBiter.slice(taleStart - lydForste));
@@ -1607,7 +1631,10 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       loggKunde();
       // Et nytt svar kommer: det forrige er avbrutt eller ferdig, så lyden skal ikke lenger holdes tilbake.
       // (Ellers ble hele neste svar droppet når innringeren avbrøt etter at Gemini var ferdig med replikken.)
-      lokalStopp = false; tur = null;
+      // Holder Gemini ennå på med forrige replikk, er resten av den utdatert: dropp den til den er ferdig.
+      lokalStopp = genererer; if (lokalStopp) dropFra = Date.now();
+      lydDbg("tekstInn", "gen", genererer, "->lokalStopp", lokalStopp, tekst.slice(0, 40));
+      tur = null;
       const hint = kuttet ? KUTTET_HINT : ""; kuttet = false;
       tilXai({ clientContent: { turns: [{ role: "user", parts: [{ text: hint + merkInnringerNr(tekst, kunde.til) }] }], turnComplete: true } });
     };
@@ -1641,9 +1668,10 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           sisteAktivitet = Date.now();
           spurtOmTilstede = false;
         }
+        if (sc.interrupted) lydDbg("interrupted", "gen", genererer, "lokalStopp", lokalStopp);
         if (sc.interrupted) {
           // Kunden begynte å snakke: stopp det som spilles. Gemini sender ikke mer av det avbrutte svaret.
-          lokalStopp = false;
+          lokalStopp = false; genererer = false;
           sisteAktivitet = Date.now();
           spurtOmTilstede = false;
           if (Date.now() < lydSlutt || elOpptatt()) { avbrutt = true; kuttet = true; }
@@ -1654,10 +1682,12 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         if (sc.modelTurn && sc.modelTurn.parts) {
           if (await sjekkStemmevalg()) return;
           loggKunde();
+          genererer = true;
+          if (lokalStopp && Date.now() - dropFra > 8000) lokalStopp = false; // sikring: aldri kast lyd lenger enn 8 sek
           for (const p of sc.modelTurn.parts) {
             if (p.inlineData && p.inlineData.data) {
-              venterSvarFra = 0;
-              if (lokalStopp) continue; // kunden avbrøt dette svaret
+              if (lokalStopp) { lydDbg("dropper lyd"); continue; } // kunden avbrøt dette svaret (svarvakten venter fortsatt, så den dytter hvis ingenting kommer)
+              venterSvarFra = 0; lydBitTeller++;
               const ut = pcm24kTilUlaw(p.inlineData.data, utSt);
               if (!ut) continue;
               if (nyTur()) tur.gemini(ut); else sendLyd(ut);
@@ -1673,7 +1703,8 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         if (sc.turnComplete) {
           forsteTurFerdig = true;
           if (tur) { tur.avslutt(); tur = null; }
-          lokalStopp = false; if (await sjekkStemmevalg()) return; loggKunde(); loggAda();
+          lydDbg("turnComplete", "lokalStopp", lokalStopp, "lydbiter", lydBitTeller, "tekst", utTekst.slice(0, 50), "elPaa", !!elPaa, "rest", Math.max(0, lydSlutt - Date.now())); lydBitTeller = 0;
+          lokalStopp = false; genererer = false; if (await sjekkStemmevalg()) return; loggKunde(); loggAda();
           for (const t of hilsenKo.splice(0)) await tekstInn(t);
         }
         return;
