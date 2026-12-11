@@ -459,6 +459,15 @@ await test("Twilio: INNRING=av avviser samtalen", async () => {
   assert.match(r.xml, /<Reject/);
 });
 
+await test("Twilio: uten Grok-nøkkel (slettet 7.12) svarer telefonen likevel når Gemini er satt opp", async () => {
+  const x = ringEnv.XAI_API_KEY; delete ringEnv.XAI_API_KEY; ringEnv.GEMINI_API_KEY = "g";
+  try {
+    const r = await twilioInn({ CallSid: "CAgem", From: "+4791111199", To: "+4756994025" });
+    assert.doesNotMatch(r.xml, /<Reject/, r.xml);
+    assert.match(r.xml, /<Stream/);
+  } finally { ringEnv.XAI_API_KEY = x; delete ringEnv.GEMINI_API_KEY; }
+});
+
 // 3c. Demonummeret med OpenAI: Petter spør om mannlig eller kvinnelig sekretær, og Eva tar over ved «kvinnelig»
 await test("Demo (OpenAI): Petter spør først om mannlig eller kvinnelig KI-sekretær", async () => {
   ringEnv.OPENAI_API_KEY = "o";
