@@ -1820,6 +1820,8 @@ export async function lesSveveKropp(request) {
 }
 
 // Felles for Twilio og Sveve: tolker kundens svar, retter beskjeden/timen, varsler firmaet. Gir teksten kunden skal få tilbake ("" = ingen).
+// «Håsteinsgata 4» og «Hasteinsgata 4» regnes som like (kunder skriver ofte uten æ, ø og å på SMS).
+export const utenAaa = (t) => String(t || "").toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "o").replace(/å/g, "a").replace(/aa/g, "a").replace(/[^a-z0-9]/g, "");
 async function behandleSmsSvar(env, ctx, fra, svar) {
   if (!fra || !svar) return "";
   const nokkel = await svarNokkel(fra);
@@ -1855,7 +1857,11 @@ async function behandleSmsSvar(env, ctx, fra, svar) {
   if (!rad) return "";
   const r = await tolkRetting(env, { navn: rad.navn || "", adresse: rad.adresse || "", gjelder: sak }, svar);
   if (r.alt_ok && !r.navn && !r.adresse && !r.gjelder && !r.annet) return `Takk! Da stemmer alt. Hilsen ${firma}.`;
+  // Mobiltastatur uten æ, ø og å: «Hasteinsgata 4 er riktig» skal ikke gjøre «Håsteinsgata 4» om til «Hasteinsgata 4».
+  if (r.navn && utenAaa(r.navn) === utenAaa(rad.navn)) r.navn = "";
+  if (r.adresse && utenAaa(r.adresse) === utenAaa(rad.adresse)) r.adresse = "";
   if (r.adresse) r.adresse = await rensAdresse(env, ref.id, profil, r.adresse);
+  if (r.annet) r.annet = r.annet.replace(/[.!?\s]+$/, "");
 
   const gml = { navn: rad.navn || "", adresse: rad.adresse || "" };
   const endret = [];
