@@ -641,11 +641,11 @@ export async function scribeSkrivNed(env, wav) {
 }
 // Andre øre fra 7.12: Gemini flash (uten «tenking») med samme ledetekst og gateliste som lytteren. På de samme 150
 // telefonklippene hørte den 62 % riktig (adresser 86 %), mot 48 % for OpenAI med gateliste og 56 % for Scribe; svartid ~1,6 s.
-export async function geminiSkrivNed(env, wav, ledetekst = "") {
+export async function geminiSkrivNed(env, wav, ledetekst = "", ventMs = 0) {
   const modell = env.ANDRE_ORE_MODELL || "gemini-flash-latest";
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-    signal: AbortSignal.timeout(Number(env.ANDRE_ORE_VENT_MS) || 2000), // 11.12: 3000 → 2000 ms (svarer vanligvis på ~1,6 s)
+    signal: AbortSignal.timeout(ventMs || Number(env.ANDRE_ORE_VENT_MS) || 2000), // 11.12: 3000 → 2000 ms (svarer vanligvis på ~1,6 s)
     body: JSON.stringify({ contents: [{ role: "user", parts: [
       { text: `Skriv ned nøyaktig hva innringeren sier i dette norske telefonopptaket, ord for ord. Svar bare med det som ble sagt, uten innledning eller kommentarer. ${ledetekst}` },
       { inlineData: { mimeType: "audio/wav", data: tilBase64(wav) } }] }],
@@ -685,12 +685,29 @@ export function erKvittering(t) {
   return /^((ja|jo|jada|ja da|javel|ja vel|mm+|mhm|hm+|ok|okei|okay|flott|fint|bra|supert|greit|takk|hallo|hei|ja ja)( |$))+$/.test(r + " ") && r.split(" ").length <= 3;
 }
 export const KUTTET_HINT = "(Kunden snakket mens du snakket, så de hørte ikke slutten av det du sa. Var det et spørsmål, still det kort igjen hvis kunden ikke svarte på det.) ";
+// Lydstyrke (RMS) i én μ-law-bit.
+export function lydRms(b64) {
+  const b = fraB64(b64);
+  if (!b.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < b.length; i++) { const v = ULAW_TIL_LIN[b[i]]; sum += v * v; }
+  return Math.sqrt(sum / b.length);
+}
+
 export function avbrytLyd(b64, niva = 900) {
   const b = atob(b64);
   if (!b.length) return { tale: false, ms: 0 };
   let sum = 0;
   for (let i = 0; i < b.length; i++) { const v = ULAW_TIL_LIN[b.charCodeAt(i)]; sum += v * v; }
   return { tale: Math.sqrt(sum / b.length) > niva, ms: b.length / 8 };
+}
+
+// μ-law 8 kHz (flere base64-biter) -> PCM 16-bit 8 kHz (base64), til Gemini Transcribe Live.
+export function ulawTilPcm8k(biter) {
+  const u = biter.map(fraB64), n = u.reduce((a, b) => a + b.length, 0), ut = new Int16Array(n);
+  let i = 0;
+  for (const b of u) for (let j = 0; j < b.length; j++) ut[i++] = ULAW_TIL_LIN[b[j]];
+  return tilB64(new Uint8Array(ut.buffer));
 }
 
 export function ulawTilPcm16k(b64, st = { forrige: 0 }) {
@@ -804,6 +821,42 @@ export function geminiOppsett(env, kunde) {
   };
 }
 
+// Hvor lenge innringeren må være stille før replikken regnes som ferdig (ms), ut fra det sekretæren nettopp spurte om.
+// 11.12: 1000/600 → 800/500 ms (20 lydsamtaler: svartid ned, adresser riktig 7 → 12, ikke flere avbrudd midt i adresser).
+// 14.12 (Preben: «avbryter meg i starten»): på åpne spørsmål («Hva kan jeg hjelpe deg med?») forklarer folk saken
+// med pauser, så der venter vi 900 ms. Vanlige svar tilbake til 600 ms (500 ga bare 0,1 sek raskere svar).
+export function lytteStilleMs(env, sporsmal = "") {
+  return SPURT_KONTAKT.test(String(sporsmal)) ? (Number(env.LYTTE_STILLE_KONTAKT_MS) || 800)
+    : SPURT_APENT.test(String(sporsmal)) ? (Number(env.LYTTE_STILLE_APEN_MS) || 900) : (Number(env.LYTTE_STILLE_MS) || 600);
+}
+
+// Ordliste til Gemini Transcribe Live (14.12): firmanavn, ord fra tidligere samtaler, steder og gater nær firmaet.
+// På 150 telefonklipp ga ordlisten 53 → 57 % riktig (adresser 67 → 78 %).
+export const MAKS_ORDLISTE = 1000;
+export function lytteOrdliste(kunde = {}, o = kunde.oppsett || {}) {
+  const ord = [kunde.firma, o.firma, "Orvelo", "Petter", "Eva", "mannlig", "kvinnelig",
+    ...(kunde.lytteord || []).slice(0, 100), ...(o.steder || []).slice(0, 50), ...(o.gater || [])];
+  const sett = new Set();
+  for (const w of ord) { const t = String(w || "").trim().slice(0, 80); if (t) sett.add(t); if (sett.size >= MAKS_ORDLISTE) break; }
+  return [...sett];
+}
+
+// Gemini Transcribe Live: øktoppsettet. Modellens egen pausegrense er kort (LYTTE_VAD_MS); vi venter selv resten av
+// tiden fra lytteStilleMs, så vi kan bruke ulik ventetid etter hva sekretæren spurte om (det kan ikke endres midt i økten).
+export const LYTTE_VAD_MS = 300;
+export function geminiLytteOppsett(env, kunde = {}, o) {
+  return {
+    setup: {
+      model: `models/${env.LYTTE_MODELL_GEMINI || "gemini-transcribe-live-1"}`,
+      generationConfig: { responseModalities: ["TEXT"] },
+      // Høy følsomhet: med vanlig følsomhet ga 15 av 150 testklipp ingen tekst (lav stemme med støy), med høy 9. Like mange riktige.
+      realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: Number(env.LYTTE_VAD_MS) || LYTTE_VAD_MS,
+        ...(env.LYTTE_FOLSOMHET === "vanlig" ? {} : { startOfSpeechSensitivity: "START_SENSITIVITY_HIGH" }) } },
+      inputAudioTranscription: { languageCodes: ["nb-NO"], customVocabulary: lytteOrdliste(kunde, o || kunde.oppsett || {}) },
+    },
+  };
+}
+
 // Norsk lytting: OpenAI-transkripsjon av telefonlyden (μ-law 8 kHz). Navnene hjelper den å skrive firmanavn riktig.
 export const MAKS_LYTTEPROMPT = 1000;
 export function lytteOppsett(env, kunde = {}, sporsmal = "") {
@@ -845,11 +898,7 @@ export function lytteOppsett(env, kunde = {}, sporsmal = "") {
           prefix_padding_ms: 300,
           // Kortere deler «Ja. Det stemmer.» i to replikker. Etter spørsmål om navn, adresse eller nummer venter vi lenger:
           // folk tar pauser midt i en adresse eller et nummer, og i simuleringen 2.12 svarte Petter da før de var ferdige (40 avbrudd).
-          // 11.12: 1000/600 → 800/500 ms (20 lydsamtaler: svartid ned, adresser riktig 7 → 12, ikke flere avbrudd midt i adresser).
-          // 14.12 (Preben: «avbryter meg i starten»): på åpne spørsmål («Hva kan jeg hjelpe deg med?») forklarer folk saken
-          // med pauser, så der venter vi 900 ms. Vanlige svar tilbake til 600 ms (500 ga bare 0,1 sek raskere svar).
-          silence_duration_ms: SPURT_KONTAKT.test(String(sporsmal)) ? (Number(env.LYTTE_STILLE_KONTAKT_MS) || 800)
-            : SPURT_APENT.test(String(sporsmal)) ? (Number(env.LYTTE_STILLE_APEN_MS) || 900) : (Number(env.LYTTE_STILLE_MS) || 600),
+          silence_duration_ms: lytteStilleMs(env, sporsmal),
         },
       },
     },
@@ -1017,7 +1066,10 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   let geminiKlar = false;
   // Norsk lytting (Preben 30.11): Gemini hører norsk telefonlyd dårlig. OpenAI gpt-4o-transcribe gjør talen om til
   // tekst, og Gemini får teksten og svarer med samme stemme. LYTTING=gemini gir den gamle måten (Gemini hører selv).
-  let norskLytting = gemini && env.LYTTING !== "gemini" && !!env.OPENAI_API_KEY;
+  // 14.12: Gemini Transcribe Live er standard lytter (150 telefonklipp: 57 % riktig mot OpenAI 48 %, navn 66 mot 50 %,
+  // tekst 0,3 sek etter at innringeren tier). LYTTER=openai gir OpenAI-lytteren igjen.
+  const lytterGemini = (env.LYTTER || "gemini") === "gemini" && !!env.GEMINI_API_KEY;
+  let norskLytting = gemini && env.LYTTING !== "gemini" && (lytterGemini || !!env.OPENAI_API_KEY);
   let lytter = null, lytterKlar = false, lytterFeil = false, lytterFerdig = false, lytterForsok = 0;
   // Lyden fra innringeren de siste 30 sekundene, så ett svar kan skrives ned på nytt av Scribe.
   const lydBiter = []; let lydForste = 0, taleStart = -1, sistSpurt = "";
@@ -1027,10 +1079,17 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   const lytterVent = []; // lyd før lytteren er klar
   const tekstVent = []; // tekst fra innringeren mens Gemini-økten kobler til (stemmebytte)
   let geminiTekst = null; // gir teksten til den aktive Gemini-økten
-  const tilLytter = (pcmu) => {
-    lydBiter.push(pcmu); if (lydBiter.length > 1500) { lydBiter.shift(); lydForste++; }
-    if (lytterKlar) { try { lytter.send(JSON.stringify({ type: "input_audio_buffer.append", audio: pcmu })); } catch {} }
-    else if (lytterVent.length < 500) lytterVent.push(pcmu);
+  const glBuf = []; // Gemini-lytteren får 100 ms om gangen (5 Twilio-biter)
+  const tilLytter = (pcmu, igjen = false) => {
+    if (!igjen) { lydBiter.push(pcmu); if (lydBiter.length > 1500) { lydBiter.shift(); lydForste++; } if (lytterGemini) egSjekk(pcmu); }
+    if (!lytterKlar) { if (lytterVent.length < 500) lytterVent.push(pcmu); return; }
+    if (lytterGemini) {
+      glBuf.push(pcmu);
+      if (glBuf.length < 5) return;
+      try { lytter.send(JSON.stringify({ realtimeInput: { audio: { data: ulawTilPcm8k(glBuf.splice(0)), mimeType: "audio/pcm;rate=8000" } } })); } catch {}
+      return;
+    }
+    try { lytter.send(JSON.stringify({ type: "input_audio_buffer.append", audio: pcmu })); } catch {}
   };
   const innSt = { forrige: 0 }, utSt = {};
   const sendInnLyd = (pcmu) => {
@@ -1196,7 +1255,165 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     return { ok: false, melding: "Ukjent verktøy" };
   }
 
-  async function startLytting() {
+  // Felles for begge lytterne: innringeren begynner å snakke, slutter å snakke, og en ferdig replikk.
+  function taleBegynte() {
+    kundeSnakker = true; kundeSnakkerFra = Date.now();
+    taleStart = Math.max(lydForste, lydForste + lydBiter.length - 15); // 300 ms før talen
+    // Innringeren begynner å snakke: stopp Petter med en gang (resten av svaret droppes).
+    sisteAktivitet = Date.now();
+    spurtOmTilstede = false;
+    // Ikke stopp på hvert «ja» og «mm»: vent på teksten, eller stopp hvis kunden snakker lenge.
+    clearTimeout(langTale);
+    if (env.AVBRYT !== "av" && snakker()) langTale = setTimeout(stoppPetter, langTaleMs);
+  }
+  function taleSluttet() { kundeSnakker = false; if (venterSvarFra) venterSvarFra = Math.max(venterSvarFra, Date.now()); clearTimeout(langTale); }
+  function replikkFerdig(t0, biter) {
+    const ore = biter && biter.length > 10 && SPURT_KONTAKT.test(sistSpurt) ? andreOre(env) : "";
+    const spurtDa = sistSpurt;
+    // Køen holder rekkefølgen på replikkene når én av dem venter på det andre øret.
+    tekstKo = tekstKo.then(async () => {
+      let t = t0;
+      // Svar på navn, adresse eller nummer: bruk det andre ørets nedskrift (hører slike bedre). Feiler det, brukes lytterens.
+      if (ore) {
+        try {
+          const wav = ulawTilWav(biter);
+          const s2 = ore === "gemini" ? await geminiSkrivNed(env, wav, lytteOppsett(env, kunde, spurtDa).audio.input.transcription.prompt) : await scribeSkrivNed(env, wav);
+          if (/[\p{L}\d]/u.test(s2)) { if (s2 !== t) console.log(`Andre øre (${ore}):`, s2, "| Lytter:", t); t = s2; }
+        } catch (err) { console.log(`Andre øre (${ore}) feilet, bruker lytterens`, err && err.message); }
+      }
+      if (!/[\p{L}\d]/u.test(t)) return;
+      if (snakker()) {
+        // Kunden sa noe mens Petter snakket. En kvittering («ja», «mm», «hallo?») lar vi passere uten å kutte ham.
+        if (erKvittering(t)) { logg.push(`[${tid()}] Kunde (mens Petter snakket): ${t}`); return; }
+        if (env.AVBRYT !== "av") stoppPetter();
+      }
+      if (geminiTekst && geminiKlar) geminiTekst(t); else tekstVent.push(t);
+    });
+  }
+
+  function lytterStengt(denne, c) {
+    if (lytter !== denne) return;
+    lytterKlar = false;
+    if (lytterFerdig) return;
+    // Lytteren falt ut midt i samtalen: koble til på nytt, ellers ble Petter døv resten av samtalen.
+    console.log("Lytter-feil: lytteren stengte", c && c.code, c && c.reason);
+    if (lytterForsok++ < 3) startLytting();
+    else { lytterFeil = true; console.log("Lytter-feil: Gemini hører selv resten av samtalen"); }
+  }
+  function lytterFeilet(e) {
+    // Uten lytter hører Gemini selv, som før.
+    console.log("Norsk lytting feilet, Gemini hører selv", e && e.message);
+    lytterFeil = true;
+    while (lytterVent.length) ventende.push(lytterVent.shift());
+    if (motorKlar()) while (ventende.length) sendInnLyd(ventende.shift());
+  }
+
+  // Gemini Transcribe Live (14.12). Modellen deler talen i biter ved korte pauser (LYTTE_VAD_MS) og sender ferdig tekst for
+  // hver bit. Vi samler bitene og gir replikken videre når innringeren har vært stille så lenge lytteStilleMs sier.
+  let glTekst = "", glStart = -1, glVent = null, glEttervent = false;
+  function glFerdig() {
+    glVent = null;
+    if (!glTekst.trim() && !glEttervent) { glEttervent = true; glVent = setTimeout(glFerdig, 700); return; } // teksten kom ikke ennå
+    const t = glTekst.replace(/^[\s.,;:!?…-]+/, "").replace(/\s+/g, " ").trim();
+    const biter = glStart >= 0 ? lydBiter.slice(Math.max(0, glStart - lydForste)) : null;
+    glTekst = ""; glStart = -1; glEttervent = false;
+    if (t) { egLevert += " " + t; replikkFerdig(t, biter); }
+    else if (biter && biter.length >= 25 && env.RESERVEORE !== "av") reserveSkrivNed(biter, "tale uten tekst"); // hørte tale, men fikk ingen tekst
+  }
+
+  // Reserveøre (14.12): Transcribe Live hører av og til ikke en replikk i det hele tatt, særlig lav stemme med støy
+  // (lydtesten: tre samtaler ble stille i 25 sek). Vi måler selv lydstyrken på innringerens linje. Var det tale som lytteren
+  // ikke reagerte på, skriver Gemini flash ned den biten og gir den videre.
+  let egStart = -1, egTaleMs = 0, egStilleMs = 0, egUdekket = 0, egLevert = "", stoyGulv = 200, glIAktivitet = false;
+  const egVent = []; // tidspunkt for talebiter lytteren ennå ikke har reagert på
+  function egSjekk(pcmu) {
+    if (env.RESERVEORE === "av" || !lytterKlar) return;
+    const rms = lydRms(pcmu), na = Date.now();
+    stoyGulv = rms < stoyGulv ? stoyGulv * 0.9 + rms * 0.1 : stoyGulv + (rms - stoyGulv) * 0.002;
+    const tale = rms > Math.max(Number(env.RESERVE_NIVA) || 250, stoyGulv * 3);
+    while (egVent.length && na - egVent[0] > 800) { egVent.shift(); egUdekket += 20; } // lytteren reagerte ikke innen 0,8 sek
+    if (tale) {
+      if (egStart < 0) { egStart = Math.max(lydForste, lydForste + lydBiter.length - 16); egUdekket = 0; egLevert = ""; egTaleMs = 0; }
+      egTaleMs += 20; egStilleMs = 0;
+      if (!glIAktivitet) egVent.push(na);
+      return;
+    }
+    if (egStart < 0) return;
+    egStilleMs += 20;
+    if (egStilleMs < lytteStilleMs(env, sistSpurt) + 1000) return; // la lytteren bli ferdig først
+    egUdekket += glIAktivitet ? 0 : egVent.length * 20; egVent.length = 0;
+    const start = egStart, udekket = egUdekket, levert = egLevert.trim(), taleMs = egTaleMs;
+    egStart = -1; egUdekket = 0; egLevert = ""; egTaleMs = 0;
+    if (udekket < 600 || taleMs < 600) return;
+    reserveSkrivNed(lydBiter.slice(Math.max(0, start - lydForste)), levert ? "hørte bare en del" : "hørte ingenting", levert);
+  }
+  const normTekst = (x) => String(x).toLowerCase().replace(/[^\p{L}\d]+/gu, " ").trim();
+  async function reserveSkrivNed(biter, grunn, levert = "") {
+    try {
+      const t = await geminiSkrivNed(env, ulawTilWav(biter), "Er det ingen tydelig tale, svar med en tom tekst.", Number(env.RESERVE_VENT_MS) || 5000);
+      console.log(`Reserveøre (${grunn}):`, t, levert ? `| Lytter: ${levert}` : "");
+      if (!/[\p{L}\d]/u.test(t)) return;
+      if (levert) {
+        const a = normTekst(t), b = normTekst(levert);
+        if (!a || b.includes(a) || a.length < b.length + 8) return; // lytteren fikk med seg det meste
+        replikkFerdig(`(Lytteren fikk bare med seg en del av det innringeren sa. Alt de sa var: «${t}») `, null);
+        return;
+      }
+      replikkFerdig(t, null);
+    } catch (e) { console.log("Reserveøre feilet", e && e.message); }
+  }
+  async function startGeminiLytting(o) {
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent", {
+        headers: { Upgrade: "websocket", "x-goog-api-key": env.GEMINI_API_KEY },
+      });
+      if (!r.webSocket) throw new Error(`status ${r.status}`);
+      lytter = r.webSocket;
+      lytter.accept();
+      const denne = lytter;
+      lytter.send(JSON.stringify(geminiLytteOppsett(env, kunde, o)));
+      const dek = new TextDecoder();
+      let ko = Promise.resolve();
+      // Gemini sender JSON som binære rammer, i Workers som Blob (må leses asynkront). Køen holder rekkefølgen.
+      lytter.addEventListener("message", (m) => { ko = ko.then(async () => {
+        let e;
+        try {
+          const d = m.data;
+          e = JSON.parse(typeof d === "string" ? d : d && typeof d.text === "function" && !(d instanceof Uint8Array) ? await d.text() : dek.decode(d));
+        } catch { return; }
+        if (e.setupComplete) {
+          lytterKlar = true; lytterForsok = 0;
+          while (lytterVent.length) tilLytter(lytterVent.shift(), true);
+          return;
+        }
+        const va = e.voiceActivity && e.voiceActivity.type;
+        const sc = e.serverContent || {};
+        if (env.LYTT_DEBUG && (va || sc.inputTranscription || e.error)) console.log("LYTT", va || "", (sc.inputTranscription && sc.inputTranscription.text) || (e.error && JSON.stringify(e.error)) || "");
+        if (va === "ACTIVITY_START") {
+          glIAktivitet = true; egVent.length = 0; // talen rett før regnes som hørt
+          clearTimeout(glVent); glVent = null;
+          taleBegynte();
+          if (glStart >= 0) taleStart = glStart; else glStart = taleStart; // fortsettelse av samme replikk
+          return;
+        }
+        if (sc.inputTranscription && sc.inputTranscription.text) glTekst += " " + sc.inputTranscription.text.replace(/^[\s.,;:!?…-]+/, ""); // en ny bit kan starte med «. »
+        if (va === "ACTIVITY_END") {
+          glIAktivitet = false;
+          taleSluttet();
+          taleStart = -1;
+          clearTimeout(glVent);
+          glVent = setTimeout(glFerdig, Math.max(0, lytteStilleMs(env, sistSpurt) - (Number(env.LYTTE_VAD_MS) || LYTTE_VAD_MS)));
+          return;
+        }
+        if (e.goAway) console.log("Lytter: goAway", JSON.stringify(e.goAway));
+        if (e.error) console.log("Lytter-feil", JSON.stringify(e.error).slice(0, 300));
+      }); });
+      lytter.addEventListener("close", (c) => lytterStengt(denne, c));
+    } catch (e) { lytterFeilet(e); }
+  }
+
+  async function startLytting(o) {
+    if (lytterGemini) return startGeminiLytting(o);
     try {
       const r = await fetch("https://api.openai.com/v1/realtime?intent=transcription", {
         headers: { Upgrade: "websocket", Authorization: `Bearer ${env.OPENAI_API_KEY}` },
@@ -1209,18 +1426,8 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         let e;
         try { e = JSON.parse(m.data); } catch { return; }
         if (env.LYTT_DEBUG) console.log("LYTT", e.type, e.transcript || (e.error && e.error.message) || "");
-        if (e.type === "input_audio_buffer.speech_started") {
-          kundeSnakker = true; kundeSnakkerFra = Date.now();
-          taleStart = Math.max(lydForste, lydForste + lydBiter.length - 15); // 300 ms før talen
-          // Innringeren begynner å snakke: stopp Petter med en gang (resten av svaret droppes).
-          sisteAktivitet = Date.now();
-          spurtOmTilstede = false;
-          // Ikke stopp på hvert «ja» og «mm»: vent på teksten, eller stopp hvis kunden snakker lenge.
-          clearTimeout(langTale);
-          if (env.AVBRYT !== "av" && snakker()) langTale = setTimeout(stoppPetter, langTaleMs);
-          return;
-        }
-        if (e.type === "input_audio_buffer.speech_stopped") { kundeSnakker = false; if (venterSvarFra) venterSvarFra = Math.max(venterSvarFra, Date.now()); clearTimeout(langTale); return; }
+        if (e.type === "input_audio_buffer.speech_started") { taleBegynte(); return; }
+        if (e.type === "input_audio_buffer.speech_stopped") { taleSluttet(); return; }
         if (e.type === "input_audio_buffer.committed") {
           if (taleStart >= 0 && e.item_id) {
             svarLyd.set(e.item_id, lydBiter.slice(taleStart - lydForste));
@@ -1230,29 +1437,8 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
           return;
         }
         if (e.type === "conversation.item.input_audio_transcription.completed") {
-          const t0 = (e.transcript || "").trim();
           const biter = svarLyd.get(e.item_id); svarLyd.delete(e.item_id);
-          const ore = biter && biter.length > 10 && SPURT_KONTAKT.test(sistSpurt) ? andreOre(env) : "";
-          const spurtDa = sistSpurt;
-          // Køen holder rekkefølgen på replikkene når én av dem venter på det andre øret.
-          tekstKo = tekstKo.then(async () => {
-            let t = t0;
-            // Svar på navn, adresse eller nummer: bruk det andre ørets nedskrift (hører slike bedre). Feiler det, brukes OpenAI sin.
-            if (ore) {
-              try {
-                const wav = ulawTilWav(biter);
-                const s2 = ore === "gemini" ? await geminiSkrivNed(env, wav, lytteOppsett(env, kunde, spurtDa).audio.input.transcription.prompt) : await scribeSkrivNed(env, wav);
-                if (/[\p{L}\d]/u.test(s2)) { if (s2 !== t) console.log(`Andre øre (${ore}):`, s2, "| OpenAI:", t); t = s2; }
-              } catch (err) { console.log(`Andre øre (${ore}) feilet, bruker OpenAI`, err && err.message); }
-            }
-            if (!/[\p{L}\d]/u.test(t)) return;
-            if (snakker()) {
-              // Kunden sa noe mens Petter snakket. En kvittering («ja», «mm», «hallo?») lar vi passere uten å kutte ham.
-              if (erKvittering(t)) { logg.push(`[${tid()}] Kunde (mens Petter snakket): ${t}`); return; }
-              if (env.AVBRYT !== "av") stoppPetter();
-            }
-            if (geminiTekst && geminiKlar) geminiTekst(t); else tekstVent.push(t);
-          });
+          replikkFerdig((e.transcript || "").trim(), biter);
           return;
         }
         if (e.type === "conversation.item.input_audio_transcription.failed") {
@@ -1264,32 +1450,19 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         if (e.type === "error") console.log("Lytter-feil", JSON.stringify(e).slice(0, 300));
       });
       const denne = lytter;
-      lytter.addEventListener("close", (c) => {
-        if (lytter !== denne) return;
-        lytterKlar = false;
-        if (lytterFerdig) return;
-        // Lytteren falt ut midt i samtalen: koble til på nytt, ellers ble Petter døv resten av samtalen.
-        console.log("Lytter-feil: lytteren stengte", c && c.code, c && c.reason);
-        if (lytterForsok++ < 3) startLytting();
-        else { lytterFeil = true; console.log("Lytter-feil: Gemini hører selv resten av samtalen"); }
-      });
+      lytter.addEventListener("close", (c) => lytterStengt(denne, c));
       lytterKlar = true;
-      while (lytterVent.length) tilLytter(lytterVent.shift());
-    } catch (e) {
-      // Uten lytter hører Gemini selv, som før.
-      console.log("Norsk lytting feilet, Gemini hører selv", e && e.message);
-      lytterFeil = true;
-      while (lytterVent.length) ventende.push(lytterVent.shift());
-      if (motorKlar()) while (ventende.length) sendInnLyd(ventende.shift());
-    }
+      while (lytterVent.length) tilLytter(lytterVent.shift(), true);
+    } catch (e) { lytterFeilet(e); }
   }
 
   async function startGrok() {
-    if (norskLytting) startLytting();
     // Telefonlinje: hent sekretærens oppsett samtidig som vi kobler til Grok, så det ikke tar lenger før han svarer.
     const oppsett = kunde.linje && !kunde.oppsett
       ? tilSekretar(env, "/telefon/oppsett", { kunde: kunde.linje, fra: kunde.til }).catch((e) => { console.log("telefon-oppsett feilet", e && e.message); return null; })
       : null;
+    // Gemini-lytteren får ordlisten (gatenavn nær firmaet) når økten starter, så den venter på oppsettet. Lyden imens tas vare på.
+    if (norskLytting) { if (lytterGemini && oppsett) oppsett.then((o) => startLytting(o)); else startLytting(); }
     const [r, o] = await Promise.all([openai
       ? fetch(`https://api.openai.com/v1/realtime?model=${encodeURIComponent(env.OPENAI_MODELL || OPENAI_MODELL)}`, {
         headers: { Upgrade: "websocket", Authorization: `Bearer ${env.OPENAI_API_KEY}` },
@@ -1616,7 +1789,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         logg.push(`[${tid()}] ${kunde.agent || "Petter"}: ${utTekst.trim()}${avbrutt ? " (avbrutt)" : ""}`);
         sistSpurt = utTekst.trim();
         sekretaerHarSnakket = true;
-        if (lytterKlar && env.LYTT_OPPDATER !== "av") { try { lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde, utTekst.trim()) })); } catch {} }
+        if (lytterKlar && !lytterGemini && env.LYTT_OPPDATER !== "av") { try { lytter.send(JSON.stringify({ type: "session.update", session: lytteOppsett(env, kunde, utTekst.trim()) })); } catch {} }
       }
       utTekst = ""; avbrutt = false;
     };
