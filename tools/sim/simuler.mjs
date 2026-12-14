@@ -460,7 +460,7 @@ async function enSamtale(personId, oppsett, ut) {
   const env = { OPENAI_API_KEY: NOKKEL, GEMINI_API_KEY: process.env.GEMINI_API_KEY, ELEVENLABS_API_KEY: process.env.ELEVENLABS_API_KEY,
     MOTOR: "gemini", TWILIO_AUTH_TOKEN: "test", KUNDER: kv, SEKRETAR, SEKRETAR_URL: "https://sekretar.sim",
     ...(oppsett === "gemini" ? { STEMME_MOTOR: "gemini" } : {}),
-    ...Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(GEMINI_|VAD_|DYTT_|ELEVENLABS_|LYTT|HILSEN_|AVBRYT)/.test(k))) };
+    ...Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(GEMINI_|VAD_|DYTT_|ELEVENLABS_|LYTT|HILSEN_|AVBRYT|ANDRE_ORE|NAVNEFORSOK|LYD_DEBUG)/.test(k))) };
   if (oppsett === "gemini") env.STEMME_MOTOR = "gemini";
 
   const system = `Du er ${person.navn}, en kunde som ringer ${profil.navn} (${profil.bransje}). Du snakker med firmaets telefonsekretær.\n` +
@@ -626,7 +626,7 @@ async function enSamtale(personId, oppsett, ut) {
     }
   }
   const res = { id: person.id, oppsett, sekretar: eva ? "Eva" : "Petter", person, etterSms, firma: profil.navn, turer, verktoy, utskrift: slutt && slutt.utskrift, samtaleLogg,
-    feillogg: logg.filter((l) => /feil|Feil|error|Error/.test(l)).slice(0, 30), stoppet: [...new Set(stoppet)].slice(0, 20), maal, ...(process.env.LYTT_DEBUG ? { debug: logg.slice(0, 400) } : {}) };
+    feillogg: logg.filter((l) => /feil|Feil|error|Error/.test(l)).slice(0, 30), stoppet: [...new Set(stoppet)].slice(0, 20), maal, ...(process.env.LYTT_DEBUG || process.env.LYD_DEBUG ? { debug: logg.slice(0, 600) } : {}) };
   res.dom = await dom(res, profil, oppsett === "tekst" ? Number(opsjoner.dommer) || 1 : undefined).catch((e) => ({ feil: [{ kategori: "annet", alvor: "liten", hva: "Dommeren feilet: " + e.message }] }));
   fs.writeFileSync(path.join(ut, "resultat.json"), JSON.stringify(res, null, 1));
   console.log(`${person.id} [${oppsett}] poeng ${res.dom.poeng} mål ${res.dom.maalNaadd ? "ja" : "nei"} (praktisk ${res.dom.maalPraktisk ? "ja" : "nei"}), ${res.dom.feil ? res.dom.feil.length : 0} feil, svartid ${maal.svartidMedian}s, pauser ${maal.pauserITale}`);
