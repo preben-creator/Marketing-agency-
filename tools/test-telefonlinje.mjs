@@ -877,6 +877,23 @@ await test("Gemini Transcribe Live hører: ordliste med firmanavn, PCM 8 kHz, bi
     await vent(150);
     assert.ok(tekst().some((x) => x.endsWith("Jeg heter Ola Nordmann.")), "én replikk: " + tekst().join(" | "));
     assert.equal(tekst().filter((x) => /Jeg heter/.test(x)).length, 1, "sendes én gang");
+    // Reserveøre: tydelig tale på linjen som lytteren ikke reagerer på, skrives ned av Gemini flash.
+    lytter.blob = true; // i Workers kommer Gemini-rammene som Blob
+    gemOre.length = 0;
+    const hoy = Buffer.alloc(160, 0x10).toString("base64"), stille = Buffer.alloc(160, 0xff).toString("base64");
+    for (let i = 0; i < 50; i++) tlf.emit({ event: "media", media: { track: "inbound", payload: hoy } }); // 1 sek tale
+    for (let i = 0; i < 30; i++) { tlf.emit({ event: "media", media: { track: "inbound", payload: stille } }); await vent(2); }
+    await vent(900);
+    for (let i = 0; i < 60; i++) tlf.emit({ event: "media", media: { track: "inbound", payload: stille } });
+    await vent(50);
+    assert.equal(gemOre.length, 1, "reserveøret skriver ned talen lytteren ikke hørte");
+    assert.ok(tekst().some((x) => x.endsWith("Åse Mjeldheim.")), "teksten går til Gemini");
+    // Blob-rammer leses også.
+    lytter.emit({ serverContent: {}, voiceActivity: { type: "ACTIVITY_START" } });
+    lytter.emit({ serverContent: { inputTranscription: { text: "Bøkeveien 4." } } });
+    lytter.emit({ serverContent: {}, voiceActivity: { type: "ACTIVITY_END" } });
+    await vent(250);
+    assert.ok(tekst().some((x) => x.endsWith("Bøkeveien 4.")), "Blob-rammer: " + tekst().join(" | "));
     // Lytteren faller ut: ny Gemini-lytter.
     lytter.close();
     await vent(30);
