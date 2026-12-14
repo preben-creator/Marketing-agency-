@@ -25,7 +25,7 @@ await KV.put("chat:lia-frisor", JSON.stringify({ varselEpost: "lia@example.com" 
 const felles = { TWILIO_AUTH_TOKEN: "hemmelig", KUNDER: KV };
 const sekEnv = { ...felles, XAI_API_KEY: "x", ADMIN_KODE: "admin", VARSEL_EPOST: "preben@example.com" };
 const ringEnv = { ...felles, HILSEN_VERN: "av", XAI_API_KEY: "x", TWILIO_ACCOUNT_SID: "AC", TELNYX_API_KEY: "k", TELNYX_CONNECTION_ID: "c",
-  TELNYX_FROM: "+4756994025", VARSEL_EPOST: "preben@example.com", STILLE_MS: "60000", LYTTER: "openai" }; // Gemini-lytteren har egen test
+  TELNYX_FROM: "+4756994025", VARSEL_EPOST: "preben@example.com", STILLE_MS: "60000", LYTTER: "openai", SKYGGE: "av" }; // Gemini-lytteren og skyggen har egne tester
 const vent = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --- etterligninger: WebSocket, Telnyx, xAI, e-post ---
@@ -830,6 +830,44 @@ await test("Demo (Gemini) med norsk lytting: OpenAI skriver ned talen, Gemini f�
     assert.ok(openaiWs[1].lukket, "lytteren lukkes når samtalen er slutt");
     assert.equal(openaiWs.length, 2, "kobler ikke til på nytt etter at samtalen er slutt");
   } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; }
+});
+
+await test("Skyggetest: OpenAI hører og styrer, Gemini Transcribe Live lytter ved siden av, begge på e-post etterpå", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; delete ringEnv.SKYGGE;
+  try {
+    const r = await twilioInn({ CallSid: "CAsk", From: "+4798765404", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; kall.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAsk", streamSid: "MZS", customParameters: tParam(r.xml) } });
+    await vent(40);
+    const erSkygge = (w) => w.ut[0] && w.ut[0].setup && /transcribe/.test(w.ut[0].setup.model);
+    const skygge = geminiWs.find(erSkygge), petter = geminiWs.find((w) => !erSkygge(w)), lytter = openaiWs[0];
+    assert.ok(skygge, "skyggen kobles til");
+    assert.ok(lytter, "OpenAI-lytteren styrer");
+    assert.equal(skygge.ut[0].setup.realtimeInputConfig.automaticActivityDetection.silenceDurationMs, 700, "lengre pause i skyggen");
+    assert.ok(!skygge.ut[0].setup.realtimeInputConfig.automaticActivityDetection.startOfSpeechSensitivity, "vanlig følsomhet");
+    petter.emit({ setupComplete: {} }); skygge.emit({ setupComplete: {} });
+    for (let i = 0; i < 5; i++) tlf.emit({ event: "media", media: { track: "inbound", payload: "//8=" } });
+    await vent(10);
+    assert.ok(lytter.ut.some((m) => m.type === "input_audio_buffer.append"), "OpenAI får lyden");
+    assert.ok(skygge.ut.some((m) => m.realtimeInput), "skyggen får lyden");
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Jeg heter Kebab." });
+    skygge.emit({ serverContent: { inputTranscription: { text: "Jeg heter" } } });
+    skygge.emit({ serverContent: { inputTranscription: { text: "Preben." } } });
+    await vent(20);
+    const tekst = petter.ut.filter((m) => m.clientContent).map((m) => m.clientContent.turns[0].parts[0].text);
+    assert.ok(tekst.some((x) => x.endsWith("Jeg heter Kebab.")), "Petter får den gamle hørselens tekst");
+    assert.ok(!tekst.some((x) => /Preben/.test(x)), "skyggen påvirker ikke samtalen");
+    tlf.close();
+    await vent(50);
+    const epost = kall.filter((k) => /varsel|formsubmit|resend/.test(k.url)).map((k) => String(k.body)).join("\n");
+    assert.ok(/Skyggetest/.test(epost), "skygge-e-post sendes");
+    assert.ok(/Gammel hørsel: Jeg heter Kebab\./.test(epost), "gammel hørsel i e-posten");
+    assert.ok(/Ny hørsel +: Jeg heter Preben\./.test(epost), "ny hørsel i e-posten: " + epost.slice(0, 600));
+    assert.ok(skygge.lukket, "skyggen lukkes");
+  } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; ringEnv.SKYGGE = "av"; }
 });
 
 await test("Gemini Transcribe Live hører: ordliste med firmanavn, PCM 8 kHz, biter samles til én replikk, ny lytter hvis den faller ut", async () => {
