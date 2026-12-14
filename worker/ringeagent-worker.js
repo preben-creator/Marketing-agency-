@@ -1066,9 +1066,9 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   let geminiKlar = false;
   // Norsk lytting (Preben 30.11): Gemini hører norsk telefonlyd dårlig. OpenAI gpt-4o-transcribe gjør talen om til
   // tekst, og Gemini får teksten og svarer med samme stemme. LYTTING=gemini gir den gamle måten (Gemini hører selv).
-  // 14.12: Gemini Transcribe Live er standard lytter (150 telefonklipp: 57 % riktig mot OpenAI 48 %, navn 66 mot 50 %,
-  // tekst 0,3 sek etter at innringeren tier). LYTTER=openai gir OpenAI-lytteren igjen.
-  const lytterGemini = (env.LYTTER || "gemini") === "gemini" && !!env.GEMINI_API_KEY;
+  // LYTTER=gemini: Gemini Transcribe Live hører (150 testklipp: 57 % riktig mot OpenAI 48 %). Men i Prebens første ekte
+  // samtale 14.12 hørte den mye dårligere («Preben» ble «Kebab»), så OpenAI er standard igjen og Gemini lytter i skyggen.
+  const lytterGemini = env.LYTTER === "gemini" && !!env.GEMINI_API_KEY;
   let norskLytting = gemini && env.LYTTING !== "gemini" && (lytterGemini || !!env.OPENAI_API_KEY);
   let lytter = null, lytterKlar = false, lytterFeil = false, lytterFerdig = false, lytterForsok = 0;
   // Lyden fra innringeren de siste 30 sekundene, så ett svar kan skrives ned på nytt av Scribe.
@@ -1081,7 +1081,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
   let geminiTekst = null; // gir teksten til den aktive Gemini-økten
   const glBuf = []; // Gemini-lytteren får 100 ms om gangen (5 Twilio-biter)
   const tilLytter = (pcmu, igjen = false) => {
-    if (!igjen) { lydBiter.push(pcmu); if (lydBiter.length > 1500) { lydBiter.shift(); lydForste++; } if (lytterGemini) egSjekk(pcmu); }
+    if (!igjen) { lydBiter.push(pcmu); if (lydBiter.length > 1500) { lydBiter.shift(); lydForste++; } if (lytterGemini) egSjekk(pcmu); else if (skygge) skyggeLyd(pcmu); }
     if (!lytterKlar) { if (lytterVent.length < 500) lytterVent.push(pcmu); return; }
     if (lytterGemini) {
       glBuf.push(pcmu);
@@ -1141,6 +1141,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     try { xai && xai.close(1000, "ferdig"); } catch {}
     lytterFerdig = true;
     try { lytter && lytter.close(1000, "ferdig"); } catch {}
+    try { skygge && skygge.close(1000, "ferdig"); } catch {}
   }
 
   // Gi Petter rollen som firmaets sekretær (funnet eller nylig laget).
@@ -1278,7 +1279,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         try {
           const wav = ulawTilWav(biter);
           const s2 = ore === "gemini" ? await geminiSkrivNed(env, wav, lytteOppsett(env, kunde, spurtDa).audio.input.transcription.prompt) : await scribeSkrivNed(env, wav);
-          if (/[\p{L}\d]/u.test(s2)) { if (s2 !== t) console.log(`Andre øre (${ore}):`, s2, "| Lytter:", t); t = s2; }
+          if (/[\p{L}\d]/u.test(s2)) { if (s2 !== t) { console.log(`Andre øre (${ore}):`, s2, "| Lytter:", t); skyggeNotat("Andre øre", s2); } t = s2; }
         } catch (err) { console.log(`Andre øre (${ore}) feilet, bruker lytterens`, err && err.message); }
       }
       if (!/[\p{L}\d]/u.test(t)) return;
@@ -1412,6 +1413,77 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     } catch (e) { lytterFeilet(e); }
   }
 
+  // Skyggetest (Preben 14.12): den gamle hørselen (OpenAI) styrer samtalen. Gemini Transcribe Live lytter samtidig uten å
+  // påvirke noe, og begge nedskriftene sendes side om side på e-post etter samtalen. Live-testen 14.12 hørte «Preben» som
+  // «Kebab» med 0,3 sek pausegrense og høy følsomhet, så skyggen prøver lengre pause og vanlig følsomhet (SKYGGE_VAD_MS,
+  // SKYGGE_FOLSOMHET=hoy). SKYGGE=av slår av.
+  let skygge = null, skyggeKlar = false, skyggeForsok = 0;
+  const skyggeBuf = [], skyggeLogg = [];
+  function skyggeNotat(hvem, t) {
+    if (!t || !/[\p{L}\d]/u.test(t) || skyggeLogg.length > 400) return;
+    const ms = Date.now() - startet;
+    const sist = skyggeLogg[skyggeLogg.length - 1];
+    // Biter fra den nye hørselen tett etter hverandre hører til samme replikk.
+    if (hvem === "Ny" && sist && sist.hvem === "Ny" && ms - sist.slutt < 1500) { sist.t += " " + t; sist.slutt = ms; return; }
+    skyggeLogg.push({ ms, slutt: ms, hvem, t });
+  }
+  function skyggeLyd(pcmu) {
+    if (!skyggeKlar) { if (skyggeBuf.length < 500) skyggeBuf.push(pcmu); return; }
+    skyggeBuf.push(pcmu);
+    if (skyggeBuf.length < 5) return;
+    try { skygge.send(JSON.stringify({ realtimeInput: { audio: { data: ulawTilPcm8k(skyggeBuf.splice(0)), mimeType: "audio/pcm;rate=8000" } } })); } catch {}
+  }
+  async function startSkygge(o) {
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent", {
+        headers: { Upgrade: "websocket", "x-goog-api-key": env.GEMINI_API_KEY },
+      });
+      if (!r.webSocket) throw new Error(`status ${r.status}`);
+      skygge = r.webSocket;
+      skygge.accept();
+      const denne = skygge;
+      const opp = geminiLytteOppsett({ ...env, LYTTE_VAD_MS: env.SKYGGE_VAD_MS || "700", LYTTE_FOLSOMHET: env.SKYGGE_FOLSOMHET === "hoy" ? "" : "vanlig" }, kunde, o);
+      skygge.send(JSON.stringify(opp));
+      const dek = new TextDecoder();
+      let ko = Promise.resolve();
+      skygge.addEventListener("message", (m) => { ko = ko.then(async () => {
+        let e;
+        try {
+          const d = m.data;
+          e = JSON.parse(typeof d === "string" ? d : d && typeof d.text === "function" && !(d instanceof Uint8Array) ? await d.text() : dek.decode(d));
+        } catch { return; }
+        if (e.setupComplete) { skyggeKlar = true; skyggeForsok = 0; const b = skyggeBuf.splice(0); while (b.length) skyggeLyd(b.shift()); return; }
+        const sc = e.serverContent || {};
+        if (sc.inputTranscription && sc.inputTranscription.text) skyggeNotat("Ny", sc.inputTranscription.text.replace(/^[\s.,;:!?…-]+/, "").trim());
+        if (e.error) console.log("Skygge-feil", JSON.stringify(e.error).slice(0, 300));
+      }); });
+      skygge.addEventListener("close", (c) => {
+        if (skygge !== denne) return;
+        skyggeKlar = false;
+        if (lytterFerdig) return;
+        console.log("Skygge stengte", c && c.code, c && c.reason);
+        if (skyggeForsok++ < 3) startSkygge(o);
+      });
+    } catch (e) { console.log("Skygge feilet", e && e.message); skygge = null; }
+  }
+  // Teksten i skygge-e-posten: tid, hvem som hørte, og hva. Telefonnumre skjules.
+  function skyggeTekst() {
+    const mmss = (ms) => `${String(Math.floor(ms / 60000)).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+    const navn = { Gammel: "Gammel hørsel", Ny: "Ny hørsel   ", "Andre øre": "Andre øre   " };
+    const hendelser = skyggeLogg.map((x) => `[${mmss(x.ms)}] ${navn[x.hvem] || x.hvem}: ${x.t}`);
+    return hendelser.join("\n").replace(/\+?\d[\d ]{7,}/g, "[nummer]");
+  }
+
+  async function skyggeVarsel() {
+    if (!skyggeLogg.some((x) => x.hvem === "Ny") || env.SKYGGE_EPOST === "av") return;
+    await varsle(env, `Skyggetest hørsel: ${kunde.firma || kunde.linje || kunde.til}`, {
+      Hva: "Gammel hørsel (OpenAI) styrte samtalen. Ny hørsel (Gemini Transcribe Live) lyttet bare. Andre øre = nedskriften som ble brukt på navn, adresse og nummer.",
+      Tidspunkt: new Date(startet).toISOString(), Varighet: tid(),
+      Innringeren: skyggeTekst(),
+      Samtalen: logg.join("\n").replace(/\+?\d[\d ]{7,}/g, "[nummer]"),
+    }).catch((e) => console.log("skygge-varsel feilet", e && e.message));
+  }
+
   async function startLytting(o) {
     if (lytterGemini) return startGeminiLytting(o);
     try {
@@ -1438,6 +1510,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         }
         if (e.type === "conversation.item.input_audio_transcription.completed") {
           const biter = svarLyd.get(e.item_id); svarLyd.delete(e.item_id);
+          skyggeNotat("Gammel", (e.transcript || "").trim());
           replikkFerdig((e.transcript || "").trim(), biter);
           return;
         }
@@ -1463,6 +1536,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
       : null;
     // Gemini-lytteren får ordlisten (gatenavn nær firmaet) når økten starter, så den venter på oppsettet. Lyden imens tas vare på.
     if (norskLytting) { if (lytterGemini && oppsett) oppsett.then((o) => startLytting(o)); else startLytting(); }
+    if (norskLytting && !lytterGemini && env.GEMINI_API_KEY && env.SKYGGE !== "av") { if (oppsett) oppsett.then((o) => startSkygge(o)); else startSkygge(); }
     const [r, o] = await Promise.all([openai
       ? fetch(`https://api.openai.com/v1/realtime?model=${encodeURIComponent(env.OPENAI_MODELL || OPENAI_MODELL)}`, {
         headers: { Upgrade: "websocket", Authorization: `Bearer ${env.OPENAI_API_KEY}` },
@@ -1972,6 +2046,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     try { xai && xai.close(1000, "lagt på"); } catch {}
     lytterFerdig = true;
     try { lytter && lytter.close(1000, "lagt på"); } catch {}
+    try { skygge && skygge.close(1000, "lagt på"); } catch {}
     await rapportNaa();
   });
 
@@ -2024,8 +2099,10 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         utskrift, bookinger: linjeData.bookinger, beskjeder: linjeData.beskjeder, verktoy: linjeData.verktoy })
         .catch((e) => console.log("telefon-slutt feilet", e && e.message));
       await feilsjekk(env, laerdomId(kunde), logg, kunde.laerdom, "kundens telefonlinje").catch((e) => console.log("feilsjekk feilet", e && e.message));
+      await skyggeVarsel();
       return;
     }
+    await skyggeVarsel();
     const n = notat || {};
     const varselStatus = await varsle(env, `${kunde.inn ? "Innringing" : "Orvelo-samtale"}: ${kunde.firma || kunde.til} (interesse: ${n.interesse || "ukjent"})`, {
       Retning: kunde.inn ? "Kunden ringte demonummeret" : "Agenten ringte kunden",
