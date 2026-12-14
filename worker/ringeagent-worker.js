@@ -627,6 +627,7 @@ export function ulawTilWav(biter) {
 }
 // Svar på spørsmål om navn, adresse eller nummer skrives også ned av ElevenLabs Scribe, som hørte slike best i
 // sammenligningen 2.12 (46 % mot 38 % for gpt-4o-transcribe på 146 telefonklipp med dialekt og støy).
+export const SPURT_APENT = /(hjelpe (deg|dere) med|hva gjelder|hva trenger|hva lurer|fortell|forklar|hva skjer|hva har skjedd|noe annet)/i;
 export const SPURT_KONTAKT = /\b(navn|heter|adresse|gate|vei|bor du|husnummer|nummer|mobil|telefon|stave|etternavn|fornavn)/i;
 export async function scribeSkrivNed(env, wav) {
   const fd = new FormData();
@@ -845,7 +846,10 @@ export function lytteOppsett(env, kunde = {}, sporsmal = "") {
           // Kortere deler «Ja. Det stemmer.» i to replikker. Etter spørsmål om navn, adresse eller nummer venter vi lenger:
           // folk tar pauser midt i en adresse eller et nummer, og i simuleringen 2.12 svarte Petter da før de var ferdige (40 avbrudd).
           // 11.12: 1000/600 → 800/500 ms (20 lydsamtaler: svartid ned, adresser riktig 7 → 12, ikke flere avbrudd midt i adresser).
-          silence_duration_ms: SPURT_KONTAKT.test(String(sporsmal)) ? (Number(env.LYTTE_STILLE_KONTAKT_MS) || 800) : (Number(env.LYTTE_STILLE_MS) || 500),
+          // 14.12 (Preben: «avbryter meg i starten»): på åpne spørsmål («Hva kan jeg hjelpe deg med?») forklarer folk saken
+          // med pauser, så der venter vi 900 ms. Vanlige svar tilbake til 600 ms (500 ga bare 0,1 sek raskere svar).
+          silence_duration_ms: SPURT_KONTAKT.test(String(sporsmal)) ? (Number(env.LYTTE_STILLE_KONTAKT_MS) || 800)
+            : SPURT_APENT.test(String(sporsmal)) ? (Number(env.LYTTE_STILLE_APEN_MS) || 900) : (Number(env.LYTTE_STILLE_MS) || 600),
         },
       },
     },

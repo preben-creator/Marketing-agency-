@@ -1804,8 +1804,19 @@ async function sveveSvarRute(request, env, ctx, url) {
   if (!brukSveve(env) || url.searchParams.get("k") !== env.SVEVE_SVAR_KODE) return new Response("Ikke tillatt", { status: 403 });
   const p = { ...Object.fromEntries(url.searchParams), ...(await lesSveveKropp(request)) };
   console.log("sveve-svar mottatt", request.method, request.headers.get("content-type") || "-", Object.keys(p).join(","));
-  const fra = sveveMobil(p.number), ut = await behandleSmsSvar(env, ctx, fra, tekst(String(p.msg || ""), 1000));
-  if (ut && fra) await sveveSms(env, fra, ut, p.id).catch((e) => console.log("sveve-svar feilet", e && e.message));
+  // Sveve prøver på nytt når vi svarer sent (14.12: samme SMS-svar kom tre ganger på 26 sek, tre e-poster til firmaet).
+  // Derfor: hvert Sveve-id behandles én gang, og jobben gjøres etter at vi har svart «OK».
+  const fra = sveveMobil(p.number), msg = tekst(String(p.msg || ""), 1000);
+  const nokkel = "svevesvar:" + (p.id ? String(p.id) : (await sha256(`${fra}|${msg}`)).slice(0, 32)).slice(0, 80);
+  if (env.KUNDER) {
+    if (await env.KUNDER.get(nokkel)) return new Response("OK");
+    await env.KUNDER.put(nokkel, "1", { expirationTtl: 86400 });
+  }
+  const jobb = (async () => {
+    const ut = await behandleSmsSvar(env, ctx, fra, msg);
+    if (ut && fra) await sveveSms(env, fra, ut, p.id).catch((e) => console.log("sveve-svar feilet", e && e.message));
+  })().catch((e) => console.log("sveve-svar feilet", e && e.message));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(jobb); else await jobb;
   return new Response("OK");
 }
 
