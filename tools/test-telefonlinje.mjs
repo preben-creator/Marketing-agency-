@@ -832,6 +832,40 @@ await test("Demo (Gemini) med norsk lytting: OpenAI skriver ned talen, Gemini f�
   } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; }
 });
 
+await test("Uferdig setning («Ja gjerne, vi»): Petter venter og får hele replikken samlet (Preben 15.12: lar meg ikke snakke ferdig)", async () => {
+  ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; ringEnv.UFERDIG_MS = "60";
+  try {
+    const r = await twilioInn({ CallSid: "CAuf", From: "+4798765405", To: "+4755608323" });
+    geminiWs.length = 0; openaiWs.length = 0; kall.length = 0;
+    await ring.fetch(new Request("https://ring.example/media", { headers: { Upgrade: "websocket" } }), ringEnv);
+    const tlf = serverWs;
+    tlf.emit({ event: "start", start: { callSid: "CAuf", streamSid: "MZU", customParameters: tParam(r.xml) } });
+    await vent(30);
+    const petter = geminiWs[0], lytter = openaiWs[0];
+    petter.emit({ setupComplete: {} });
+    await vent(10);
+    const tekster = () => petter.ut.filter((m) => m.clientContent).map((m) => m.clientContent.turns[0].parts[0].text);
+    const før = tekster().length;
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    lytter.emit({ type: "input_audio_buffer.speech_stopped" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Ja gjerne, vi" });
+    await vent(20);
+    assert.equal(tekster().length, før, "venter på resten av setningen");
+    lytter.emit({ type: "input_audio_buffer.speech_started" });
+    lytter.emit({ type: "input_audio_buffer.speech_stopped" });
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "tar onsdag." });
+    await vent(20);
+    const nye = tekster().slice(før);
+    assert.equal(nye.length, 1, "én samlet replikk: " + JSON.stringify(nye));
+    assert.ok(nye[0].endsWith("Ja gjerne, vi tar onsdag."), nye[0]);
+    // Bare «Jeg heter» og så stillhet: slippes etter ventetiden, så Petter ikke blir stum.
+    lytter.emit({ type: "conversation.item.input_audio_transcription.completed", transcript: "Jeg heter" });
+    await vent(150);
+    assert.ok(tekster().some((x) => x.endsWith("Jeg heter")), "uferdig replikk slippes etter ventetiden");
+    tlf.close();
+  } finally { delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.UFERDIG_MS; }
+});
+
 await test("Skyggetest: OpenAI hører og styrer, Gemini Transcribe Live lytter ved siden av, begge på e-post etterpå", async () => {
   ringEnv.GEMINI_API_KEY = "g"; ringEnv.OPENAI_API_KEY = "o"; delete ringEnv.SKYGGE;
   try {

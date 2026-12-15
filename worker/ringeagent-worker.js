@@ -821,6 +821,18 @@ export function geminiOppsett(env, kunde) {
   };
 }
 
+// Ser replikken uferdig ut («Ja gjerne, vi», «Det er på grunn av at»)? Da venter vi litt på resten før Petter svarer.
+// Preben 15.12: «han lar meg ikke snakke ferdig». Lytteren delte «Ja gjerne, vi …» ved en liten pause, og Petter svarte midt i.
+const HENGEORD = new Set("vi jeg du han hun de og men at som det den på til i for med eller så er har skal kan vil kunne skulle ville en et fra om hvis når fordi bare litt mitt min mine heter adressen nummeret".split(" "));
+export function erUferdig(t) {
+  const s = String(t || "").trim();
+  if (!s) return false;
+  if (/[.!?]$/.test(s)) return false;
+  if (/[,–-]$/.test(s)) return true;
+  const ord = s.toLowerCase().replace(/[^\p{L}\d ]/gu, " ").trim().split(/\s+/);
+  return ord.length >= 2 && HENGEORD.has(ord[ord.length - 1]);
+}
+
 // Hvor lenge innringeren må være stille før replikken regnes som ferdig (ms), ut fra det sekretæren nettopp spurte om.
 // 11.12: 1000/600 → 800/500 ms (20 lydsamtaler: svartid ned, adresser riktig 7 → 12, ikke flere avbrudd midt i adresser).
 // 14.12 (Preben: «avbryter meg i starten»): på åpne spørsmål («Hva kan jeg hjelpe deg med?») forklarer folk saken
@@ -1268,6 +1280,29 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     if (env.AVBRYT !== "av" && snakker()) langTale = setTimeout(stoppPetter, langTaleMs);
   }
   function taleSluttet() { kundeSnakker = false; if (venterSvarFra) venterSvarFra = Math.max(venterSvarFra, Date.now()); clearTimeout(langTale); }
+  // Uferdig replikk: hold den i opptil UFERDIG_MS (1,5 sek) etter at innringeren tier, og slå den sammen med det som kommer.
+  let holdTekst = "", holdBiter = null, holdTimer = null, holdFra = 0;
+  function replikkInn(t, biter) {
+    if (holdTimer) {
+      clearTimeout(holdTimer); holdTimer = null;
+      t = `${holdTekst} ${t}`.replace(/\s+/g, " ").trim();
+      biter = holdBiter && biter ? holdBiter.concat(biter) : (biter || holdBiter);
+      holdTekst = ""; holdBiter = null;
+    }
+    if (env.UFERDIG !== "av" && erUferdig(t)) {
+      holdTekst = t; holdBiter = biter; holdFra = Date.now();
+      holdTimer = setTimeout(slippHold, Number(env.UFERDIG_MS) || 1500);
+      return;
+    }
+    replikkFerdig(t, biter);
+  }
+  function slippHold() {
+    // Snakker de fortsatt, vent på resten (men aldri mer enn 8 sek).
+    if (kundeSnakker && Date.now() - holdFra < 8000) { holdTimer = setTimeout(slippHold, 300); return; }
+    const t = holdTekst, b = holdBiter;
+    holdTekst = ""; holdBiter = null; holdTimer = null;
+    replikkFerdig(t, b);
+  }
   function replikkFerdig(t0, biter) {
     const ore = biter && biter.length > 10 && SPURT_KONTAKT.test(sistSpurt) ? andreOre(env) : "";
     const spurtDa = sistSpurt;
@@ -1318,7 +1353,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
     const t = glTekst.replace(/^[\s.,;:!?…-]+/, "").replace(/\s+/g, " ").trim();
     const biter = glStart >= 0 ? lydBiter.slice(Math.max(0, glStart - lydForste)) : null;
     glTekst = ""; glStart = -1; glEttervent = false;
-    if (t) { egLevert += " " + t; replikkFerdig(t, biter); }
+    if (t) { egLevert += " " + t; replikkInn(t, biter); }
     else if (biter && biter.length >= 25 && env.RESERVEORE !== "av") reserveSkrivNed(biter, "tale uten tekst"); // hørte tale, men fikk ingen tekst
   }
 
@@ -1511,7 +1546,7 @@ export async function koblSamtale(env, tlfWs, urlParam, ctx) {
         if (e.type === "conversation.item.input_audio_transcription.completed") {
           const biter = svarLyd.get(e.item_id); svarLyd.delete(e.item_id);
           skyggeNotat("Gammel", (e.transcript || "").trim());
-          replikkFerdig((e.transcript || "").trim(), biter);
+          replikkInn((e.transcript || "").trim(), biter);
           return;
         }
         if (e.type === "conversation.item.input_audio_transcription.failed") {
