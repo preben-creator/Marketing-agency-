@@ -52,6 +52,8 @@
 // (samme adresse for alle nummer). Telnyx-nummer: koble nummeret til Voice API-appen (webhook /telnyx).
 //   TEST_NUMMER          (Text,   valgfri)  ditt eget nummer: hopper over SMS-koden (koden blir 0000) mens Twilio er prøvekonto
 
+import { elRute } from "./el-agent.js";
+
 const BOOKING_URL_DEFAULT = "https://calendar.app.google/24niGvpRRwPqNqr28";
 const VARSEL_EPOST_DEFAULT = "hilleren.bedrift@gmail.com";
 const MODEL = "grok-voice-latest";
@@ -2431,6 +2433,9 @@ export default {
       }
       return new Response("ok");
     }
+
+    // ElevenLabs Agents (test 15.12): oppstart, verktøy og samtaleslutt. Se el-agent.js.
+    if (url.pathname.startsWith("/el/")) return elRute(request, env, url, ctx);
 
     // Twilio: «A call comes in» på et Twilio-nummer peker hit.
     if (url.pathname === "/twilio/innring" && request.method === "POST") return twilioInnringing(request, env, url, mangler);
