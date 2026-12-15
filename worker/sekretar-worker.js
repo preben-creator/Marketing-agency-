@@ -5196,7 +5196,7 @@ async function lagreSalg(env, f) {
     f.indeksert = true;
   }
   await env.KUNDER.put("salg:" + f.orgnr, JSON.stringify(f), { expirationTtl: SALG_TTL,
-    metadata: { s: f.status, n: f.neste ? Date.parse(f.neste) : 0, f: String(f.navn || "").slice(0, 60), e: String(f.epost || "").slice(0, 80), st: f.steg || 0, b: f.fag || "", tp: f.trengerPreben ? 1 : 0 } });
+    metadata: { s: f.status, n: f.neste ? Date.parse(f.neste) : 0, f: String(f.navn || "").slice(0, 60), e: String(f.epost || "").slice(0, 80), st: f.steg || 0, b: f.fag || "", tp: f.trengerPreben ? 1 : 0, ...(f.signal ? { p: f.signal.poeng } : {}) } });
 }
 // Prebens egne kunder som aldri skal få salgs-e-post, uansett org.nr eller adresse. Flere navn: Text-variabelen
 // SALG_SPERR_NAVN (komma mellom, f.eks. «deja vu, berg rør»).
@@ -5408,6 +5408,97 @@ async function salgListe(env, status) {
   return (await listAlle(env, "salg:")).filter((k) => !status || (k.metadata && status.includes(k.metadata.s)));
 }
 
+// ---- Adressesjekk og kjøpssignaler (ideer lånt fra open source-verktøyet Sellbird, 15.12.2026) ----
+// Adressesjekk: før det lages demo og e-poster, slås domenet i adressen opp i DNS (DNS over HTTPS hos Cloudflare).
+// Finnes ikke domenet, eller tar det ikke imot e-post (verken MX eller A, eller «null MX»), sendes det aldri dit.
+// Svarer ikke DNS-oppslaget, blir firmaet ikke stoppet (ukjent = sjekkes på nytt før første sending).
+const SALG_DNS = "https://cloudflare-dns.com/dns-query";
+const salgMxMinne = new Map();
+async function salgDns(navn, type) {
+  const r = await fetch(`${SALG_DNS}?name=${encodeURIComponent(navn)}&type=${type}`, { headers: { Accept: "application/dns-json" }, signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new Error("DNS svarte " + r.status);
+  return r.json();
+}
+async function salgAdresseSjekk(epost) {
+  const dom = String(epost || "").split("@")[1] || "";
+  if (!dom) return { ok: false, grunn: "mangler domene" };
+  if (VANLIGE_DOMENER.test(dom)) return { ok: true, grunn: "vanlig e-posttjeneste" };
+  if (salgMxMinne.has(dom)) return salgMxMinne.get(dom);
+  let svar;
+  try {
+    const mx = await salgDns(dom, "MX");
+    if (mx.Status === 3) svar = { ok: false, grunn: "domenet finnes ikke" };
+    else if (mx.Status !== 0) svar = { ok: null, grunn: "DNS-feil " + mx.Status };
+    else {
+      const poster = (mx.Answer || []).filter((a) => a.type === 15).map((a) => String(a.data || "").trim());
+      if (poster.length) svar = poster.every((x) => /^\d+\s+\.?$/.test(x)) ? { ok: false, grunn: "domenet tar ikke imot e-post" } : { ok: true, grunn: "har e-postserver" };
+      else {
+        const a = await salgDns(dom, "A");
+        svar = (a.Answer || []).some((x) => x.type === 1) ? { ok: true, grunn: "ingen MX, men domenet svarer" } : { ok: false, grunn: "ingen e-postserver på domenet" };
+      }
+    }
+  } catch (e) { svar = { ok: null, grunn: "kunne ikke sjekke: " + tekst(e.message, 60) }; }
+  if (svar.ok !== null) salgMxMinne.set(dom, svar);
+  return svar;
+}
+// Kjøpssignaler: leser forsiden til firmaet (én henting, ingen KI) og gir poeng for det som tyder på at de trenger
+// Petter/Eva mest. Motoren skriver og sender til firmaene med flest poeng først.
+const SALG_SIGNAL = {
+  booking: /timebestilling|bestill\s*time|book\s*(time|nå|online)|online\s*booking|nettbooking|onlinebooq|timma\.no|bestille\.no|fresha\.com|easypractice|planway|simplybook|calendly\.com|hairtools|bokadirekt|cal\.com|booksy|timely|vev\.no\/booking/i,
+  chat: /intercom|tawk\.to|crisp\.chat|tidio|livechat|zendesk|zopim|freshchat|smartsupp|userlike|drift\.com|hs-scripts|messenger-plugin|chat-widget|chatwidget/i,
+  ki: /chatbot|ki-assistent|ki-sekret|ai-assistent|virtuell assistent|kunstig intelligens svarer/i,
+  vakt: /døgnvakt|døgnåpen|vakttelefon|akutt|nødhjelp|hastesak|hasteoppdrag|24\s*\/\s*7|døgnet rundt|hele døgnet|vaktordning/i,
+  telefon: /href\s*=\s*["']tel:|(?:\+47[\s.]?)?\b[2-9]\d(?:[\s.]?\d{2}){3}\b/i,
+  skjema: /<form[\s\S]{0,4000}?(kontakt|melding|henvendelse|befaring|send)/i,
+};
+function salgSignaler(html) {
+  const t = String(html || "").slice(0, 400000);
+  const tekstSide = htmlTilTekst(t);
+  const liste = [];
+  let poeng = 0;
+  const har = (k) => SALG_SIGNAL[k].test(k === "vakt" || k === "ki" ? tekstSide : t);
+  if (har("vakt")) { poeng += 3; liste.push("Har døgnvakt/akutt-tjeneste (mange anrop utenom arbeidstid)"); }
+  if (har("telefon")) { poeng += 1; liste.push("Telefonnummer på nettsiden (kundene ringer)"); }
+  if (har("booking")) liste.push("Har allerede nettbooking");
+  else { poeng += 2; liste.push("Ingen nettbooking"); }
+  if (har("ki")) { poeng -= 3; liste.push("Ser ut til å ha KI/chatbot allerede"); }
+  else if (har("chat")) { poeng -= 1; liste.push("Har chat på nettsiden"); }
+  else { poeng += 1; liste.push("Ingen chat på nettsiden"); }
+  if (har("skjema")) liste.push("Har kontaktskjema");
+  return { poeng, liste };
+}
+async function salgLesSignaler(nettside) {
+  if (!nettside) return { poeng: 1, liste: ["Fant ingen nettside"] };
+  let u = String(nettside).trim();
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  try {
+    const r = await fetch(u, { headers: { "User-Agent": UA, Accept: "text/html" }, redirect: "follow", cf: { cacheTtl: 300 }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok || !(r.headers.get("content-type") || "").includes("html")) throw new Error("svarte " + r.status);
+    return salgSignaler((await r.text()).slice(0, 400000));
+  } catch { return { poeng: 1, liste: ["Nettsiden kunne ikke leses"] }; }
+}
+// Sjekker adresse og nettside for noen nyfunne firmaer (status «funnet» uten signal ennå).
+async function salgSjekkFunnet(env, rader, antall = 6) {
+  let n = 0, stoppet = 0;
+  for (const k of rader.filter((r) => !r.metadata || r.metadata.p === undefined).slice(0, antall)) {
+    const f = await env.KUNDER.get(k.name, "json");
+    if (!f || f.status !== "funnet") continue;
+    const a = await salgAdresseSjekk(f.epost);
+    f.adresse = { ...a, tid: new Date().toISOString() };
+    if (a.ok === false) {
+      f.status = "feil"; f.neste = "";
+      f.logg.push({ tid: new Date().toISOString(), hva: "Adressesjekk: " + a.grunn + ". Får ingen e-post." });
+      stoppet++;
+    }
+    f.signal = await salgLesSignaler(f.hjemmeside || salgDomene(f.epost));
+    f.logg.push({ tid: new Date().toISOString(), hva: `Kjøpssignaler (${f.signal.poeng} poeng): ${f.signal.liste.join(", ")}` });
+    await lagreSalg(env, f); n++;
+  }
+  return { sjekket: n, stoppet };
+}
+const salgPoeng = (k) => (k.metadata && typeof k.metadata.p === "number" ? k.metadata.p : -1);
+const salgEtterPoeng = (a, b) => salgPoeng(b) - salgPoeng(a) || String(a.name).localeCompare(String(b.name));
+
 // Én kjøring per kvarter (fra cron). Gjør litt hver gang, så ingen kjøring tar lang tid.
 // Pause stopper all sending, men motoren finner og skriver videre, så det ligger klare e-poster når den slås på.
 async function salgRunde(env, naa = Date.now(), tving = {}) {
@@ -5431,8 +5522,11 @@ async function salgRunde(env, naa = Date.now(), tving = {}) {
         }
         await lagreSalgCfg(env, await salgCfgMedPeker(env, cfg));
       }
+      // Adressesjekk + kjøpssignaler først, så skrives det til firmaene med flest poeng
+      const ufunnet = (await salgListe(env, ["funnet"])).filter(iValgt);
+      ut.sjekk = await salgSjekkFunnet(env, ufunnet, tving.finn ? 10 : 6);
       if (harTekstKI(env)) {
-        const kandidater = (await salgListe(env, ["funnet"])).filter(iValgt).slice(0, tving.antall || 3);
+        const kandidater = (await salgListe(env, ["funnet"])).filter(iValgt).filter((k) => k.metadata && k.metadata.p !== undefined).sort(salgEtterPoeng).slice(0, tving.antall || 3);
         ut.skrevet = 0;
         for (const k of kandidater) {
           const f = await env.KUNDER.get(k.name, "json");
@@ -5466,7 +5560,7 @@ async function salgRunde(env, naa = Date.now(), tving = {}) {
       const dag = await salgDagTall(env, nu.dato);
       const igjen = Math.max(0, cfg.maksDag - dag.sendt.length);
       const forfalt = (await salgListe(env, ["sendt"])).filter((k) => k.metadata.n && k.metadata.n <= naa);
-      const nye = cfg.pause ? [] : (await salgListe(env, ["klar"])).filter(iValgt).sort((a, b) => String(a.name).localeCompare(b.name));
+      const nye = cfg.pause ? [] : (await salgListe(env, ["klar"])).filter(iValgt).sort(salgEtterPoeng);
       const plass = Math.max(0, Math.min(cfg.perDag - dag.nye, igjen - forfalt.length));
       const kø = [...forfalt, ...nye.slice(0, plass)].slice(0, Math.min(igjen, tving.send ? 10 : 4));
       ut.sendt = 0;
@@ -5475,6 +5569,12 @@ async function salgRunde(env, naa = Date.now(), tving = {}) {
         if (!f || !["klar", "sendt"].includes(f.status)) continue;
         if (await salgSperret(env, f.orgnr, f.epost, f)) { f.status = "stopp"; f.neste = ""; await lagreSalg(env, f); continue; }
         if (!ASCII_EPOST.test(f.epost || "")) { f.status = "feil"; f.neste = ""; f.logg.push({ tid: new Date().toISOString(), hva: "Hoppet over: adressen har tegn som ikke kan sendes (æ, ø, å)" }); await lagreSalg(env, f); continue; }
+        // Firmaer som ble skrevet før adressesjekken fantes (eller der DNS ikke svarte): sjekk før første e-post
+        if (f.steg === 0 && (!f.adresse || f.adresse.ok === null)) {
+          const a = await salgAdresseSjekk(f.epost);
+          f.adresse = { ...a, tid: new Date().toISOString() };
+          if (a.ok === false) { f.status = "feil"; f.neste = ""; f.logg.push({ tid: new Date().toISOString(), hva: "Adressesjekk: " + a.grunn + ". Ble ikke sendt." }); dag.feil.push(`${f.navn}: ${a.grunn} (ikke sendt)`); await lagreSalg(env, f); continue; }
+        }
         try {
           const r = await salgSend(env, f);
           const ny = f.steg === 0;

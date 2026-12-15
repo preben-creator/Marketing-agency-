@@ -85,7 +85,7 @@ sjekk(klare >= 60, `motoren skriver hele døgnet (3 per kvarter), ${klare} klare
 // 2) Preben sier ja: slår på. Mandag: 90 e-poster, ikke flere
 await drift({ handling: "salg-innstilling", pause: false });
 // En gammel firma med æøå-adresse fra før (som stoppet køen 20.11) skal hoppes over
-await KV.put("salg:900000999", JSON.stringify({ orgnr: "900000999", navn: "Billys AS", epost: "post@billysø.no", fag: "ror", status: "klar", steg: 0, eposter: [{ emne: "x", tekst: "y" }, {}, {}, {}], logg: [] }), { metadata: { s: "klar", b: "ror" } });
+await KV.put("salg:900000999", JSON.stringify({ orgnr: "900000999", navn: "Billys AS", epost: "post@billysø.no", fag: "ror", status: "klar", steg: 0, eposter: [{ emne: "x", tekst: "y" }, {}, {}, {}], logg: [] }), { metadata: { s: "klar", b: "ror", p: 99 } }); // høye poeng, så den kommer først i køen
 await kjorDag("2026-11-23", "02:15", "23:45");
 sjekk(tilKunder().length === 90, `90 e-poster mandag (${tilKunder().length})`);
 sjekk((await firma(900000999)).status === "feil", "æøå-adresse hoppes over og stopper ikke køen");
