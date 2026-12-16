@@ -2942,13 +2942,19 @@ export async function sjekkNavn(env, navn) {
   if (!ord.length) return { info: "Si navnet slik du hørte det og spør om det stemmer." };
   const rettet = [];
   let endret = false, feil = false;
+  const ukjent = []; // ord som ingen i Norge heter (eller færre enn 4): trolig hørt feil (EL-test 16.12: «Trøbbel»)
   for (let i = 0; i < ord.length; i++) {
     const w = ord[i];
     // Etternavnet (siste ord) kan ha to endringer, fornavn bare én. Har ordet allerede æ, ø eller å, bare én til
     // (lyttingen hørte «Ødegard», kunden sa Ødegård).
     const etter = i === ord.length - 1 && ord.length > 1, harAeoaa = /[æøå]/i.test(w);
     const varianter = navneVarianter(w, etter && !harAeoaa ? 2 : 1, etter ? 16 : 6);
-    if (!varianter.length) { rettet.push(w); continue; }
+    if (!varianter.length) {
+      rettet.push(w);
+      const n = await ssbNavnAntall(env, w).catch(() => { feil = true; return -1; });
+      if (n === 0) ukjent.push(w);
+      continue;
+    }
     const tall = await Promise.all([w, ...varianter].map((v) => ssbNavnAntall(env, v).catch(() => { feil = true; return -1; })));
     let best = 0;
     for (let j = 1; j < tall.length; j++) if (tall[j] > tall[best]) best = j;
@@ -2956,9 +2962,10 @@ export async function sjekkNavn(env, navn) {
     if (best > 0 && tall[best] >= 3 * hort + 20) {
       const v = varianter[best - 1];
       rettet.push(v[0].toUpperCase() + v.slice(1)); endret = true;
-    } else rettet.push(w);
+    } else { rettet.push(w); if (tall[0] === 0 && Math.max(...tall) <= 0) ukjent.push(w); }
   }
   const ny = rettet.join(" ");
+  if (ukjent.length && !endret) return { navn: ny, ukjent, info: `Ingen i Norge heter «${ukjent.join(" ")}» (eller svært få), så det er nok hørt feil. Be kunden si fornavn og etternavn og stave etternavnet, med mindre de nettopp har stavet det. Har de stavet det, bruk det de stavet.` };
   if (!endret) return { navn: ny, info: feil ? "Kunne ikke sjekke navnet nå. Si det og spør om det stemmer." : "Navnet ser riktig ut. Si det og spør om det stemmer." };
   const bokstaver = [...new Set([...ny].filter((c) => /[æøå]/i.test(c)).map((c) => c.toUpperCase()))];
   return { navn: ny, hort: ord.join(" "), endret: true,
