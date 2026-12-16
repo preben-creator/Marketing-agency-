@@ -64,7 +64,7 @@ globalThis.fetch = async (url, opt = {}) => {
   }
   if (url.includes("ssb.no/_/service/mimir/nameSearch")) {
     const q = new URL(url).searchParams.get("name").toUpperCase();
-    const tall = { "ØDEGÅRD": 4230, ODEGARD: 11, "ÅSE": 9000, HANSEN: 50000 }[q];
+    const tall = { "ØDEGÅRD": 4230, ODEGARD: 11, "ÅSE": 9000, HANSEN: 50000, KARI: 60000, PREBEN: 3000, HILLEREN: 40 }[q];
     return new OrigResponse(JSON.stringify({ response: { docs: tall ? [{ name: q, count: tall, type: "family" }] : [] } }));
   }
   if (url.includes("api.elevenlabs.io/v1/speech-to-text")) {
@@ -351,6 +351,14 @@ await test("sjekk_navn finner æ, ø og å som lyttingen mistet (SSBs navnestati
   const v = await verktoy("sjekk_navn", { navn: "Kari Hansen" });
   assert.equal(v.navn, "Kari Hansen");
   assert.ok(!v.endret);
+  assert.ok(!v.ukjent && /ser riktig ut/.test(v.info));
+  // Et ord ingen heter (ElevenLabs-test 16.12: «Trøbbel» godkjent som navn): be kunden si og stave navnet.
+  const { sjekkNavn } = await import("../worker/sekretar-worker.js");
+  const t = await sjekkNavn({ KUNDER: KV }, "Trøbbel");
+  assert.deepEqual(t.ukjent, ["Trøbbel"], JSON.stringify(t));
+  assert.match(t.info, /hørt feil.*stave/);
+  const p = await sjekkNavn({ KUNDER: KV }, "Preben Hilleren");
+  assert.ok(!p.ukjent, JSON.stringify(p));
   const { navneVarianter } = await import("../worker/sekretar-worker.js");
   assert.ok(navneVarianter("odegard", 2, 16).includes("ødegård"));
   assert.ok(navneVarianter("aasen", 2, 16).includes("åsen"));
