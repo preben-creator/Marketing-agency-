@@ -88,6 +88,10 @@ await drift({ handling: "salg-innstilling", pause: false });
 await KV.put("salg:900000999", JSON.stringify({ orgnr: "900000999", navn: "Billys AS", epost: "post@billysø.no", fag: "ror", status: "klar", steg: 0, eposter: [{ emne: "x", tekst: "y" }, {}, {}, {}], logg: [] }), { metadata: { s: "klar", b: "ror", p: 99 } }); // høye poeng, så den kommer først i køen
 await kjorDag("2026-11-23", "02:15", "23:45");
 sjekk(tilKunder().length === 90, `90 e-poster mandag (${tilKunder().length})`);
+const forste = tilKunder().find((e) => !e.subject.startsWith("Sv: "));
+sjekk(forste && forste.subject === "Kunden med lekkasje ringte. Ingen svarte." && forste.html.includes("eva-natt.jpg") && forste.html.includes("#070b09") && forste.html.includes("tel:+4755608323") && forste.html.includes("Meld av her") && forste.text.includes("aksjeselskap"), "e-post 1 til rørleggere: mørk nettside-stil, Eva-bilde, ring-knapp, avmelding");
+if (process.env.LAGRE_EPOST) (await import("node:fs")).writeFileSync(process.env.LAGRE_EPOST, forste.html);
+sjekk(!tilKunder().some((e) => /Petter/.test(e.html + e.text)), "ingen e-post nevner Petter");
 sjekk((await firma(900000999)).status === "feil", "æøå-adresse hoppes over og stopper ikke køen");
 sjekk(new Set(tilKunder().map((e) => e.to[0])).size === 90, "ingen firma får to e-poster samme dag");
 const rapport = eposter.find((e) => /^Salgsmotoren 2026-11-23/.test(e.subject));
@@ -98,10 +102,19 @@ sjekk(!tilKunder().some((e) => e.to[0] === "post@frisorx.no"), "frisører får i
 await kjorDag("2026-11-24");
 const nyeTirsdag = tilKunder().length - 90;
 sjekk(nyeTirsdag === 30, `de siste 30 lovlige firmaene tirsdag (${nyeTirsdag})`);
+// Gammel tekst (Petter) i en oppfølging skrives på nytt før den sendes
+const gammelNr = tilKunder()[0].to[0];
+const gamle = (await KV.list({ prefix: "salg:" })).keys;
+let gammel = null, gammelMeta = null;
+for (const k of gamle) { const f = await KV.get(k.name, "json"); if (f && f.epost === gammelNr) { gammel = f; gammelMeta = k.metadata; break; } }
+gammel.eposter[1].tekst = "Hei,\n\nPetter og KI-agentene venter. Pro 1 490.";
+await KV.put("salg:" + gammel.orgnr, JSON.stringify(gammel), { metadata: gammelMeta });
 const foer = tilKunder().length;
 await kjorDag("2026-11-27");
 const fredag = tilKunder().slice(foer);
-sjekk(fredag.length === 90 && fredag.every((e) => e.subject.startsWith("Sv: ")), `fredag: 90 oppfølginger (dag 4) og ikke mer (${fredag.length})`);
+sjekk(fredag.length === 90 && fredag.every((e) => e.subject === "Sv: Kunden med lekkasje ringte. Ingen svarte."), `fredag: 90 oppfølginger (dag 4) og ikke mer (${fredag.length})`);
+const fornyet = fredag.find((e) => e.to[0] === gammelNr);
+sjekk(fornyet && !/Petter|KI-agent/.test(fornyet.text) && (await firma(gammel.orgnr)).logg.some((l) => /skrevet på nytt/.test(l.hva)), "gammel oppfølging med Petter skrives på nytt før sending");
 const f2 = tilKunder().length;
 await kjorDag("2026-11-28");
 sjekk(tilKunder().length - f2 === 30, `lørdag (helg på): resten av oppfølgingene (${tilKunder().length - f2})`);
