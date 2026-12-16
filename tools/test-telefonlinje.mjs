@@ -359,6 +359,13 @@ await test("sjekk_navn finner æ, ø og å som lyttingen mistet (SSBs navnestati
   assert.match(t.info, /hørt feil.*stave/);
   const p = await sjekkNavn({ KUNDER: KV }, "Preben Hilleren");
   assert.ok(!p.ukjent, JSON.stringify(p));
+  // Stavet H-I-L-L-E-R-E-N hørt som «Hillered» (EL-test 16.12): foreslå navnet som låter likt og finnes.
+  const h = await sjekkNavn({ KUNDER: KV }, "Preben Hillered");
+  assert.equal(h.forslag, "Preben Hilleren", JSON.stringify(h));
+  assert.match(h.info, /Preben Hilleren, stemmer det/);
+  const { lydlikeNavn } = await import("../worker/sekretar-worker.js");
+  assert.ok(lydlikeNavn("hillered").includes("hilleren"));
+  assert.ok(lydlikeNavn("morgtal").includes("morgetal"));
   const { navneVarianter } = await import("../worker/sekretar-worker.js");
   assert.ok(navneVarianter("odegard", 2, 16).includes("ødegård"));
   assert.ok(navneVarianter("aasen", 2, 16).includes("åsen"));
