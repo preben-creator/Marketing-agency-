@@ -5,7 +5,7 @@
 //   ELEVENLABS_API_KEY=… EL_HEMMELIG=… node tools/el-agent.mjs lag            ny agent (skriver ut agent-id)
 //   ELEVENLABS_API_KEY=… EL_HEMMELIG=… EL_AGENT_ID=… node tools/el-agent.mjs oppdater
 //   ELEVENLABS_API_KEY=… node tools/el-agent.mjs llm                        list språkmodellene som kan velges
-// Valgfritt: EL_STEMME (standard Fredrik, Bergen, valgt av Preben 16.12), EL_LLM, EL_TTS (standard eleven_v3_conversational), RING_URL.
+// Valgfritt: EL_STEMME (standard Fredrik, Bergen, valgt av Preben 16.12), EL_LLM, EL_TTS (standard eleven_turbo_v2_5), RING_URL.
 import { telefonVerktoy } from "../worker/sekretar-worker.js";
 import { elVerktoy, EL_TILLEGG } from "../worker/el-agent.js";
 
@@ -42,7 +42,7 @@ for (const tool_config of elVerktoy(telefonVerktoy(true), RING, process.env.EL_H
 const conversation_config = {
   asr: { quality: "high", provider: "elevenlabs", user_input_audio_format: "ulaw_8000" },
   turn: { turn_timeout: 8 },
-  tts: { model_id: process.env.EL_TTS || "eleven_v3_conversational", voice_id: process.env.EL_STEMME || FREDRIK, agent_output_audio_format: "ulaw_8000" },
+  tts: { model_id: process.env.EL_TTS || "eleven_turbo_v2_5", voice_id: process.env.EL_STEMME || FREDRIK, agent_output_audio_format: "ulaw_8000" },
   agent: {
     language: "no",
     first_message: "God dag! Du snakker med den digitale assistenten. Hva kan jeg hjelpe deg med?",
