@@ -5198,6 +5198,7 @@ async function driftRute(request, env, ctx, url) {
 const SALG_DAGER = [0, 4, 9, 14];
 const SALG_TTL = 120 * 86400;
 const SALG_BOOK = "https://calendar.app.google/24niGvpRRwPqNqr28";
+const SALG_RING = "55 60 83 23"; // demonummeret: Eva svarer som firmaets egen sekretær (ElevenLabs, 16.12)
 const SALG_STATUS = ["funnet", "klar", "sendt", "ferdig", "svart", "mote", "kunde", "avmeldt", "stopp", "feil"];
 
 function salgUkedag(dato) { return new Date(dato + "T12:00:00Z").getUTCDay(); }
@@ -5354,10 +5355,10 @@ async function salgFinn(env, cfg) {
 
 // Lager demo (egen sekretær hvis nettside, ellers bransjedemoen) og de fire e-postene
 function salgPrompt() {
-  return `Du skriver en kort e-postserie fra Preben Hilleren i Orvelo (liten norsk bedrift i Bergen) til ett aksjeselskap. Orvelo leverer en KI-sekretær: den svarer kundene på bedriftens nettside med chat og stemme døgnet rundt, svarer på spørsmål om tjenester og priser ut fra bedriftens egne opplysninger, foreslår ledige timer og tar imot beskjeder. Pakker fra 790 kr/mnd eks. mva (Starter). Pro (1 490 kr/mnd) legger til booking i kalender og SMS-påminnelser. 14 dager gratis prøve.
+  return `Du skriver en kort e-postserie fra Preben Hilleren i Orvelo (liten norsk bedrift i Bergen) til ett aksjeselskap. Orvelo leverer en KI-sekretær: den svarer kundene på bedriftens nettside med chat og stemme døgnet rundt, svarer på spørsmål om tjenester og priser ut fra bedriftens egne opplysninger, foreslår ledige timer og tar imot beskjeder. I Pro (1 490 kr/mnd eks. mva) svarer den også telefonen: firmaet får sitt eget nummer og viderekobler telefonen dit når de ikke rekker å svare, og sekretæren tar beskjeder, booker tid og sender kunden SMS. Alle kan prøve telefonsekretæren nå ved å ringe demonummeret {RING} og si firmanavnet sitt: da svarer sekretæren Eva som om hun var firmaets egen sekretær. Pakker fra 790 kr/mnd eks. mva (Starter). Pro (1 490 kr/mnd) legger til booking i kalender og SMS-påminnelser. 14 dager gratis prøve.
 
 # Fire e-poster
-1. Dag 0: 60–100 ord. Én vanlig situasjon i bransjen der kunder blir gående uten svar (om bransjen generelt, f.eks. «mange rørleggere står i en kjeller når kundene skriver»). Si at du har laget en demo til dem, og sett {DEMO} alene på en egen linje. Avslutt med ett enkelt spørsmål, f.eks. om de vil prøve den på sin egen nettside i 14 dager.
+1. Dag 0: 60–100 ord. Én vanlig situasjon i bransjen der kunder blir gående uten svar (om bransjen generelt, f.eks. «mange rørleggere står i en kjeller når kundene skriver»). Si at du har laget en demo til dem, og sett {DEMO} alene på en egen linje. Skriv så én setning om at de kan høre sekretæren på telefon ved å ringe {RING} og si firmanavnet. Avslutt med ett enkelt spørsmål, f.eks. om de vil prøve den på sin egen nettside i 14 dager.
 2. Dag 4: 40–70 ord. Kort påminnelse. Én ny fordel for bransjen. Nevn 14 dager gratis prøve og pris fra 790 kr/mnd eks. mva. {DEMO} alene på en egen linje.
 3. Dag 9: 40–70 ord. Beskriv kort én typisk samtale sekretæren tar, uten tall: ingen priser, klokkeslett eller datoer (f.eks. «En kunde spør hva en klipp koster en lørdag. Sekretæren svarer med prisen fra prislisten deres og foreslår to ledige tider.»). Tilby en prat på 15 minutter, og sett {BOOK} alene på en egen linje.
 4. Dag 14: 30–50 ord. Høflig siste e-post: du skriver ikke mer om dette, de kan svare når som helst.
@@ -5367,7 +5368,7 @@ function salgPrompt() {
 - Ikke påstå noe om hvordan akkurat denne bedriften har det i dag (at de mister kunder, ikke svarer osv.). Snakk om bransjen generelt.
 - Emne under 45 tegn, uten utropstegn og uten «tilbud». E-post 2–4 har emne som begynner med «Sv: » + emnet i e-post 1.
 - Du-form, norsk bokmål, vennlig og rett på sak. Ingen emojier, ingen press, ingen frister.
-- Ikke lov at sekretæren svarer telefonen, sender SMS uten Pro eller gjør noe som ikke står over.
+- Ikke lov at sekretæren svarer telefonen eller sender SMS uten Pro, eller gjør noe som ikke står over. Skriv telefonnummeret nøyaktig som {RING}.
 - Ikke finn på noe om bedriften utover navn, bransje, sted, antall ansatte og det som står i «om nettsiden».
 - Ingen hilsen eller signatur til slutt, og ingen avmeldingslinje: det legges til automatisk.
 
@@ -5400,7 +5401,8 @@ async function salgSkriv(env, f) {
     let t = tekst(x.tekst, 1500);
     if (i < 2 && !t.includes("{DEMO}")) t += "\n\nDemoen: {DEMO}";
     if (i === 2 && !t.includes("{BOOK}")) t += "\n\nBook en prat: {BOOK}";
-    return { emne: tekst(x.emne, 80), tekst: t.replaceAll("{DEMO}", demo).replaceAll("{BOOK}", SALG_BOOK) };
+    if (i === 0 && !t.includes("{RING}") && !t.includes(SALG_RING)) t += `\n\nVil du heller høre den på telefon? Ring {RING} og si «${f.navn.replace(/\s+AS$/i, "")}» når Eva svarer.`;
+    return { emne: tekst(x.emne, 80), tekst: t.replaceAll("{DEMO}", demo).replaceAll("{BOOK}", SALG_BOOK).replaceAll("{RING}", SALG_RING) };
   });
   f.demo = demo;
   f.status = "klar";
@@ -5766,8 +5768,8 @@ const SALG_FAKTA = `- Orvelo leverer en KI-sekretær som svarer kundene på bedr
 - Pakker (alle priser eks. mva, per måned): Starter 790 kr (sekretær på nettsiden, 50 taleminutter). Pro 1 490 kr (+ booking i kalender og SMS-bekreftelse og påminnelse, 200 minutter og 200 SMS). Komplett er et skreddersydd tilbud fra 2 990 kr (alt i Pro med 200 minutter og 200 SMS, pluss KI-agenter for tilbud, faktura, anmeldelser m.m. satt opp etter behov). Ekstra minutt 5 kr, ekstra SMS 1 kr. Chat er ubegrenset.
 - 14 dager gratis prøve. Etter prøveperioden er avtalen 12 måneder, og den fornyes automatisk hvis den ikke sies opp senest 2 måneder før.
 - Ingen oppstartspris. Oppsett: vi lager sekretæren fra nettsiden deres, dere retter selv, og den legges inn på nettsiden med én kodelinje (eller som lenke).
-- Svar på telefon er under utvikling og ikke klart ennå. Lov det aldri.
-- Data: samtaler lagres i 30 dager. Språkmodellen er fra xAI (USA), med databehandleravtale og nullagring hos dem.
+- Telefonsekretær (Pro og Komplett): firmaet får sitt eget nummer og viderekobler telefonen sin dit når de ikke rekker å svare. Sekretæren tar beskjeder, booker tid og sender kunden SMS. Oppsett tar et par dager etter avtale. Alle kan prøve den på demonummeret 55 60 83 23: si firmanavnet, så svarer sekretæren Eva som om hun var firmaets egen.
+- Data: samtaler lagres i 30 dager. På telefon brukes ElevenLabs (tale og stemme) og Google Gemini (språkmodell), med OpenAI som reserve. Vi signerer databehandleravtale med hver kunde.
 - Avsender: Preben Hilleren, Orvelo (Orvelo Hilleren, org.nr 938 720 673), Bergen, tlf 412 32 557.`;
 
 function mimeDekod(tekstInn, enc, charset) {
