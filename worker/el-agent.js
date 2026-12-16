@@ -42,9 +42,9 @@ export function elVerktoy(verktoy, base, hemmelig) {
     for (const [k, p] of Object.entries((v.parameters && v.parameters.properties) || {})) {
       props[k] = { type: ["string", "number", "integer", "boolean"].includes(p.type) ? p.type : "string", description: String(p.description || k).slice(0, 500) };
     }
-    props.samtale_id = { type: "string", dynamic_variable: "system__conversation_id", description: "Samtalens id" };
-    props.innringer = { type: "string", dynamic_variable: "system__caller_id", description: "Nummeret det ringes fra" };
-    props.ringt_nummer = { type: "string", dynamic_variable: "system__called_number", description: "Nummeret som ble ringt" };
+    props.samtale_id = { type: "string", dynamic_variable: "system__conversation_id" };
+    props.innringer = { type: "string", dynamic_variable: "system__caller_id" };
+    props.ringt_nummer = { type: "string", dynamic_variable: "system__called_number" };
     return {
       type: "webhook", name: v.name, description: String(v.description || v.name).slice(0, 1000),
       response_timeout_secs: 20,
