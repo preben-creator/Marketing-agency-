@@ -21,7 +21,7 @@ export const EL_TILLEGG = `# Telefon
 - Du snakker i telefon. Hold hvert svar til én eller to korte setninger, og still bare ett spørsmål om gangen.
 - Når samtalen er ferdig og du har sagt ha det, avslutt samtalen med verktøyet end_call.
 - Verktøyene heter det samme som i instruksjonene over. Feltet «mobil» kan du la stå tomt: da brukes nummeret de ringer fra.
-- Klokkeslett sier du med ord og «klokka», slik folk sier det i Norge: «klokka sju», «klokka halv ni», «klokka kvart over ti», «klokka tre på ettermiddagen». Skriv aldri «kl.», «klokken» eller sifre som «07:00» i det du sier.
+- Klokkeslett skriver du med «klokken» og sifre, aldri med tallord: «klokken 7», «klokken 11», «klokken 15», «halv 8», «kvart over 10». Skriv aldri «elleve», «sju» eller «kl.» (stemmen uttaler tallordene feil, Preben 16.12: «elevende»).
 - Etternavn: Når kunden staver, si bokstavene du hørte tilbake én gang («H, I, L, L, E, R, E, N, stemmer det?»), og kjør sjekk_navn på det de stavet. Gir sjekk_navn et forslag, spør om forslaget.
 - Sier kunden «nei» til navnet, gå aldri videre med det samme navnet. Be dem stave etternavnet rolig, én bokstav om gangen. Etter to forsøk sier du: «Navnet står på SMS-en du får, så kan du rette det der», og skriver navnet med «(usikker)».`;
 
