@@ -170,7 +170,7 @@ export async function elRute(request, env, url, ctx) {
 const DEMO_TILLEGG = `# ElevenLabs
 - legg_paa heter end_call her: bruk end_call når du har sagt ha det.
 - Når du spiller sekretæren til et firma, bruk bestill_demo og legg_igjen_beskjed (ingenting sendes på ekte). Spør bare om fornavn.
-- Firmanavnet: Når de sier hva firmaet heter, bruk finn_firma med en gang (ikke si navnet tilbake og spør «stemmer det?» først). Be aldri om å stave firmanavnet. Finner du det ikke, spør heller «Hvor holder dere til?» eller om organisasjonsnummeret, og søk igjen.`;
+- Firmanavnet: Når de sier hva firmaet heter, bruk finn_firma med en gang (ikke si navnet tilbake og spør «stemmer det?» først). Be aldri om å stave firmanavnet. Finner du det ikke, spør heller «Hvor holder dere til?» eller om organisasjonsnummeret, og søk igjen med finn_firma med sted eller orgnr (navnet kan stå med).`;
 
 // Det som skjer i en demosamtale huskes i KV eldemo:<samtale> (24 t): Brønnøysund-treff, sekretærer laget, hendelser, notat.
 async function demoTilstand(env, sid) {
@@ -191,12 +191,13 @@ export async function demoVerktoy(env, navn, args, sid, fra) {
   let res;
   try {
     if (navn === "finn_firma") {
-      args.navn = samleStaving(args.navn);
-      const r = await finnFirma(env, args.navn);
+      args.navn = samleStaving(args.navn || "");
+      const orgnr = String(args.orgnr || "").replace(/\D/g, "");
+      const r = orgnr.length === 9 || !args.navn ? { funnet: false } : await finnFirma(env, args.navn);
       if (r.funnet) res = spill(r.profil, `Fant sekretæren til ${r.profil.navn} (${r.profil.id})`);
       else if (r.flere) { t.hendelser.push(`Søkte etter «${String(args.navn || "").slice(0, 60)}»: flere treff`); res = r; }
       else {
-        const treff = await tilSekretar(env, "/telefon/firmasok", { navn: args.navn }).then((d) => d.treff || []).catch(() => []);
+        const treff = await tilSekretar(env, "/telefon/firmasok", { navn: args.navn, orgnr, sted: args.sted }).then((d) => d.treff || []).catch(() => []);
         for (const x of treff) t.brreg[x.orgnr] = x;
         t.hendelser.push(treff.length ? `Brønnøysund: ${treff.map((x) => `${x.navn} (${x.sted})`).join(", ")}` : `Søkte etter «${String(args.navn || "").slice(0, 60)}»: ingen treff`);
         res = treff.length ? { funnet: false, brreg: treff.map((x) => ({ orgnr: x.orgnr, navn: x.navn, sted: x.sted, fag: x.fag })),
