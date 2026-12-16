@@ -50,7 +50,7 @@ const conversation_config = {
   agent: {
     language: "no",
     first_message: "God dag! Du snakker med den digitale assistenten. Hva kan jeg hjelpe deg med?",
-    prompt: { prompt: `Du er en hyggelig norsk sekretær på telefon.\n\n${EL_TILLEGG}`, tool_ids: toolIds, cascade_timeout_seconds: 2.5,
+    prompt: { prompt: `Du er en hyggelig norsk sekretær på telefon.\n\n${EL_TILLEGG}`, tool_ids: toolIds, cascade_timeout_seconds: 2, reasoning_effort: "low", backup_llm_config: { preference: "override", order: ["gemini-3.5-flash", "gpt-5.4-mini"] },
       ...(process.env.EL_LLM ? { llm: process.env.EL_LLM } : {}), built_in_tools: { end_call: { name: "end_call", description: "", params: { system_tool_type: "end_call" } } } },
   },
 };

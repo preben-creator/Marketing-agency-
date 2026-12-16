@@ -169,7 +169,8 @@ export async function elRute(request, env, url, ctx) {
 
 const DEMO_TILLEGG = `# ElevenLabs
 - legg_paa heter end_call her: bruk end_call når du har sagt ha det.
-- Når du spiller sekretæren til et firma, bruk bestill_demo og legg_igjen_beskjed (ingenting sendes på ekte). Spør bare om fornavn.`;
+- Når du spiller sekretæren til et firma, bruk bestill_demo og legg_igjen_beskjed (ingenting sendes på ekte). Spør bare om fornavn.
+- Firmanavnet: Når de sier hva firmaet heter, bruk finn_firma med en gang (ikke si navnet tilbake og spør «stemmer det?» først). Be aldri om å stave firmanavnet. Finner du det ikke, spør heller «Hvor holder dere til?» eller om organisasjonsnummeret, og søk igjen.`;
 
 // Det som skjer i en demosamtale huskes i KV eldemo:<samtale> (24 t): Brønnøysund-treff, sekretærer laget, hendelser, notat.
 async function demoTilstand(env, sid) {
