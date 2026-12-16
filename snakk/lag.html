@@ -104,7 +104,7 @@ details summary{cursor:pointer;color:var(--muted);font-weight:600;margin-top:6px
       <label>Timer etter<input id="tAnmT" type="number" min="1" max="72" value="3"></label>
       <label>Google-anmeldelseslenke<input id="tAnmL" placeholder="https://g.page/r/.../review"></label>
       <label>Google Place ID (for å hente nye anmeldelser, valgfri)<input id="tAnmP" placeholder="ChIJ..."></label>
-      <label>Telefonlinje: nummeret Petter svarer på for kunden (Telnyx, tomt = av)<input id="tTlf" inputmode="tel" placeholder="+47 56 99 40 25"></label>
+      <label>Telefonlinje: nummeret Eva svarer på for kunden (Telnyx, tomt = av)<input id="tTlf" inputmode="tel" placeholder="+47 56 99 40 25"></label>
       <label>Avsendernavn (maks 11 tegn)<input id="tAvs" maxlength="11" placeholder="DejaVu"></label>
       <label style="flex-direction:row;align-items:center;gap:8px;text-transform:none;font-size:14px;color:var(--warn)"><input type="checkbox" id="tLive" style="width:auto"> Ekte utsending til kundens kunder</label>
     </div>
@@ -127,9 +127,9 @@ details summary{cursor:pointer;color:var(--muted);font-weight:600;margin-top:6px
 const $=id=>document.getElementById(id);let id="",profil=null;
 const FRA="hilleren.bedrift@gmail.com", BOOK="https://calendar.app.google/24niGvpRRwPqNqr28";
 const PAKKER=[
-  ["Starter","790 kr/mnd, 50 minutter med stemme","KI-sekretæren i chat og med stemme på nettsiden, Google og sosiale medier."],
-  ["Pro","1 490 kr/mnd, 200 minutter","Alt i Starter, pluss booking i kalenderen og SMS til kundene: bekreftelse, påminnelse, tapt anrop og Google-anmeldelse (200 SMS)."],
-  ["Komplett","Skreddersydd, fra 2 990 kr/mnd, 200 minutter","Alt i Pro, pluss skreddersydde KI-agenter, blant 10 som lager utkast til tilbud, faktura, fakturapurring, jobbrapport og mer."]];
+  ["Starter","790 kr/mnd, 50 minutter med stemme","Eva i chat og med stemme på nettsiden, Google og sosiale medier."],
+  ["Normal","1 490 kr/mnd, 200 minutter","Alt i Starter, pluss Eva på telefonen (eget nummer som dere viderekobler til), beskjeder, booking i kalenderen, SMS med bekreftelse til kunden (200 SMS) og e-post til dere etter hver samtale."],
+  ["Komplett","2 990 kr/mnd, 500 minutter","Alt i Normal med 500 minutter og 500 SMS, og vi går gjennom samtalene og justerer Eva hver måned."]];
 const q=new URLSearchParams(location.search);
 ["firma","nettside","bransje","kontaktperson","til","variant"].forEach(k=>{if(q.get(k))$(k).value=q.get(k);});
 try{$("kode").value=localStorage.getItem("orvelo-admin")||"";}catch{}
@@ -154,7 +154,7 @@ function epost(lenke){
     "- Sier alltid fra at den er en digital assistent, og gir aldri andre priser enn deres egne","",
     "PRIS (eks. mva.)",
     ...PAKKER.map(([n,p,h])=>`- ${n}: ${p}. ${h}`),
-    "Ingen oppstartspris. Dere prøver gratis i 14 dager, deretter er avtalen på 12 måneder. Chat er ubegrenset, ekstra minutter koster 5 kr og ekstra SMS 1 kr. Svar på eget telefonnummer, innboks og ukesrapport kommer uten ekstra kostnad i Pro og Komplett når det er klart.",
+    "Ingen oppstartspris. Dere prøver gratis i 14 dager, deretter er avtalen på 12 måneder. Chat er ubegrenset, ekstra minutter koster 5 kr og ekstra SMS 1 kr.",
     "Avtalen fornyes automatisk med nye 12 måneder, med mindre den sies opp skriftlig senest 2 måneder før perioden går ut.","",
     "SLIK KOMMER DERE I GANG",
     "1. Et kort møte (ca. 20 min) der vi går gjennom hvordan dere vil at sekretæren skal svare",

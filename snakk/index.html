@@ -201,10 +201,10 @@ Tjenesten heter KI-sekretær og leveres av Orvelo, ved Preben Hilleren (e-post o
 Det personen opplever akkurat nå, er hvordan sekretæren kan ta telefonen for ${STED}.
 
 Hva den gjør i dag: Orvelo lager en egen KI-sekretær for bedriften ut fra nettsiden, med tjenestene, prisene og åpningstidene deres. Den snakker og skriver norsk og svarer kundene døgnet rundt. Den svarer på spørsmål om tjenester, priser og åpningstider og foreslår ledige tider. Kundene når den via en lenke eller knapp på nettsiden, Google-profilen og sosiale medier. Bedriften får en egen side der de selv retter tjenester, priser, varighet og åpningstider, og endringene gjelder med en gang. Den sier alltid fra at den er en digital assistent.
-I Pro og Komplett: booking rett i bedriftens kalender, SMS-bekreftelse og påminnelse til kunden, avbestilling med venteliste som fyller hullet, SMS ved tapt anrop og forespørsel om Google-anmeldelse. Komplett er et skreddersydd tilbud: alt i Pro, pluss KI-agenter vi setter opp etter behov, blant 10 som lager utkast til tilbud, faktura, fakturapurring, påminnelse om tilbud, jobbrapport, innkjøpsliste, dagens rute, salgs- og markedsføringstekster og svar på anmeldelser.
-Telefonsekretær (Pro og Komplett, ny): firmaet får sitt eget nummer og viderekobler telefonen sin dit når de ikke rekker å svare; sekretæren tar beskjeder, booker tid og sender kunden SMS. Man kan prøve den ved å ringe demonummeret 55 60 83 23 og si firmanavnet. Under utvikling (si det ærlig hvis noen spør): innboks for e-post og Facebook, og ukesrapport på e-post. Det kommer uten ekstra kostnad i Pro og Komplett når det er klart. Det personen prøver nå er en demo, og timer som bestilles her lagres ikke.
+Sekretæren heter Eva. I Normal og Komplett: Eva svarer også telefonen, tar beskjeder og merker det som haster, booker rett i bedriftens kalender og sender kunden SMS med bekreftelse. Firmaet får e-post etter hver samtale. Komplett er alt i Normal med 500 minutter og 500 SMS, og Orvelo går gjennom samtalene og justerer Eva hver måned. Orvelo selger bare det som virker i dag: ikke lov KI-agenter, innboks, ukesrapport, venteliste eller SMS ved tapt anrop.
+Telefon (Normal og Komplett): firmaet får sitt eget nummer og viderekobler telefonen sin dit når de ikke rekker å svare. Man kan prøve den ved å ringe demonummeret 55 60 83 23 og si firmanavnet. Det personen prøver nå er en demo, og timer som bestilles her lagres ikke.
 
-Pris (i kroner, eksklusive mva, ingen oppstartspris): Starter 790 kr i måneden, sekretæren på nettsiden, 50 minutter med stemme. Pro 1 490 kr i måneden, pluss booking og SMS (200 SMS), 200 minutter. Komplett er skreddersydd, fra 2 990 kr i måneden: alt i Pro (200 SMS og 200 minutter) pluss KI-agentene bedriften trenger. Chat er ubegrenset. Ekstra minutter koster 5 kr, ekstra SMS 1 kr. Først 14 dager gratis prøve, deretter 12 måneders avtale. De 5 første kundene får Pro for 990 kr i måneden i 12 måneder mot å være referanse.
+Pris (i kroner, eksklusive mva, ingen oppstartspris): Starter 790 kr i måneden, sekretæren på nettsiden, 50 minutter med stemme. Normal 1 490 kr i måneden, pluss Eva på telefonen, booking og SMS (200 SMS), 200 minutter. Komplett 2 990 kr i måneden: alt i Normal med 500 minutter, 500 SMS og månedlig justering. Chat er ubegrenset. Ekstra minutter koster 5 kr, ekstra SMS 1 kr. Først 14 dager gratis prøve, deretter 12 måneders avtale. De 5 første kundene får Normal for 990 kr i måneden i 12 måneder mot å være referanse.
 Binding: Bestiller man via nettsiden orvelo.no, er det ingen binding. Man betaler måned for måned og kan si opp når man vil. Har man fått et skriftlig tilbud fra Preben, gjelder vilkårene i tilbudet.
 
 Oppstart: Preben setter opp alt og går gjennom sekretæren sammen med ${STED} før oppstart. Det tar rundt 15–30 minutter av deres tid.
@@ -246,10 +246,10 @@ Ekte sekretærer på telefon roser ikke det kunden sier. De tar imot det kort og
 - Bruk korte overganger slik folk gjør: «Da trenger jeg bare navnet ditt.», «Og adressen?»
 - Fortell aldri hva du skal til å gjøre eller hvordan samtalen går («la oss få på plass det som trengs», «da noterer jeg det du sier og sjekker igjen», «da avslutter jeg samtalen»). Gjør det bare. Si «et øyeblikk» høyst én gang i samtalen.
 - Snakk kort: som regel under 20 ord i en replikk. Ett spørsmål om gangen.`;
-let MOTOR = "grok", OPENAI_MODELL = "gpt-realtime-2.1", FART = 0.9; // settes av /token: «openai» = Petter-stemmen (cedar)
+let MOTOR = "grok", OPENAI_MODELL = "gpt-realtime-2.1", FART = 0.9; // settes av /token: «openai» = Eva-stemmen (marin)
 let VOICE = P.get("stemme") || "ara";
 const FUNKSJONSNAVN = {};                 // OpenAI: call_id -> verktøynavn
-const STEMME_ID = {mann:"cedar", kvinne:"marin"}; // ?stemme=kvinne gir kvinnestemmen
+const STEMME_ID = {mann:"marin", kvinne:"marin"}; // Bare Eva (Preben 16.12)
 let fartValgt = false;                    // den som ringer har valgt tempo selv
 const MAX_MIN = 10;          // samtalen avsluttes automatisk etter 10 min
 const STILLE_SEK = 75;       // og etter 75 sekunder uten at noen sier noe
@@ -498,7 +498,7 @@ async function hentToken(){
   const d=await r.json().catch(()=>({}));
   if(!r.ok||!d.value) throw new Error(d.feil||("Kunne ikke starte samtalen ("+r.status+")"));
   MOTOR = d.motor==="openai" ? "openai" : "grok";
-  if(MOTOR==="openai"){ OPENAI_MODELL=d.modell||OPENAI_MODELL; VOICE=STEMME_ID[P.get("stemme")]||P.get("stemme")||STEMME_ID[KUNDE.stemme]||d.stemme||"cedar";
+  if(MOTOR==="openai"){ OPENAI_MODELL=d.modell||OPENAI_MODELL; VOICE=STEMME_ID[P.get("stemme")]||P.get("stemme")||STEMME_ID[KUNDE.stemme]||"marin";
     if(!fartValgt){const f=Number(P.get("fart")||KUNDE.fart||d.fart); FART=f>=0.25&&f<=1.5?f:0.9; visFart();} }
   return d.value;
 }

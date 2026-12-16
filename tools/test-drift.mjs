@@ -97,7 +97,7 @@ sjekk(r.d.uker.length === 1 && r.d.uker[0].feil === 1 && r.d.uker[0].feilrate ==
 // 5. Kostnad mot pris
 r = await kall("/drift/api", { kode: "admin", handling: "kost", mnd });
 const fr = r.d.rader.find((x) => x.id === "demo-frisor");
-sjekk(fr && fr.pakke === "Pro" && fr.inntekt === 1490 && fr.kost > 0 && fr.margin > 1400, `frisør: kost ${fr?.kost} kr, inntekt ${fr?.inntekt} kr, margin ${fr?.margin} kr`);
+sjekk(fr && fr.pakke === "Normal" && fr.inntekt === 1490 && fr.kost > 0 && fr.margin > 1400, `frisør: kost ${fr?.kost} kr, inntekt ${fr?.inntekt} kr, margin ${fr?.margin} kr`);
 const ror = r.d.rader.find((x) => x.id === "demo-rorlegger");
 sjekk(ror && ror.pakke === "" && ror.margin === null, "rørlegger uten pakke: bare kostnad");
 
