@@ -202,7 +202,7 @@ async function hovedFetch(request, env, ctx) {
       const d = await r.json();
       if (env._maal && kunde) { env._maal.id = kunde; env._maal.taleokter++; }
       return json(brukOpenai
-        ? { value: d.value, expires_at: d.expires_at, motor: "openai", modell, stemme: env.OPENAI_STEMME || "cedar", fart: Number(env.OPENAI_FART) || 0.9 }
+        ? { value: d.value, expires_at: d.expires_at, motor: "openai", modell, stemme: "marin", fart: Number(env.OPENAI_FART) || 0.9 }
         : { value: d.value, expires_at: d.expires_at, motor: "grok" }, 200, origin);
     }
 
@@ -494,14 +494,14 @@ export function normaliser(p) {
     stikkord: (Array.isArray(p.stikkord) ? p.stikkord : []).map((x) => tekst(x, 40)).filter(Boolean).slice(0, 20),
     usikkert: (Array.isArray(p.usikkert) ? p.usikkert : []).map((x) => tekst(x, 160)).filter(Boolean).slice(0, 10),
     kilder: (Array.isArray(p.kilder) ? p.kilder : []).map((x) => tekst(x, 200)).filter(Boolean).slice(0, 8),
-    // Stemmen på telefon og nettside: «mann» (Petter, cedar) eller «kvinne» (Eva, marin), og taletempo 0,7–1,2.
-    stemme: p.stemme === "kvinne" ? "kvinne" : "mann",
+    // Bare Eva (Preben 16.12): stemmen er alltid «kvinne» (marin på nettsiden). Taletempo 0,7–1,2.
+    stemme: "kvinne",
     fart: rensFart(p.fart),
   };
 }
 
 // OpenAI-stemmene bak valgene i profilen. Preben valgte cedar (Petter) 2026-11-17; marin er kvinnestemmen Eva (navn valgt 2026-11-17).
-export const STEMME_ID = { mann: "cedar", kvinne: "marin" };
+export const STEMME_ID = { mann: "marin", kvinne: "marin" }; // Petter er fjernet 16.12, gamle profiler med «mann» får også Eva
 export function rensFart(v) { const n = Number(v); return n >= 0.7 && n <= 1.2 ? Math.round(n * 20) / 20 : 0.9; }
 
 async function lagSekretaer(inn, env) {
@@ -1160,7 +1160,7 @@ function hvaErEndret(gml, ny) {
   for (const [k, v] of b) if (!a.has(k)) ut.push("Ny: " + k + " (" + v + ")"); else if (a.get(k) !== v) ut.push("Endret: " + k + ": " + a.get(k) + " → " + v);
   for (const k of a.keys()) if (!b.has(k)) ut.push("Fjernet: " + k);
   if (JSON.stringify(gml.apent) !== JSON.stringify(ny.apent) || gml.apentTekst !== ny.apentTekst) ut.push("Åpningstider: " + ny.apentTekst);
-  if (gml.stemme !== ny.stemme) ut.push("Stemme: " + (ny.stemme === "kvinne" ? "kvinne (Eva)" : "mann (Petter)"));
+  if (gml.stemme !== ny.stemme) ut.push("Stemme: Eva");
   if (gml.fart !== ny.fart) ut.push("Taletempo: " + ny.fart);
   for (const f of ["ansatte", "ekstra", "telefon", "epost", "adresse", "omraade"]) {
     if (JSON.stringify(gml[f]) !== JSON.stringify(ny[f])) ut.push(f[0].toUpperCase() + f.slice(1) + ": " + (Array.isArray(ny[f]) ? ny[f].join(", ") : ny[f] || "(tomt)"));
@@ -2334,7 +2334,7 @@ function likKode(a, b) {
 //   bookinger: [{hva, dato, kl, navn, mobil}], beskjeder: [{tekst, navn, mobil}], tapt: true, tilbakeringt: true
 
 const LOGG_TTL = 62 * 24 * 3600;
-const PAKKER = { starter: { navn: "Starter", min: 50 }, pro: { navn: "Pro", min: 200 }, komplett: { navn: "Komplett", min: 200 } };
+const PAKKER = { starter: { navn: "Starter", min: 50 }, pro: { navn: "Normal", min: 200 }, komplett: { navn: "Komplett", min: 500 } };
 const KATEGORIER = { booking: "Bestille time", flytte: "Flytte eller avbestille", pris: "Spørsmål om pris", apning: "Åpningstider og adresse", tjeneste: "Spørsmål om tjenester", akutt: "Akutt eller hastesak", klage: "Klage", annet: "Annet" };
 const KANAL_NAVN = { tale: "Samtale", telefon: "Telefon", tekst: "Chat", chat: "Chat", sms: "SMS", epost: "E-post", facebook: "Facebook" };
 const loggTreff = new Map();
@@ -3258,7 +3258,7 @@ async function chatStat(env, id, felt, n = 1) {
 async function chatVerktoy(navn, a, kx) {
   const { env, id, profil, prov, ctx, url } = kx;
   const kilde = kx.kilde === "telefon" ? "telefon" : "chat";
-  const fraKanal = kilde === "telefon" ? "telefonen" : "chatten", viaKanal = kilde === "telefon" ? "på telefonen (Petter svarte)" : "via chatten på nettsiden";
+  const fraKanal = kilde === "telefon" ? "telefonen" : "chatten", viaKanal = kilde === "telefon" ? "på telefonen (Eva svarte)" : "via chatten på nettsiden";
   const sted = profil.sted || (profil.type === "befaring" ? "firmaet" : "salongen");
   const idag = osloNaa().iso;
   if (!kx.innboks) kx.innboks = (await env.KUNDER.get("chatinnboks:" + id, "json")) || [];
@@ -4653,8 +4653,8 @@ const KOST_PRISER = {
 // Pakkene (eks. mva.) med inkluderte minutter og SMS, og pris for det som går over. Samme som på nettsiden.
 const PAKKE_PRIS = {
   starter: { navn: "Starter", kr: 790, min: 50, sms: 0 },
-  pro: { navn: "Pro", kr: 1490, min: 200, sms: 200 },
-  komplett: { navn: "Komplett", kr: 2990, min: 200, sms: 200 },
+  pro: { navn: "Normal", kr: 1490, min: 200, sms: 200 },
+  komplett: { navn: "Komplett", kr: 2990, min: 500, sms: 500 },
 };
 const EKSTRA_MIN_KR = 5, EKSTRA_SMS_KR = 1;
 const FEILTYPER = ["Feil fakta eller pris", "Fant på noe", "Misforsto kunden", "Brøt en regel", "Booking eller verktøy feilet", "Tone eller språk", "Annet"];
@@ -5373,7 +5373,7 @@ async function salgFinn(env, cfg) {
 
 // Lager demo (egen sekretær hvis nettside, ellers bransjedemoen) og de fire e-postene
 function salgPrompt() {
-  return `Du skriver en kort e-postserie fra Preben Hilleren i Orvelo (liten norsk bedrift i Bergen) til ett aksjeselskap. Orvelo leverer en KI-sekretær: den svarer kundene på bedriftens nettside med chat og stemme døgnet rundt, svarer på spørsmål om tjenester og priser ut fra bedriftens egne opplysninger, foreslår ledige timer og tar imot beskjeder. I Pro (1 490 kr/mnd eks. mva) svarer den også telefonen: firmaet får sitt eget nummer og viderekobler telefonen dit når de ikke rekker å svare, og sekretæren tar beskjeder, booker tid og sender kunden SMS. Alle kan prøve telefonsekretæren nå ved å ringe demonummeret {RING} og si firmanavnet sitt: da svarer sekretæren Eva som om hun var firmaets egen sekretær. Pakker fra 790 kr/mnd eks. mva (Starter). Pro (1 490 kr/mnd) legger til booking i kalender og SMS-påminnelser. 14 dager gratis prøve.
+  return `Du skriver en kort e-postserie fra Preben Hilleren i Orvelo (liten norsk bedrift i Bergen) til ett aksjeselskap. Orvelo leverer en KI-sekretær: den svarer kundene på bedriftens nettside med chat og stemme døgnet rundt, svarer på spørsmål om tjenester og priser ut fra bedriftens egne opplysninger, foreslår ledige timer og tar imot beskjeder. I Normal (1 490 kr/mnd eks. mva) svarer den også telefonen: firmaet får sitt eget nummer og viderekobler telefonen dit når de ikke rekker å svare, og sekretæren tar beskjeder, booker tid og sender kunden SMS. Alle kan prøve telefonsekretæren nå ved å ringe demonummeret {RING} og si firmanavnet sitt: da svarer sekretæren Eva som om hun var firmaets egen sekretær. Pakker fra 790 kr/mnd eks. mva (Starter). Normal (1 490 kr/mnd) legger til telefon, booking i kalender og SMS-bekreftelse. 14 dager gratis prøve.
 
 # Fire e-poster
 1. Dag 0: 60–100 ord. Én vanlig situasjon i bransjen der kunder blir gående uten svar (om bransjen generelt, f.eks. «mange rørleggere står i en kjeller når kundene skriver»). Si at du har laget en demo til dem, og sett {DEMO} alene på en egen linje. Skriv så én setning om at de kan høre sekretæren på telefon ved å ringe {RING} og si firmanavnet. Avslutt med ett enkelt spørsmål, f.eks. om de vil prøve den på sin egen nettside i 14 dager.
@@ -5386,7 +5386,7 @@ function salgPrompt() {
 - Ikke påstå noe om hvordan akkurat denne bedriften har det i dag (at de mister kunder, ikke svarer osv.). Snakk om bransjen generelt.
 - Emne under 45 tegn, uten utropstegn og uten «tilbud». E-post 2–4 har emne som begynner med «Sv: » + emnet i e-post 1.
 - Du-form, norsk bokmål, vennlig og rett på sak. Ingen emojier, ingen press, ingen frister.
-- Ikke lov at sekretæren svarer telefonen eller sender SMS uten Pro, eller gjør noe som ikke står over. Skriv telefonnummeret nøyaktig som {RING}.
+- Ikke lov at sekretæren svarer telefonen eller sender SMS uten Normal, eller gjør noe som ikke står over. Skriv telefonnummeret nøyaktig som {RING}.
 - Ikke finn på noe om bedriften utover navn, bransje, sted, antall ansatte og det som står i «om nettsiden».
 - Ingen hilsen eller signatur til slutt, og ingen avmeldingslinje: det legges til automatisk.
 
@@ -5783,10 +5783,10 @@ async function salgDrift(env, b) {
 // ======================================================================
 const VANLIGE_DOMENER = /^(gmail\.com|hotmail\.com|hotmail\.no|outlook\.com|live\.no|live\.com|yahoo\.com|yahoo\.no|online\.no|icloud\.com|me\.com|msn\.com)$/i;
 const SALG_FAKTA = `- Orvelo leverer en KI-sekretær som svarer kundene på bedriftens nettside med chat og stemme døgnet rundt, ut fra bedriftens egne opplysninger (tjenester, priser, åpningstider). Den foreslår ledige timer og tar imot beskjeder.
-- Pakker (alle priser eks. mva, per måned): Starter 790 kr (sekretær på nettsiden, 50 taleminutter). Pro 1 490 kr (+ booking i kalender og SMS-bekreftelse og påminnelse, 200 minutter og 200 SMS). Komplett er et skreddersydd tilbud fra 2 990 kr (alt i Pro med 200 minutter og 200 SMS, pluss KI-agenter for tilbud, faktura, anmeldelser m.m. satt opp etter behov). Ekstra minutt 5 kr, ekstra SMS 1 kr. Chat er ubegrenset.
+- Pakker (alle priser eks. mva, per måned): Starter 790 kr (sekretær på nettsiden, 50 taleminutter). Normal 1 490 kr (+ Eva på telefonen, booking i kalender, SMS-bekreftelse til kunden og e-post til firmaet etter hver samtale, 200 minutter og 200 SMS). Komplett 2 990 kr (alt i Normal med 500 minutter og 500 SMS, og månedlig gjennomgang og justering). Vi selger bare dette: lov aldri KI-agenter, innboks, ukesrapport, venteliste eller SMS ved tapt anrop. Ekstra minutt 5 kr, ekstra SMS 1 kr. Chat er ubegrenset.
 - 14 dager gratis prøve. Etter prøveperioden er avtalen 12 måneder, og den fornyes automatisk hvis den ikke sies opp senest 2 måneder før.
 - Ingen oppstartspris. Oppsett: vi lager sekretæren fra nettsiden deres, dere retter selv, og den legges inn på nettsiden med én kodelinje (eller som lenke).
-- Telefonsekretær (Pro og Komplett): firmaet får sitt eget nummer og viderekobler telefonen sin dit når de ikke rekker å svare. Sekretæren tar beskjeder, booker tid og sender kunden SMS. Oppsett tar et par dager etter avtale. Alle kan prøve den på demonummeret 55 60 83 23: si firmanavnet, så svarer sekretæren Eva som om hun var firmaets egen.
+- Telefonsekretær (Normal og Komplett): firmaet får sitt eget nummer og viderekobler telefonen sin dit når de ikke rekker å svare. Sekretæren tar beskjeder, booker tid og sender kunden SMS. Oppsett tar et par dager etter avtale. Alle kan prøve den på demonummeret 55 60 83 23: si firmanavnet, så svarer sekretæren Eva som om hun var firmaets egen.
 - Data: samtaler lagres i 30 dager. På telefon brukes ElevenLabs (tale og stemme) og Google Gemini (språkmodell), med OpenAI som reserve. Vi signerer databehandleravtale med hver kunde.
 - Avsender: Preben Hilleren, Orvelo (Orvelo Hilleren, org.nr 938 720 673), Bergen, tlf 412 32 557.`;
 

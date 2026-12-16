@@ -54,9 +54,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <div class="alt"><div class="top"><input type="checkbox" id="brukA" checked> Alternativ A</div>
     <div class="g3"><label>Navn<input id="navnA" value="Starter"></label><label>Per måned (kr)<input id="mndA" type="number" value="790"></label><label>% av bookinger<input id="prosA" type="number" value="0"></label><label>Inkludert / passer når<input id="passA" value="Sekretæren i chat og med stemme på nettsiden. 50 minutter med stemme per måned"></label></div></div>
   <div class="alt"><div class="top"><input type="checkbox" id="brukB" checked> Alternativ B</div>
-    <div class="g3"><label>Navn<input id="navnB" value="Pro"></label><label>Per måned (kr)<input id="mndB" type="number" value="1490"></label><label>% av bookinger<input id="prosB" type="number" value="0"></label><label>Inkludert / passer når<input id="passB" value="Alt i Starter, pluss booking i kalenderen og SMS til kundene (200 SMS). 200 minutter"></label></div></div>
+    <div class="g3"><label>Navn<input id="navnB" value="Normal"></label><label>Per måned (kr)<input id="mndB" type="number" value="1490"></label><label>% av bookinger<input id="prosB" type="number" value="0"></label><label>Inkludert / passer når<input id="passB" value="Alt i Starter, pluss Eva på telefonen, booking i kalenderen og SMS til kundene (200 SMS). 200 minutter"></label></div></div>
   <div class="alt"><div class="top"><input type="checkbox" id="brukC" checked> Alternativ C</div>
-    <div class="g3"><label>Navn<input id="navnC" value="Komplett"></label><label>Per måned (kr)<input id="mndC" type="number" value="2990"></label><label>% av bookinger<input id="prosC" type="number" value="0"></label><label>Inkludert / passer når<input id="passC" value="Alt i Pro (200 minutter, 200 SMS), pluss skreddersydde KI-agenter for kontorarbeidet"></label></div></div>
+    <div class="g3"><label>Navn<input id="navnC" value="Komplett"></label><label>Per måned (kr)<input id="mndC" type="number" value="2990"></label><label>% av bookinger<input id="prosC" type="number" value="0"></label><label>Inkludert / passer når<input id="passC" value="Alt i Normal med 500 minutter og 500 SMS, og månedlig justering av Eva"></label></div></div>
 
   <h2 style="margin-top:22px">Tekst</h2>
   <div style="display:grid;gap:12px">
@@ -123,11 +123,10 @@ $("tjenester").value=[
  "Svar og forslag til time: sekretæren svarer på spørsmål om tjenester, priser og åpningstider, og foreslår ledige tider til kundene.",
  "Lenke og chat dere kan dele: kundene når sekretæren via en lenke eller knapp på nettsiden, Google-profilen og sosiale medier, og som chat rett på deres egen nettside.",
  "Rett selv: dere får en egen side der dere selv endrer tjenester, priser, varighet og åpningstider. Endringene gjelder med en gang.",
- "Booking og SMS (Pro og Komplett): timer legges rett i kalenderen deres, og kunden får SMS med bekreftelse og påminnelse dagen før. I tillegg SMS ved tapt anrop og forespørsel om Google-anmeldelse.",
- "Skreddersydde KI-agenter (Komplett): vi setter opp agentene dere trenger, blant 10 agenter som lager utkast til tilbud, faktura, fakturapurring, påminnelse om tilbud, jobbrapport, innkjøpsliste, dagens rute, salgs- og markedsføringstekster og svar på anmeldelser. Dere sjekker og sender selv.",
+ "Booking og SMS (Normal og Komplett): timer legges rett i kalenderen deres, og kunden får SMS med bekreftelse. Kunden kan rette navn og adresse ved å svare på SMS-en.",
  "Oppsett: jeg setter opp alt og går gjennom sekretæren sammen med dere før oppstart. Det tar rundt 15–30 minutter av deres tid.",
- "Telefonsekretær (Pro og Komplett): dere får et eget nummer fra Orvelo og viderekobler telefonen deres dit når dere ikke rekker å svare. Sekretæren tar beskjeder, booker tid og sender kunden SMS. Oppsett innen et par dager etter signering.",
- "Kommer uten ekstra kostnad (Pro og Komplett): innboks for e-post og Facebook, og ukesrapport på e-post. Dere får beskjed når det er klart."
+ "Eva på telefonen (Normal og Komplett): dere får et eget nummer fra Orvelo og viderekobler telefonen deres dit når dere ikke rekker å svare. Eva tar beskjeder og merker det som haster, booker tid og sender kunden SMS. Dere får e-post etter hver samtale. Oppsett innen et par dager etter signering.",
+ "Månedlig justering (Komplett): vi går gjennom samtalene hver måned og justerer Eva. 500 minutter og 500 SMS per måned."
 ].join("\n");
 $("kode").value=localStorage.getItem("orvelo-admin")||"";
 const q=new URLSearchParams(location.search);
