@@ -2937,6 +2937,19 @@ export async function ssbNavnAntall(env, navn) {
   if (env.KUNDER) await env.KUNDER.put(nokkel, String(antall), { expirationTtl: 180 * 86400 }).catch(() => {});
   return antall;
 }
+// Bokstaver telefonlyttingen blander når kunden staver eller sier et navn (EL-test 16.12: H-I-L-L-E-R-E-N hørt som «Hillered»).
+const LYD_BYTT = { d: ["n", "t"], n: ["d", "m"], m: ["n"], t: ["d"], b: ["p"], p: ["b"], g: ["k"], k: ["g"], e: ["ø", "a"], ø: ["e"], a: ["e", "å"], r: ["l"], l: ["r"], v: ["f"], f: ["v"], s: ["f"] };
+export function lydlikeNavn(ord, maks = 14) {
+  const w = String(ord || "").toLowerCase();
+  if (!/^[a-zæøå-]{3,30}$/.test(w)) return [];
+  const ut = new Set();
+  // Siste bokstav først: der går det oftest galt, og mest når kunden staver.
+  for (let i = w.length - 1; i >= 1; i--) for (const b of LYD_BYTT[w[i]] || []) ut.add(w.slice(0, i) + b + w.slice(i + 1));
+  for (let i = 1; i < w.length; i++) if (w[i] === w[i - 1]) ut.add(w.slice(0, i) + w.slice(i + 1)); // dobbel bokstav hørt to ganger
+  for (let i = 1; i <= w.length; i++) if (!/[aeiouyæøå]/.test(w[i - 1]) && !/[aeiouyæøå]/.test(w[i] || "a")) ut.add(w.slice(0, i) + "e" + w.slice(i)); // «Morgtal» -> «Morgetal»
+  return [...ut].filter((v) => v !== w).slice(0, maks);
+}
+
 export async function sjekkNavn(env, navn) {
   const ord = String(navn || "").trim().split(/\s+/).filter(Boolean).slice(0, 4);
   if (!ord.length) return { info: "Si navnet slik du hørte det og spør om det stemmer." };
@@ -2965,6 +2978,23 @@ export async function sjekkNavn(env, navn) {
     } else { rettet.push(w); if (tall[0] === 0 && Math.max(...tall) <= 0) ukjent.push(w); }
   }
   const ny = rettet.join(" ");
+  // Ukjent ord: finnes et navn som låter nesten likt (én bokstav byttet)? Da er det trolig det kunden sa.
+  if (ukjent.length && !endret) {
+    const forslag = [];
+    for (const w of ukjent) {
+      const v = lydlikeNavn(w);
+      const tall = await Promise.all(v.map((x) => ssbNavnAntall(env, x).catch(() => -1)));
+      let best = -1;
+      for (let j = 0; j < v.length; j++) if (tall[j] >= 20 && (best < 0 || tall[j] > tall[best])) best = j;
+      if (best >= 0) forslag.push([w, v[best][0].toUpperCase() + v[best].slice(1)]);
+    }
+    if (forslag.length) {
+      const navnForslag = forslag.reduce((t, [fra, til]) => t.replace(fra, til), ny);
+      const til = forslag.map((f) => f[1]).join(" og ");
+      return { navn: navnForslag, hort: ny, ukjent, forslag: navnForslag,
+        info: `Ingen i Norge heter «${ukjent.join(" ")}», men «${til}» låter nesten likt og finnes, så det er nok det kunden sa. Si «${navnForslag}, stemmer det?», og stav etternavnet rolig hvis kunden er usikker. Sier de nei, be dem stave det én bokstav om gangen.` };
+    }
+  }
   if (ukjent.length && !endret) return { navn: ny, ukjent, info: `Ingen i Norge heter «${ukjent.join(" ")}» (eller svært få), så det er nok hørt feil. Be kunden si fornavn og etternavn og stave etternavnet, med mindre de nettopp har stavet det. Har de stavet det, bruk det de stavet.` };
   if (!endret) return { navn: ny, info: feil ? "Kunne ikke sjekke navnet nå. Si det og spør om det stemmer." : "Navnet ser riktig ut. Si det og spør om det stemmer." };
   const bokstaver = [...new Set([...ny].filter((c) => /[æøå]/i.test(c)).map((c) => c.toUpperCase()))];
