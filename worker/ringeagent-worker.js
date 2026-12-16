@@ -54,7 +54,7 @@
 
 import { elRute } from "./el-agent.js";
 
-const BOOKING_URL_DEFAULT = "https://calendar.app.google/24niGvpRRwPqNqr28";
+export const BOOKING_URL_DEFAULT = "https://calendar.app.google/24niGvpRRwPqNqr28";
 const VARSEL_EPOST_DEFAULT = "hilleren.bedrift@gmail.com";
 const MODEL = "grok-voice-latest";
 const GEMINI_MODELL = "gemini-3.8-live";
@@ -180,7 +180,7 @@ function telnyxFeil(r) {
 }
 
 // Hvis Twilio avviser det, prøver vi på nytt fra Twilio-nummeret.
-async function sendSms(env, til, tekst) {
+export async function sendSms(env, til, tekst) {
   const navn = env.SMS_AVSENDER === undefined ? "Orvelo" : env.SMS_AVSENDER;
   if (navn) {
     const r = await twilio(env, "Messages.json", { To: til, From: navn, Body: tekst });
@@ -189,7 +189,7 @@ async function sendSms(env, til, tekst) {
   return twilio(env, "Messages.json", { To: til, From: env.TWILIO_FROM, Body: tekst });
 }
 
-async function varsle(env, emne, felter) {
+export async function varsle(env, emne, felter) {
   // Via orvelo-sekretar (Resend) først: FormSubmit svarer 403, så samtalesammendragene kom ikke fram (30.11).
   if (env.TWILIO_AUTH_TOKEN && (env.SEKRETAR || env.SEKRETAR_URL) && env.VARSEL_VIA !== "formsubmit") {
     try { const d = await tilSekretar(env, "/telefon/varsel", { emne, felter }); return d.via ? `${d.via}${d.feil ? ": " + d.feil : ""}` : "sendt"; }
@@ -2243,7 +2243,7 @@ export async function feilsjekk(env, id, logg, laerdom, kanal) {
 // ---------- kostnad og spor (samme format som orvelo-sekretar, se /drift der) ----------
 const SPOR_DAGER = 30, KOST_DAGER = 400;
 const osloDato = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Oslo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
-async function lagreDrift(env, sek, logg, kanal, notat, status = {}) {
+export async function lagreDrift(env, sek, logg, kanal, notat, status = {}) {
   const id = "orvelo";
   const key = `kost:${id}:${osloDato(Date.now()).slice(0, 7)}`;
   const k = (await env.KUNDER.get(key, "json")) || {};

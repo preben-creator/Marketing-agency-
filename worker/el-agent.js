@@ -10,7 +10,19 @@
 // (EL_WEBHOOK_HEMMELIG, HMAC-SHA256), eller samme header når signaturhemmeligheten ikke er satt.
 // Hvilket firma: linje:<nummeret som ble ringt> i KV (som vanlige telefonlinjer), ellers EL_KUNDE (kunde-id for testnummeret).
 
-import { finnLinje, tilSekretar, SPRAK_REGEL } from "./ringeagent-worker.js";
+import { finnLinje, tilSekretar, SPRAK_REGEL, innringInstruks, INN_VERKTOY, rolleInstruks, finnFirma, samleStaving,
+  normaliserNummer, rettMobil, sendSms, varsle, feilsjekk, BOOKING_URL_DEFAULT } from "./ringeagent-worker.js";
+
+// Demonummeret (EL_DEMO_NR, f.eks. +4755608323): innringeren sier firmanavnet, og sekretæren lager eller finner
+// sekretæren deres og spiller den (som demoen i den gamle telefonkjeden). Én stemme og ett navn (Preben 16.12).
+const DEMO_VERKTOY = ["finn_firma", "lag_demo", "bestill_demo", "legg_igjen_beskjed", "send_bookinglenke", "noter_for_preben"];
+export const agentNavn = (env) => (/^[A-ZÆØÅ][a-zæøå]{1,15}$/.test(env.EL_NAVN || "") ? env.EL_NAVN : "Eva");
+export function erDemo(env, til) {
+  const siste8 = (x) => String(x || "").replace(/\D/g, "").slice(-8); // fasttelefon også (normaliserNummer tar bare mobil)
+  const d = siste8(env.EL_DEMO_NR);
+  return d.length === 8 && d === siste8(til);
+}
+const medNavn = (tekst, navn) => String(tekst).replace(/\bPetter\b/g, navn);
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
@@ -77,6 +89,16 @@ export async function elRute(request, env, url, ctx) {
   if (p === "/el/start") {
     if (!sjekkHeader(request, env)) return json({ feil: "Ikke tillatt" }, 401);
     const b = await request.json().catch(() => ({}));
+    if (erDemo(env, b.called_number)) {
+      const navn = agentNavn(env);
+      return json({
+        type: "conversation_initiation_client_data",
+        dynamic_variables: { firma: "Orvelo" },
+        conversation_config_override: { agent: {
+          first_message: `God dag, du snakker med ${navn}, KI-sekretæren fra Orvelo. Hva heter firmaet ditt?`, language: "no",
+          prompt: { prompt: elPrompt({ instruksjoner: medNavn(innringInstruks({ agent: navn, til: b.caller_id }), navn) + "\n\n" + DEMO_TILLEGG }) } } },
+      });
+    }
     const kunde = await hvilkenKunde(env, b.called_number);
     if (!kunde) return json({ dynamic_variables: { firma: "" }, conversation_config_override: { agent: {
       first_message: "God dag! Beklager, vi har et teknisk problem akkurat nå. Prøv å ringe igjen om litt.",
@@ -95,6 +117,7 @@ export async function elRute(request, env, url, ctx) {
     if (!sjekkHeader(request, env)) return json({ feil: "Ikke tillatt" }, 401);
     const b = await request.json().catch(() => ({}));
     const { samtale_id: sid, innringer: fra, ringt_nummer: til, ...args } = b;
+    if (erDemo(env, til)) return json(await demoVerktoy(env, m[1], args, sid, fra));
     const kunde = await hvilkenKunde(env, til);
     if (!kunde) return json({ feil: "Ukjent linje" });
     try {
@@ -119,6 +142,11 @@ export async function elRute(request, env, url, ctx) {
     const h = JSON.parse(body || "{}");
     if (h.type !== "post_call_transcription") return json({ ok: true });
     const d = h.data || {}, meta = d.metadata || {}, tlf = meta.phone_call || {};
+    if (erDemo(env, tlf.agent_number)) {
+      const jobb = demoRapport(env, d, tlf).catch((e) => console.log("el-demo-rapport feilet", e && e.message));
+      if (ctx && ctx.waitUntil) ctx.waitUntil(jobb); else await jobb;
+      return json({ ok: true });
+    }
     const kunde = await hvilkenKunde(env, tlf.agent_number);
     if (!kunde) return json({ ok: true });
     const utskrift = (d.transcript || []).filter((x) => x && x.message)
@@ -131,4 +159,95 @@ export async function elRute(request, env, url, ctx) {
     return json({ ok: true });
   }
   return json({ feil: "Ukjent adresse." }, 404);
+}
+
+const DEMO_TILLEGG = `# ElevenLabs
+- legg_paa heter end_call her: bruk end_call når du har sagt ha det.
+- Når du spiller sekretæren til et firma, bruk bestill_demo og legg_igjen_beskjed (ingenting sendes på ekte). Spør bare om fornavn.`;
+
+// Det som skjer i en demosamtale huskes i KV eldemo:<samtale> (24 t): Brønnøysund-treff, sekretærer laget, hendelser, notat.
+async function demoTilstand(env, sid) {
+  const n = /^[\w-]{4,80}$/.test(sid || "") ? `eldemo:${sid}` : "";
+  const t = n && env.KUNDER ? JSON.parse((await env.KUNDER.get(n)) || "null") : null;
+  return { n, t: t || { brreg: {}, laget: 0, hendelser: [], notat: null, lenke: false, firma: "" } };
+}
+async function lagreTilstand(env, n, t) { if (n && env.KUNDER) await env.KUNDER.put(n, JSON.stringify(t), { expirationTtl: 86400 }); }
+
+export async function demoVerktoy(env, navn, args, sid, fra) {
+  if (!DEMO_VERKTOY.includes(navn)) return { ok: false, info: "I demoen bruker du bestill_demo og legg_igjen_beskjed i stedet. Ingenting sendes på ekte." };
+  const { n, t } = await demoTilstand(env, sid);
+  const nr = normaliserNummer(fra || "");
+  const spill = (p, hendelse) => {
+    t.firma = p.navn; t.hendelser.push(hendelse);
+    return { funnet: true, firma: p.navn, instruksjoner: medNavn(rolleInstruks(p), agentNavn(env)), merk: "Følg disse instruksjonene fra nå av, når du spiller sekretæren." };
+  };
+  let res;
+  try {
+    if (navn === "finn_firma") {
+      args.navn = samleStaving(args.navn);
+      const r = await finnFirma(env, args.navn);
+      if (r.funnet) res = spill(r.profil, `Fant sekretæren til ${r.profil.navn} (${r.profil.id})`);
+      else if (r.flere) { t.hendelser.push(`Søkte etter «${String(args.navn || "").slice(0, 60)}»: flere treff`); res = r; }
+      else {
+        const treff = await tilSekretar(env, "/telefon/firmasok", { navn: args.navn }).then((d) => d.treff || []).catch(() => []);
+        for (const x of treff) t.brreg[x.orgnr] = x;
+        t.hendelser.push(treff.length ? `Brønnøysund: ${treff.map((x) => `${x.navn} (${x.sted})`).join(", ")}` : `Søkte etter «${String(args.navn || "").slice(0, 60)}»: ingen treff`);
+        res = treff.length ? { funnet: false, brreg: treff.map((x) => ({ orgnr: x.orgnr, navn: x.navn, sted: x.sted, fag: x.fag })),
+          merk: "Vi har ikke laget en sekretær for dette firmaet ennå. Spør om det er ett av disse (navn og sted). Bekrefter de, bruk lag_demo." }
+          : { funnet: false, grunn: "Fant verken en sekretær eller firmaet i Brønnøysundregistrene." };
+      }
+    } else if (navn === "lag_demo") {
+      const orgnr = String(args.orgnr || "").replace(/\D/g, "");
+      if (!t.brreg[orgnr]) res = { ok: false, feil: "Bruk bare et org.nr fra treffene i finn_firma." };
+      else if (t.laget >= 2) res = { ok: false, feil: "Du har allerede laget to sekretærer i denne samtalen." };
+      else {
+        t.laget++;
+        try {
+          const d = await tilSekretar(env, "/telefon/lagdemo", { orgnr, fra: nr || fra });
+          res = spill(d.profil, `Laget ny sekretær for ${d.profil.navn} (${d.profil.id})${d.nettside ? " fra " + d.nettside : " uten nettside"}`);
+        } catch (e) {
+          t.hendelser.push(`Fikk ikke laget sekretær (${orgnr}): ${e && e.message}`);
+          res = { ok: false, feil: "Det gikk ikke å lage sekretæren akkurat nå. Følg punkt 5 i instruksjonene." };
+        }
+      }
+    } else if (navn === "bestill_demo") {
+      if (nr) args.mobil = rettMobil(args.mobil, nr);
+      t.hendelser.push(`Demo-bestilling: ${[args.hva, args.dag, args.klokkeslett, args.navn, args.adresse].filter(Boolean).join(" · ")}`);
+      res = { ok: true, info: "Bestilt i demoen. Si at kunden får en SMS med bekreftelse (i demoen sendes den ikke)." };
+    } else if (navn === "legg_igjen_beskjed") {
+      if (nr) args.mobil = rettMobil(args.mobil, nr);
+      const beskjed = String(args.beskjed || args.melding || "").replace(/^\s*(haster|akutt|hastesak)\s*[:!.-]?\s*/i, "HASTER: ");
+      t.hendelser.push(`Demo-beskjed: ${[beskjed, args.navn].filter(Boolean).join(" · ")}`);
+      res = { ok: true, info: "Beskjeden er notert i demoen." };
+    } else if (navn === "send_bookinglenke") {
+      if (!nr) res = { ok: false, melding: "Nummeret er ikke en norsk mobil. Si at de kan booke via lenken i e-posten." };
+      else if (t.lenke) res = { ok: true, melding: "Lenken er allerede sendt." };
+      else {
+        const r = await sendSms(env, nr, `Hei! Her er lenken for å booke et uforpliktende møte (30 min) med Preben i Orvelo: ${env.BOOKING_URL || BOOKING_URL_DEFAULT}`);
+        t.lenke = !!r.ok;
+        res = r.ok ? { ok: true, melding: "SMS med bookinglenke er sendt." } : { ok: false, melding: "SMS feilet. Si at Preben sender lenken." };
+      }
+    } else if (navn === "noter_for_preben") {
+      t.notat = args; res = { ok: true };
+    }
+  } finally { await lagreTilstand(env, n, t); }
+  return res;
+}
+
+// Etter en demosamtale: samme e-post til Preben som før («Innringing: …»), med hele samtalen.
+async function demoRapport(env, d, tlf) {
+  const { t } = await demoTilstand(env, d.conversation_id);
+  const meta = d.metadata || {}, nr = normaliserNummer(tlf.external_number || "") || tlf.external_number || "";
+  const navn = agentNavn(env);
+  const logg = (d.transcript || []).filter((x) => x && x.message).map((x) => `[${x.time_in_call_secs ?? ""}s] ${x.role === "user" ? "Kunde" : navn}: ${x.message}`);
+  const no = t.notat || {};
+  const sek = meta.call_duration_secs || 0;
+  await varsle(env, `Innringing: ${t.firma || nr} (interesse: ${no.interesse || "ukjent"})`, {
+    Retning: "Kunden ringte demonummeret (ElevenLabs)", Demo: t.hendelser.join("\n"), Nummer: nr, Firma: t.firma || "",
+    Tidspunkt: new Date((meta.start_time_unix_secs || Date.now() / 1000) * 1000).toISOString(), Varighet: `${Math.floor(sek / 60)} min ${sek % 60} s`,
+    Interesse: no.interesse || "", Bransje: no.bransje || "", "Ønsket tid": no.onsket_tid || "",
+    Sammendrag: no.sammendrag || (d.analysis && d.analysis.transcript_summary) || "Ingen sammendrag.",
+    "Bookinglenke sendt": t.lenke ? "ja" : "nei", Samtale: logg.join("\n") || "(ingen tekst)",
+  });
+  await feilsjekk(env, "orvelo", logg, [], "demonummeret").catch(() => {});
 }
