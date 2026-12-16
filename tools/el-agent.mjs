@@ -3,7 +3,7 @@
 // stemme, språk, hørsel, turtaking og verktøy.
 //
 //   ELEVENLABS_API_KEY=… EL_HEMMELIG=… node tools/el-agent.mjs lag            ny agent (skriver ut agent-id)
-//   ELEVENLABS_API_KEY=… EL_HEMMELIG=… EL_AGENT_ID=… node tools/el-agent.mjs oppdater
+//   ELEVENLABS_API_KEY=… EL_HEMMELIG_ID=<secret_id> EL_AGENT_ID=… node tools/el-agent.mjs oppdater   (secret «orvelo_el_hemmelig»)
 //   ELEVENLABS_API_KEY=… node tools/el-agent.mjs llm                        list språkmodellene som kan velges
 // Valgfritt: EL_STEMME (standard Emma, Bergen), EL_LLM, EL_TTS (standard eleven_turbo_v2_5), RING_URL.
 import { telefonVerktoy } from "../worker/sekretar-worker.js";
@@ -28,7 +28,9 @@ if (handling === "llm") {
   console.log(JSON.stringify(d, null, 1).slice(0, 6000));
   process.exit(0);
 }
-if (!process.env.EL_HEMMELIG) { console.error("Mangler EL_HEMMELIG (samme verdi som på orvelo-ring)"); process.exit(1); }
+// Hemmeligheten ligger helst i ElevenLabs sitt hvelv (Workspace Secrets): EL_HEMMELIG_ID=<secret_id>. Ellers EL_HEMMELIG=<verdi>.
+const HEMMELIG = process.env.EL_HEMMELIG_ID ? { secret_id: process.env.EL_HEMMELIG_ID } : process.env.EL_HEMMELIG;
+if (!HEMMELIG) { console.error("Mangler EL_HEMMELIG_ID (secret_id i ElevenLabs) eller EL_HEMMELIG (samme verdi som på orvelo-ring)"); process.exit(1); }
 
 // Verktøyene: ett webhook-verktøy per sekretærverktøy. Finnes det fra før (samme navn), oppdateres det.
 const finnes = new Map(((await api("/v1/convai/tools").catch(() => ({ tools: [] }))).tools || []).map((t) => [t.tool_config && t.tool_config.name, t.id]));
@@ -36,7 +38,7 @@ const toolIds = [];
 // Kundens verktøy + demoverktøyene (demonummeret, EL_DEMO_NR). legg_igjen_beskjed finnes i begge: kundens versjon brukes.
 const alle = telefonVerktoy(true);
 for (const v of INN_VERKTOY({})) if (!alle.some((a) => a.name === v.name) && v.name !== "legg_paa") alle.push(v);
-for (const tool_config of elVerktoy(alle, RING, process.env.EL_HEMMELIG)) {
+for (const tool_config of elVerktoy(alle, RING, HEMMELIG)) {
   const id = finnes.get(tool_config.name);
   const d = id ? await api(`/v1/convai/tools/${id}`, "PATCH", { tool_config }) : await api("/v1/convai/tools", "POST", { tool_config });
   toolIds.push(d.id || id);
@@ -56,7 +58,7 @@ const conversation_config = {
 };
 const platform_settings = {
   overrides: { conversation_config_override: { agent: { first_message: true, language: true, prompt: { prompt: true } } } },
-  workspace_overrides: { conversation_initiation_client_data_webhook: { url: `${RING}/el/start`, request_headers: { "X-Orvelo-El": process.env.EL_HEMMELIG } } },
+  workspace_overrides: { conversation_initiation_client_data_webhook: { url: `${RING}/el/start`, request_headers: { "X-Orvelo-El": HEMMELIG } } },
 };
 
 if (handling === "oppdater") {
