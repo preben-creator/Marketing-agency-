@@ -1437,6 +1437,20 @@ await test("Hilsenen kan ikke avbrytes: «hallo?» mens Petter hilser kutter ikk
   } finally { ringEnv.HILSEN_VERN = "av"; delete ringEnv.GEMINI_API_KEY; delete ringEnv.OPENAI_API_KEY; delete ringEnv.ELEVENLABS_API_KEY; }
 });
 
+await test("Firmasøk: org.nr. slås opp direkte, sted velger riktig treff", async () => {
+  const { telefonFirmasok } = await import("../worker/sekretar-worker.js");
+  const e = (nr, navn, sted, kommune) => ({ organisasjonsnummer: nr, navn, forretningsadresse: { poststed: sted, kommune } });
+  const hent = async (sti) => sti.startsWith("enheter/") ? (sti === "enheter/990395969" ? e("990395969", "MURMESTER HILLEREN AS", "NESTTUN", "BERGEN") : null)
+    : { _embedded: { enheter: [e("111111111", "SJEKKPUNKT NORGE AS", "SKIEN", "SKIEN"), e("222222222", "SJEKKPUNKT BERGEN AS", "BERGEN", "BERGEN"), e("333333333", "SJEKKPUNKTET AS", "OSLO", "OSLO")] } };
+  const a = await telefonFirmasok("", { orgnr: "990 395 969" }, hent);
+  assert.equal(a.length, 1); assert.equal(a[0].navn, "MURMESTER HILLEREN AS"); assert.equal(a[0].sted, "Nesttun");
+  assert.deepEqual(await telefonFirmasok("", { orgnr: "123456789" }, hent), []);
+  const b = await telefonFirmasok("Sjekkpunkt", { sted: "Bergen" }, hent);
+  assert.equal(b[0].orgnr, "222222222"); assert.ok(b.every((x) => x.kommune === "BERGEN"));
+  const c = await telefonFirmasok("Sjekkpunkt Norge", {}, hent);
+  assert.equal(c[0].orgnr, "111111111");
+});
+
 console.log(`\n${feil ? feil + " feil" : "Alt OK"}`);
 process.exit(feil ? 1 : 0);
 

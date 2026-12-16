@@ -863,23 +863,41 @@ export function firmaLikhet(a, b) {
   const l = n ? (2 * felles) / n : 0;
   return b.startsWith(a) && a.length >= 4 ? Math.max(l, 0.85) : l;
 }
-export function rangerFirmatreff(sagt, enheter, grense = 0.7) {
+export function rangerFirmatreff(sagt, enheter, grense = 0.7, maks = 5) {
   const sett = new Map();
   for (const e of enheter) if (e && e.organisasjonsnummer && !sett.has(e.organisasjonsnummer)) sett.set(e.organisasjonsnummer, e);
   return [...sett.values()].map((e) => ({ e, s: firmaLikhet(sagt, e.navn) })).filter((x) => x.s >= grense)
-    .sort((x, y) => y.s - x.s).slice(0, 5).map((x) => x.e);
+    .sort((x, y) => y.s - x.s).slice(0, maks).map((x) => x.e);
 }
-async function telefonFirmasok(navn) {
+function firmatreff(e) {
+  const a = e.forretningsadresse || e.postadresse || {};
+  return { orgnr: e.organisasjonsnummer, navn: e.navn, sted: String(a.poststed || "").toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()),
+    kommune: String(a.kommune || ""), fag: (e.naeringskode1 || {}).beskrivelse || "" };
+}
+// Søk i Brønnøysund på org.nr., eller på navn. Er stedet oppgitt (poststed eller kommune), kommer treff der først,
+// og navnet kan avvike litt mer (det de sa er ofte feilhørt).
+export async function telefonFirmasok(navn, valg = {}, hent = brregJson) {
+  const orgnr = String(valg.orgnr || "").replace(/\D/g, "");
+  if (orgnr.length === 9) {
+    const e = await hent("enheter/" + orgnr).catch(() => null);
+    return e && e.organisasjonsnummer ? [firmatreff(e)] : [];
+  }
   const q = tekst(navn, 80).replace(/\b(as|asa|ans|da|enk)\b\.?/gi, "").trim();
   if (q.length < 2) return [];
+  const sted = slugSted(valg.sted);
   const varianter = [...new Set([q, q.replace(/\s+/g, ""), q.replace(/\s+/g, "-")])].filter((v) => v.length >= 2);
   try {
-    const svar = await Promise.all(varianter.map((v) => brregJson("enheter?navn=" + encodeURIComponent(v) + "&size=20&konkurs=false&underAvvikling=false").catch(() => ({}))));
+    const svar = await Promise.all(varianter.map((v) => hent("enheter?navn=" + encodeURIComponent(v) + `&size=${sted ? 50 : 20}&konkurs=false&underAvvikling=false`).catch(() => ({}))));
     const enheter = svar.flatMap((d) => (d._embedded || {}).enheter || []);
-    return rangerFirmatreff(q, enheter).map((e) => { const a = e.forretningsadresse || e.postadresse || {};
-      return { orgnr: e.organisasjonsnummer, navn: e.navn, sted: String(a.poststed || "").toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()), fag: (e.naeringskode1 || {}).beskrivelse || "" }; });
+    let treff = rangerFirmatreff(q, enheter, sted ? 0.55 : 0.7, sted ? 50 : 5).map(firmatreff);
+    if (sted) {
+      const her = treff.filter((t) => slugSted(t.sted) === sted || slugSted(t.kommune) === sted || slugSted(t.sted).startsWith(sted));
+      treff = (her.length ? her : treff.filter((_, i) => i < 5));
+    }
+    return treff.slice(0, 5);
   } catch { return []; }
 }
+function slugSted(s) { return String(s || "").toLowerCase().normalize("NFC").replace(/[^a-zæøå]/g, ""); }
 
 // Telefon-demo: lager en prøve-sekretær fra Brønnøysund og nettsiden, akkurat som «Lag din egen demo» på orvelo.no.
 // Samme dagsgrense som nettsiden, og høyst 3 per innringer per døgn.
@@ -3498,7 +3516,7 @@ async function telefonRute(request, env, ctx, url) {
     return json({ feil: "Ugyldig signatur." }, 401);
   let b = {};
   try { b = JSON.parse(raa); } catch {}
-  if (p === "/telefon/firmasok") return json({ treff: await telefonFirmasok(b.navn) }, 200);
+  if (p === "/telefon/firmasok") return json({ treff: await telefonFirmasok(b.navn, { orgnr: b.orgnr, sted: b.sted }) }, 200);
   if (p === "/telefon/varsel") {
     // Samtalesammendrag fra orvelo-ring til Preben (Resend, ellers FormSubmit).
     const f = b.felter && typeof b.felter === "object" ? b.felter : {};

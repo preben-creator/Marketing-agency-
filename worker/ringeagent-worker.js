@@ -470,7 +470,10 @@ export const INN_VERKTOY = (k = {}) => [
     type: "function",
     name: "finn_firma",
     description: "Finn KI-sekretæren Orvelo har laget for firmaet personen ringer fra.",
-    parameters: { type: "object", properties: { navn: { type: "string", description: "Firmanavnet slik personen sa det" } }, required: ["navn"] },
+    parameters: { type: "object", properties: {
+      navn: { type: "string", description: "Firmanavnet slik personen sa det" },
+      sted: { type: "string", description: "Stedet eller kommunen firmaet holder til, hvis de har sagt det" },
+      orgnr: { type: "string", description: "Organisasjonsnummeret (9 siffer), hvis de har sagt det" } } },
   },
   {
     type: "function",
