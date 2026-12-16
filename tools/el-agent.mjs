@@ -8,6 +8,7 @@
 // Valgfritt: EL_STEMME (standard Emma, Bergen), EL_LLM, EL_TTS (standard eleven_turbo_v2_5), RING_URL.
 import { telefonVerktoy } from "../worker/sekretar-worker.js";
 import { elVerktoy, EL_TILLEGG } from "../worker/el-agent.js";
+import { INN_VERKTOY } from "../worker/ringeagent-worker.js";
 
 const KEY = process.env.ELEVENLABS_API_KEY;
 const RING = (process.env.RING_URL || "https://orvelo-ring.preben-m-hilleren.workers.dev").replace(/\/$/, "");
@@ -32,7 +33,10 @@ if (!process.env.EL_HEMMELIG) { console.error("Mangler EL_HEMMELIG (samme verdi 
 // Verktøyene: ett webhook-verktøy per sekretærverktøy. Finnes det fra før (samme navn), oppdateres det.
 const finnes = new Map(((await api("/v1/convai/tools").catch(() => ({ tools: [] }))).tools || []).map((t) => [t.tool_config && t.tool_config.name, t.id]));
 const toolIds = [];
-for (const tool_config of elVerktoy(telefonVerktoy(true), RING, process.env.EL_HEMMELIG)) {
+// Kundens verktøy + demoverktøyene (demonummeret, EL_DEMO_NR). legg_igjen_beskjed finnes i begge: kundens versjon brukes.
+const alle = telefonVerktoy(true);
+for (const v of INN_VERKTOY({})) if (!alle.some((a) => a.name === v.name) && v.name !== "legg_paa") alle.push(v);
+for (const tool_config of elVerktoy(alle, RING, process.env.EL_HEMMELIG)) {
   const id = finnes.get(tool_config.name);
   const d = id ? await api(`/v1/convai/tools/${id}`, "PATCH", { tool_config }) : await api("/v1/convai/tools", "POST", { tool_config });
   toolIds.push(d.id || id);
@@ -40,13 +44,13 @@ for (const tool_config of elVerktoy(telefonVerktoy(true), RING, process.env.EL_H
 }
 
 const conversation_config = {
-  asr: { quality: "high", provider: "elevenlabs", user_input_audio_format: "ulaw_8000" },
-  turn: { turn_timeout: 8 },
+  asr: { quality: "high", provider: "scribe_v3_live", user_input_audio_format: "ulaw_8000" },
+  turn: { turn_timeout: 8, turn_eagerness: "eager" },
   tts: { model_id: process.env.EL_TTS || "eleven_turbo_v2_5", voice_id: process.env.EL_STEMME || EMMA, agent_output_audio_format: "ulaw_8000" },
   agent: {
     language: "no",
     first_message: "God dag! Du snakker med den digitale assistenten. Hva kan jeg hjelpe deg med?",
-    prompt: { prompt: `Du er en hyggelig norsk sekretær på telefon.\n\n${EL_TILLEGG}`, tool_ids: toolIds,
+    prompt: { prompt: `Du er en hyggelig norsk sekretær på telefon.\n\n${EL_TILLEGG}`, tool_ids: toolIds, cascade_timeout_seconds: 2.5,
       ...(process.env.EL_LLM ? { llm: process.env.EL_LLM } : {}), built_in_tools: { end_call: { name: "end_call", description: "", params: { system_tool_type: "end_call" } } } },
   },
 };
