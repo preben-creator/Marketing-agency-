@@ -34,6 +34,8 @@ export const EL_TILLEGG = `# Telefon
 - Når samtalen er ferdig og du har sagt ha det, avslutt samtalen med verktøyet end_call.
 - Verktøyene heter det samme som i instruksjonene over. Feltet «mobil» kan du la stå tomt: da brukes nummeret de ringer fra.
 - Klokkeslett skriver du med «klokken» og sifre, aldri med tallord: «klokken 7», «klokken 11», «klokken 15», «halv 8», «kvart over 10». Skriv aldri «elleve», «sju» eller «kl.» (stemmen uttaler tallordene feil, Preben 16.12: «elevende»).
+- Før et oppslag (ledige tider, adresse, sende forespørsel) sier du kort «Et øyeblikk, jeg sjekker.» så det ikke blir stille.
+- Ber kunden om et klokkeslett som ikke var blant de ledige, si «Jeg sjekker om det går» og send det som forespørsel. Ikke si «den er grei» før du vet at tiden er ledig.
 - Navn: Spør bare om fornavnet («Hva er fornavnet ditt?»). Ikke spør om etternavn og ikke be noen stave, med mindre kunden selv sier etternavnet. Det gjelder også om instruksjonene over ber om fullt navn (Preben 16.12: staving er ubehagelig). Ikke bruk sjekk_navn på et fornavn, si det bare tilbake én gang og gå videre. Navnet står på SMS-en kunden får, så de kan rette det der.`;
 
 async function hvilkenKunde(env, til) {
@@ -43,6 +45,8 @@ async function hvilkenKunde(env, til) {
 function sjekkHeader(request, env) {
   return !!env.EL_HEMMELIG && request.headers.get("X-Orvelo-El") === env.EL_HEMMELIG;
 }
+
+const TREGE_VERKTOY = ["finn_ledige_tider", "sjekk_adresse", "send_timeforesporsel", "finn_firma", "lag_demo"];
 
 // Byggeklosser for agenten (tools/el-agent.mjs bruker dem når agenten lages eller oppdateres).
 export function elPrompt(o) {
@@ -62,6 +66,8 @@ export function elVerktoy(verktoy, base, hemmelig) {
     return {
       type: "webhook", name: v.name, description: String(v.description || v.name).slice(0, 1000),
       response_timeout_secs: 20,
+      // Trege oppslag (6–10 s i samtalen 16.12): be agenten si «Et øyeblikk, jeg sjekker» først, så det ikke blir stille.
+      ...(TREGE_VERKTOY.includes(v.name) ? { pre_tool_speech: "force" } : {}),
       api_schema: {
         url: `${base}/el/verktoy/${v.name}`, method: "POST",
         request_headers: { "X-Orvelo-El": hemmelig },
