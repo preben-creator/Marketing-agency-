@@ -69,9 +69,17 @@ const data = await (await worker.fetch(new Request(`https://sek.example/avtale/d
 sjekk(data.kunde && data.kunde.firma === "BERG RØR AS" && !data.token, "kunden kan åpne avtalen med lenken");
 const s2 = await signert("/telefon/startlenke", { orgnr: "912345678", fra: "+4741232557" });
 sjekk(s2.d.ny === false && s2.d.lenke === s1.d.lenke, "samme firma får samme lenke igjen");
-const sign = await worker.fetch(new Request("https://sek.example/avtale/signer", { method: "POST", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ id, t, valgt: "B", navn: "Kari Berg", rolle: "Daglig leder", firma: "Berg Rør AS", orgnr: "912345678", epost: "post@bergror.no", godtar: true, fullmakt: true }) }), env, { waitUntil() {} });
+const signer = (ekstra) => worker.fetch(new Request("https://sek.example/avtale/signer", { method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ id, t, valgt: "B", navn: "Kari Berg", rolle: "Daglig leder", firma: "Berg Rør AS", orgnr: "912345678", epost: "post@bergror.no", godtar: true, fullmakt: true, ...ekstra }) }), env, { waitUntil: (p) => vent.push(p) });
+const vent = [];
+const skrivefeil = await signer({ epost: "kari@gamil.com" });
+const sf = await skrivefeil.json();
+sjekk(skrivefeil.status === 400 && sf.epostForslag === "kari@gmail.com" && /Mente du kari@gmail\.com/.test(sf.feil), "skrivefeil i e-posten (gamil.com) stoppes med forslag");
+const sign = await signer({});
+await Promise.all(vent);
 sjekk(sign.status === 200 && eposter.some((e) => /Signert: tilbud/.test(e.subject) && /demosamtalen med Eva/.test(e.text || "")), "signering varsler Preben og sier at den kom fra Eva");
+const kopi = eposter.find((e) => e.to && e.to[0] === "post@bergror.no");
+sjekk(kopi && /signerte avtale/.test(kopi.subject) && /orvelo\.no\/avtale\/\?id=/.test(kopi.text) && /Normal/.test(kopi.text) && kopi.reply_to === "orvelo@epost.no", "kunden får kopi med orvelo.no-lenke");
 sjekk(sveve.length === 0 && s1.d.sms === null, "uten sms-ønske eller Sveve: ingen SMS herfra");
 Object.assign(env, { SVEVE_USER: "u", SVEVE_PASSWD: "p", SVEVE_SVAR_KODE: "k" });
 const s3 = await signert("/telefon/startlenke", { orgnr: "912345678", fra: "+4741232557", sms: true });

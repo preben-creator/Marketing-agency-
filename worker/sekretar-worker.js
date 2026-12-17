@@ -1025,6 +1025,15 @@ export function startLenkeNy(env, lenke) {
   return m ? `${env.AVTALE_URL || "https://orvelo.no"}/avtale/?${m[1]}` : lenke;
 }
 
+// Vanlige skrivefeil i e-postdomenet (Preben skrev «gamil.com» 17.12). Gir riktig adresse, eller "".
+const EPOST_FEIL = { "gamil.com": "gmail.com", "gmial.com": "gmail.com", "gmai.com": "gmail.com", "gmail.co": "gmail.com", "gmail.no": "gmail.com",
+  "gmal.com": "gmail.com", "gnail.com": "gmail.com", "hotmial.com": "hotmail.com", "hotmai.com": "hotmail.com", "hotmail.co": "hotmail.com",
+  "outlok.com": "outlook.com", "outllok.com": "outlook.com", "yahooo.com": "yahoo.com", "onlin.no": "online.no", "epost.n": "epost.no" };
+export function epostSkrivefeil(epost) {
+  const [lok, dom] = String(epost || "").toLowerCase().split("@");
+  return dom && EPOST_FEIL[dom] ? `${lok}@${EPOST_FEIL[dom]}` : "";
+}
+
 async function provBrreg(orgnr) {
   let e;
   try { e = await brregJson("enheter/" + orgnr); } catch { e = await brregJson("underenheter/" + orgnr); }
@@ -1121,6 +1130,8 @@ async function avtaleRute(request, env, ctx, url) {
     if (navn.length < 3 || !rolle || !firma) return json({ feil: "Fyll inn navn, rolle og firmanavn." }, 400);
     if (!/^\d{9}$/.test(orgnr)) return json({ feil: "Org.nr. må ha 9 siffer." }, 400);
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(epost)) return json({ feil: "Skriv inn en gyldig e-post." }, 400);
+    const rettet = epostSkrivefeil(epost);
+    if (rettet && !body.epostOk) return json({ feil: `Mente du ${rettet}? Rett e-posten, eller trykk Signer en gang til hvis den er riktig.`, epostForslag: rettet }, 400);
     const alt = rec.pris.alternativer;
     const valgt = alt.length === 1 ? alt[0].kode : tekst(body.valgt, 3);
     if (!alt.some((x) => x.kode === valgt)) return json({ feil: "Velg et prisalternativ." }, 400);
@@ -1145,9 +1156,24 @@ async function avtaleRute(request, env, ctx, url) {
       `Valgt: alternativ ${valgt} (${v.navn}), ${v.mnd} kr/mnd${v.prosent ? ` + ${v.prosent} % av bookinger` : ""}.${rec.pris.oppstart ? ` Oppstart ${rec.pris.oppstart} kr.` : ""}`,
       `E-post: ${epost}`,
       `Signert kopi: ${url.origin}/avtale?id=${id}&t=${rec.token}`,
+      `Kopi sendt til kunden: ${epost}`,
       ...(rec.kilde === "eva-telefon" ? [`Kom fra demosamtalen med Eva${rec.profilId ? ` (sekretær ${rec.profilId}: lagre den på /lag så den ikke går ut)` : ""}. Ring kunden og sett opp linjen.`] : []),
     ]);
-    if (ctx && ctx.waitUntil) ctx.waitUntil(varsel); else await varsel;
+    // Kopi til kunden (Preben 17.12: kunden fikk ingen kopi). Lenken går via orvelo.no.
+    const kopiLenke = `${env.AVTALE_URL || "https://orvelo.no"}/avtale/?id=${id}&t=${rec.token}`;
+    const kopiLinjer = [
+      `Hei ${navn.split(" ")[0]},`, "",
+      `Takk! Avtalen for ${firma} er signert ${new Date(tid).toLocaleDateString("nb-NO", { timeZone: "Europe/Oslo" })}.`,
+      `Pakke: ${v.navn}, ${v.mnd} kr/mnd eks. mva.${rec.kilde === "eva-telefon" ? " De første 14 dagene er prøveperiode." : ""}`,
+      "", `Din signerte kopi med vilkårene: ${kopiLenke}`, "",
+      "Preben ringer deg for å sette opp Eva og gå gjennom alt sammen med deg.", "", "Hilsen Preben Hilleren, Orvelo", "orvelo@epost.no · 412 32 557",
+    ];
+    const kopi = env.RESEND_API_KEY
+      ? sendEpost(env, { til: epost, emne: `Din signerte avtale med Orvelo (${rec.nr})`, tekst: kopiLinjer.join("\n"),
+          html: `<div style="font:15px/1.6 system-ui,sans-serif;max-width:560px">${kopiLinjer.map((l) => l ? esc(l).replace(esc(kopiLenke), `<a href="${esc(kopiLenke)}">${esc(kopiLenke)}</a>`) : "<br>").join("<br>")}</div>`,
+          svarTil: "orvelo@epost.no" }).catch((e) => console.log("kopi til kunden feilet", e && e.message))
+      : Promise.resolve();
+    if (ctx && ctx.waitUntil) { ctx.waitUntil(varsel); ctx.waitUntil(kopi); } else await Promise.all([varsel, kopi]);
     return json(utenHemmelig(rec), 200);
   }
 
