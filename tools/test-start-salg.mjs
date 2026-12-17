@@ -22,7 +22,7 @@ const enhet = (nr, navn, dom, reg) => ({ organisasjonsnummer: String(nr), navn, 
   stiftelsesdato: reg, registreringsdatoEnhetsregisteret: reg });
 const GAMMEL = enhet(931000001, "Gammel Rør AS", "gammelror.no", forLenge);
 const NY = enhet(931000002, "Ny Rør AS", "nyror.no", nylig);
-const brreg = [], eposter = [];
+const brreg = [], eposter = [], sveve = [];
 globalThis.fetch = async (u, o = {}) => {
   const url = String(u);
   if (url.includes("data.brreg.no")) {
@@ -34,6 +34,7 @@ globalThis.fetch = async (u, o = {}) => {
   if (url.includes("avtale/vilkar.html")) return new Response('<section data-versjon="2026-12">Vilkår</section>');
   if (url.includes("cloudflare-dns.com")) return Response.json({ Status: 0, Answer: [{ type: 15, data: "10 mx.x." }] });
   if (/gammelror\.no|nyror\.no/.test(url)) return new Response("<html><body><p>Vi fikser bad.</p></body></html>", { headers: { "content-type": "text/html" } });
+  if (url.includes("sveve.no")) { sveve.push(JSON.parse(o.body)); return Response.json({ response: { msgOkCount: 1, ids: [1] } }); }
   if (url.includes("api.resend.com")) { eposter.push(JSON.parse(o.body)); return Response.json({ id: "re_" + eposter.length }); }
   if (url.includes("api.x.ai")) return Response.json({ choices: [{ message: { content: '{"eposter":[]}' } }], usage: {} });
   return new Response("ikke funnet", { status: 404 });
@@ -71,6 +72,12 @@ sjekk(s2.d.ny === false && s2.d.lenke === s1.d.lenke, "samme firma får samme le
 const sign = await worker.fetch(new Request("https://sek.example/avtale/signer", { method: "POST", headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ id, t, valgt: "B", navn: "Kari Berg", rolle: "Daglig leder", firma: "Berg Rør AS", orgnr: "912345678", epost: "post@bergror.no", godtar: true, fullmakt: true }) }), env, { waitUntil() {} });
 sjekk(sign.status === 200 && eposter.some((e) => /Signert: tilbud/.test(e.subject) && /demosamtalen med Eva/.test(e.text || "")), "signering varsler Preben og sier at den kom fra Eva");
+sjekk(sveve.length === 0 && s1.d.sms === null, "uten sms-ønske eller Sveve: ingen SMS herfra");
+Object.assign(env, { SVEVE_USER: "u", SVEVE_PASSWD: "p", SVEVE_SVAR_KODE: "k" });
+const s3 = await signert("/telefon/startlenke", { orgnr: "912345678", fra: "+4741232557", sms: true });
+sjekk(s3.d.sms && s3.d.sms.ok && s3.d.sms.via === "sveve" && sveve.length === 1 && sveve[0].to === "41232557"
+  && /starte Eva for BERG RØR AS[\s\S]*14 dagene er gratis[\s\S]*\/avtale\?id=/.test(sveve[0].msg) && sveve[0].msg.includes(s1.d.lenke), "startlenken sendes på SMS via Sveve når orvelo-ring ber om det");
+delete env.SVEVE_USER; delete env.SVEVE_PASSWD; delete env.SVEVE_SVAR_KODE;
 const uten = await signert("/telefon/startlenke", { fra: "+4741232557" });
 sjekk(uten.status === 400, "uten firma: avvist");
 

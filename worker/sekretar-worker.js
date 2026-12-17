@@ -966,8 +966,16 @@ export async function telefonStartlenke(env, b, url) {
   if (!firma) return json({ feil: "Vet ikke hvilket firma det gjelder." }, 400);
   const fra = mobilnr(b.fra);
   const nokkel = "startlenke:" + (org.length === 9 ? org : (profilId || firma.toLowerCase().replace(/[^a-z0-9æøå]+/g, "-").slice(0, 60)));
+  // Preben 17.12: SMS fra Twilio med avsender «Orvelo» ble vist som levert, men kom aldri fram. Sveve når fram,
+  // så startlenken sendes herfra når innringeren ber om SMS (b.sms) og Sveve er satt opp.
+  const smsTekst = (l) => `Hei! Her er lenken for å starte Eva for ${firma}. De første 14 dagene er gratis. Velg pakke og signer, så ringer Preben deg og setter opp resten: ${l}`;
+  const sendStartSms = async (l) => {
+    if (!b.sms || !fra || !brukSveve(env)) return null;
+    try { const r = await sveveSms(env, fra, smsTekst(l)); return { ok: r.ok, via: "sveve", feil: r.feil || "" }; }
+    catch (e) { return { ok: false, via: "sveve", feil: String(e && e.message || e) }; }
+  };
   const gml = await env.KUNDER.get(nokkel, "json");
-  if (gml && gml.lenke) return json({ lenke: gml.lenke, firma, ny: false }, 200);
+  if (gml && gml.lenke) return json({ lenke: gml.lenke, firma, ny: false, sms: await sendStartSms(gml.lenke) }, 200);
   const dag = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
   const antall = Number(await env.KUNDER.get("startdag:" + dag)) || 0;
   if (antall >= tallEnv(env.START_PER_DAG, 30)) return json({ feil: "Grensen for startlenker i dag er nådd." }, 429);
@@ -1003,7 +1011,7 @@ export async function telefonStartlenke(env, b, url) {
     `Avtalen: ${lenke}`,
     "Du får en ny e-post når den er signert. Ring gjerne i morgen hvis den ikke er signert.",
   ].filter(Boolean)).catch(() => {});
-  return json({ lenke, firma, ny: true }, 200);
+  return json({ lenke, firma, ny: true, sms: await sendStartSms(lenke) }, 200);
 }
 
 async function provBrreg(orgnr) {
