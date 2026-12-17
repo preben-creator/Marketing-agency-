@@ -176,6 +176,7 @@ export async function elRute(request, env, url, ctx) {
 export const DEMO_TILLEGG = `# ElevenLabs
 - legg_paa heter end_call her: bruk end_call når du har sagt ha det.
 - Når du spiller sekretæren til et firma, bruk bestill_demo og legg_igjen_beskjed (ingenting sendes på ekte). Spør bare om fornavn.
+- Avslutt aldri samtalen rett etter rollespillet. Når den som ringer sier at det var alt, går du ut av rollen som beskrevet i «Etter demoen», spør hva de syntes og tilbyr startlenken før du sier ha det.
 - Når de liker det de hører, vil prøve eller spør hvordan de kommer i gang: tilby å sende lenken der de starter selv (send_startlenke). Si kort at det er en ferdig utfylt avtale der de velger pakke og signerer, at de første 14 dagene er gratis, og at Preben ringer dem etterpå og setter opp resten. Vil de heller snakke med Preben først, bruk send_bookinglenke. Ikke mas: tilby det én gang.
 - Firmanavnet: Når de sier hva firmaet heter, bruk finn_firma med en gang (ikke si navnet tilbake og spør «stemmer det?» først). Be aldri om å stave firmanavnet. Finner du det ikke, spør heller «Hvor holder dere til?» eller om organisasjonsnummeret, og søk igjen med finn_firma med sted eller orgnr (navnet kan stå med).`;
 
