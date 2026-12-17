@@ -310,7 +310,7 @@ $("sBransje").onchange=async()=>{try{await api({handling:"salg-innstilling",bran
 $("sPause").onclick=async()=>{try{await api({handling:"salg-innstilling",pause:!(SC&&SC.pause)});salgHent();}catch(e){sFeil("msgS2",e);}};
 $("sFinn").onclick=async()=>{const b=$("sFinn");b.disabled=true;$("msgS2").textContent="Søker og skriver (opptil ett minutt) …";
   try{const d=await api({handling:"salg-kjor",antall:2});$("msgS2").innerHTML='<span class="ok">'+esc(JSON.stringify(d.resultat))+'</span>';setTimeout(salgHent,800);}catch(e){sFeil("msgS2",e);}finally{b.disabled=false;}};
-$("sSend").onclick=async()=>{if(!confirm("Sende e-postene som er klare og forfalt nå (maks 10)?"))return;const b=$("sSend");b.disabled=true;
+$("sSend").onclick=async()=>{if(!confirm("Sende e-postene som er klare og forfalt nå (maks 25)?"))return;const b=$("sSend");b.disabled=true;
   try{const d=await api({handling:"salg-kjor",send:true});$("msgS2").innerHTML='<span class="ok">'+esc(JSON.stringify(d.resultat))+'</span>';setTimeout(salgHent,800);}catch(e){sFeil("msgS2",e);}finally{b.disabled=false;}};
 $("sRes").addEventListener("click",async e=>{const b=e.target.closest(".sVis");if(!b)return;
   try{const {firma:f}=await api({handling:"salg-firma",orgnr:b.dataset.o});

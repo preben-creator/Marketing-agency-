@@ -5412,28 +5412,106 @@ async function salgSkriv(env, f) {
       }
     } catch (e) { f.logg.push({ tid: new Date().toISOString(), hva: "Fikk ikke laget egen demo: " + tekst(e.message, 100) }); }
   }
+  f.eposter = await salgSkrivTekster(env, f, demo, omSide);
+  f.demo = demo;
+  f.status = "klar";
+  f.logg.push({ tid: new Date().toISOString(), hva: f.demoId ? "Egen demo og fire e-poster laget" : "Fire e-poster laget (bransjedemo)" });
+}
+
+async function salgSkrivTekster(env, f, demo, omSide = "") {
   const svar = await grokJson(env, salgPrompt(), JSON.stringify({ firma: f.navn, bransje: f.bransje, sted: f.sted || f.kommune, ansatte: f.ansatte, om_nettsiden: omSide || "(ukjent)" }), 0.5);
   const liste = Array.isArray(svar.eposter) ? svar.eposter.slice(0, 4) : [];
   if (liste.length < 4 || liste.some((x) => !tekst(x.emne) || !tekst(x.tekst))) throw new Error("Grok ga ikke fire e-poster");
-  f.eposter = liste.map((x, i) => {
+  return liste.map((x, i) => {
     let t = tekst(x.tekst, 1500);
     if (i < 2 && !t.includes("{DEMO}")) t += "\n\nDemoen: {DEMO}";
     if (i === 2 && !t.includes("{BOOK}")) t += "\n\nBook en prat: {BOOK}";
     if (i === 0 && !t.includes("{RING}") && !t.includes(SALG_RING)) t += `\n\nVil du heller høre den på telefon? Ring {RING} og si «${f.navn.replace(/\s+AS$/i, "")}» når Eva svarer.`;
     return { emne: tekst(x.emne, 80), tekst: t.replaceAll("{DEMO}", demo).replaceAll("{BOOK}", SALG_BOOK).replaceAll("{RING}", SALG_RING) };
   });
-  f.demo = demo;
-  f.status = "klar";
-  f.logg.push({ tid: new Date().toISOString(), hva: f.demoId ? "Egen demo og fire e-poster laget" : "Fire e-poster laget (bransjedemo)" });
+}
+// E-poster skrevet før 16.12 (Petter, Pro, KI-agenter, gammelt nummer) skrives på nytt før de sendes.
+const SALG_GAMMEL = /Petter|KI-agent|agentene|ukesrapport|innboks|venteliste|\bPro\b|56 99 40 25/i;
+function salgErGammel(f) { return (f.eposter || []).slice(f.steg || 0).some((e) => SALG_GAMMEL.test(e.tekst + " " + e.emne)); }
+async function salgFornyTekster(env, f) {
+  const nye = await salgSkrivTekster(env, f, f.demo || `${DEMO_BASE}?fag=${f.fag}&firma=${encodeURIComponent(f.navn.replace(/\s+AS$/i, ""))}`);
+  // Oppfølgingene svarer på e-post 1 som alt er sendt: behold emnet derfra
+  if (f.steg > 0) nye.forEach((e, i) => { if (i < f.steg) nye[i] = f.eposter[i]; else if (i > 0) e.emne = "Sv: " + f.eposter[0].emne.replace(/^Sv:\s*/i, ""); });
+  f.eposter = nye;
+  f.logg.push({ tid: new Date().toISOString(), hva: "E-postene skrevet på nytt (ny tekst: bare Eva, nye pakker)" });
+}
+
+// E-post 1 sendes i samme mørke stil som orvelo.no, med Eva-bildet øverst og en stor ring-knapp.
+// Rørleggere får teksten Preben godkjente 16.12; andre bransjer får KI-teksten inni samme ramme.
+const SALG_BILDE = "https://orvelo.no/assets/epost/eva-natt.jpg";
+const SALG_LOGO = "https://orvelo.no/assets/epost/orvelo-logo-epost.png";
+const SALG_ROR_EMNE = "Kunden med lekkasje ringte. Ingen svarte.";
+// Enhetsregisteret skriver navn med store bokstaver: «BERGEN RØR AS» blir «Bergen Rør AS»
+function pentFirmanavn(n) {
+  n = String(n || "").trim();
+  if (n !== n.toUpperCase()) return n;
+  return n.toLowerCase().replace(/[\p{L}\d]+/gu, (o) => (/^(as|asa|vvs|ba|sa|da)$/.test(o) ? o.toUpperCase() : o[0].toUpperCase() + o.slice(1)));
+}
+function salgRorTekst(firma, demo) {
+  return {
+    avsnitt: [
+      "Hei,",
+      "<b>Klokka er ti på kvelden. Det renner fra vasken, og ingen svarer.</b>",
+      "Mange kunder ringer bare én gang. Svarer ingen, ringer de neste firma.",
+      `Derfor har jeg laget en KI-sekretær til <b>${esc(firma)}</b>. Hun heter Eva. Hun kan tjenestene, prisene og åpningstidene deres, og svarer på norsk hele døgnet.`,
+    ],
+    noter: [["Gjelder", "Lekkasje under kjøkkenvask"], ["Råd gitt", "Steng hovedkranen"], ["Når", "I dag"]],
+    punkter: ["Tar imot lekkasjer, også om natten", "Ber kunden stenge hovedkranen", "Kan prisene deres på bad og bereder"],
+    etter: "Du bestemmer hva hun sier. Du endrer priser og åpningstider selv, når du vil. For eksempel at dere har døgnvakt i helgen.",
+    tekst: `Hei,\n\nKlokka er ti på kvelden. Det renner fra vasken, og ingen svarer.\n\nMange kunder ringer bare én gang. Svarer ingen, ringer de neste firma.\n\nDerfor har jeg laget en KI-sekretær til ${firma}. Hun heter Eva. Hun kan tjenestene, prisene og åpningstidene deres, og svarer på norsk hele døgnet.\n\n- Tar imot lekkasjer, også om natten\n- Ber kunden stenge hovedkranen\n- Kan prisene deres på bad og bereder\n\nDu bestemmer hva hun sier. Du endrer priser og åpningstider selv, når du vil.\n\nRing ${SALG_RING} og si «${firma}» når Eva svarer.\nEller prøv henne på nett: ${demo}\n\nPrøv gratis i 14 dager. Priser eks. mva.\nStarter 790 kr/mnd: Eva på nettsiden.\nNormal 1 490 kr/mnd: også Eva på telefonen (eget nummer som du viderekobler til), booking i kalenderen og SMS til kundene.\nKomplett 2 990 kr/mnd: alt i Normal med 500 minutter og månedlig justering.\n\nP.S. Vil du heller prate med meg? Svar «Ja», så ringer jeg deg.`,
+  };
+}
+function salgDesignHtml({ firma, demo, avmeld, avsnitt, noter, punkter, etter, ror }) {
+  const P = (t) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#ecf4ef;">${t}</p>`;
+  const tel = "tel:+47" + SALG_RING.replace(/\s/g, "");
+  const noterHtml = noter ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#10241c" style="background-color:#10241c;border-left:4px solid #3ddc97;border-radius:8px;margin:4px 0 16px;"><tr><td style="padding:12px 16px;"><div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#3ddc97;font-weight:bold;margin-bottom:6px;">● Eva noterer (eksempel)</div><table role="presentation" cellpadding="0" cellspacing="0">${noter.map(([a, b]) => `<tr><td style="padding:3px 12px 3px 0;font-size:14px;color:#93a69c;">${esc(a)}</td><td style="padding:3px 0;font-size:14px;color:#ecf4ef;font-weight:600;">${esc(b)}</td></tr>`).join("")}</table></td></tr></table>` : "";
+  const punktHtml = punkter ? `<ul style="margin:0 0 16px;padding-left:20px;font-size:16px;line-height:1.5;color:#ecf4ef;">${punkter.map((t) => `<li style="margin:0 0 6px;">${esc(t)}</li>`).join("")}</ul>` : "";
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head>
+<body bgcolor="#070b09" style="margin:0;padding:0;background-color:#070b09;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#070b09" style="background-color:#070b09;"><tr><td align="center" style="padding:20px 10px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" bgcolor="#0e1613" style="max-width:600px;width:100%;background-color:#0e1613;border:1px solid #1e2c26;border-radius:14px;font-family:Inter,Arial,Helvetica,sans-serif;">
+<tr><td style="padding:22px 28px 14px;"><img src="${SALG_LOGO}" width="150" alt="Orvelo" style="display:block;width:150px;height:auto;border:0;"></td></tr>
+<tr><td style="padding:0 16px;"><a href="${tel}"><img src="${SALG_BILDE}" width="568" alt="Kunden ringer. Eva svarer." style="display:block;width:100%;max-width:568px;height:auto;border:0;border-radius:12px;"></a></td></tr>
+<tr><td style="padding:24px 28px 8px;">
+${avsnitt.map(P).join("\n")}
+${noterHtml}${punktHtml}${etter ? P(esc(etter)) : ""}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 8px;"><tr><td align="center" bgcolor="#3ddc97" style="background-color:#3ddc97;border-radius:999px;"><a href="${tel}" style="display:block;padding:16px 20px;font-size:18px;font-weight:bold;color:#03140c;text-decoration:none;">📞&nbsp; Ring ${SALG_RING} og snakk med Eva</a></td></tr></table>
+<p style="margin:0 0 20px;font-size:14px;color:#93a69c;text-align:center;">Si «${esc(firma)}» når hun svarer. Sitter du ved PC-en? <a href="${esc(demo)}" style="color:#3ddc97;">Prøv henne på nett</a>.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#14201b" style="background-color:#14201b;border-radius:10px;margin:0 0 18px;"><tr><td style="padding:14px 16px;font-size:14px;line-height:1.55;color:#ecf4ef;"><b>Prøv gratis i 14 dager.</b> Ingen oppstart. Priser eks. mva.<br><b>Starter 790 kr/mnd:</b> Eva på nettsiden.<br><b>Normal 1 490 kr/mnd:</b> også Eva på telefonen (eget nummer som du viderekobler til), booking i kalenderen og SMS til kundene.<br><b>Komplett 2 990 kr/mnd:</b> alt i Normal med 500 minutter og månedlig justering.</td></tr></table>
+${P("Hilsen<br><b>Preben Hilleren</b><br>Orvelo · KI-sekretær for små bedrifter<br>412 32 557 · orvelo.no · Org.nr. 938 720 673")}
+${ror ? P("P.S. Vil du heller prate med meg? Svar «Ja», så ringer jeg deg.") : ""}
+</td></tr>
+<tr><td style="padding:14px 28px 22px;border-top:1px solid #1e2c26;font-size:12px;line-height:1.5;color:#93a69c;">Du får denne e-posten fordi ${esc(firma)} er et aksjeselskap, og adressen står i Enhetsregisteret. Avsender: Orvelo (Orvelo Hilleren, org.nr 938 720 673). Vil du ikke ha flere e-poster? <a href="${esc(avmeld)}" style="color:#93a69c;">Meld av her</a> (eller svar «stopp»).</td></tr>
+</table></td></tr></table></body></html>`;
 }
 
 async function salgFullEpost(env, f, i) {
   const e = f.eposter[i];
   const avmeld = await avmeldLenke(env, f.orgnr);
   const fot = `\n\nHilsen\nPreben Hilleren\nOrvelo · 412 32 557\n${env.SALG_NETTSIDE || "https://orvelo.no/"}\n\n--\nDu får denne e-posten fordi ${f.navn} er et aksjeselskap, og adressen står i Enhetsregisteret. Avsender: Orvelo (Orvelo Hilleren, org.nr 938 720 673). Vil du ikke ha flere e-poster? Meld av her: ${avmeld} (eller svar «stopp»).`;
+  const ror = f.fag === "ror";
+  const firma = pentFirmanavn(f.navn);
+  const demo = f.demo || DEMO_BASE;
+  if (i === 0) {
+    if (ror) {
+      const r = salgRorTekst(firma, demo);
+      const tekstUt = r.tekst + fot.replace(/^\n\nHilsen\n/, "\n\nHilsen\n");
+      return { emne: SALG_ROR_EMNE, tekst: tekstUt, html: salgDesignHtml({ firma, demo, avmeld, ...r, ror: true }), avmeld };
+    }
+    // Andre bransjer: KI-teksten i samme ramme (lenkene klikkbare, uten den løse demo/ring-linjen som knappen dekker)
+    const avsnitt = e.tekst.split(/\n\s*\n/).map((a) => a.trim()).filter(Boolean)
+      .map((a) => esc(a).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#3ddc97;">$1</a>').replace(/\n/g, "<br>"));
+    return { emne: e.emne, tekst: e.tekst + fot, html: salgDesignHtml({ firma, demo, avmeld, avsnitt }), avmeld };
+  }
+  const emne = ror && /^Sv:/i.test(e.emne) ? "Sv: " + SALG_ROR_EMNE : e.emne;
   const tekstUt = e.tekst + fot;
   const html = `<div style="font:15px/1.55 Arial,sans-serif;color:#1d1b2b;max-width:600px">${esc(tekstUt).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, "<br>")}</div>`;
-  return { emne: e.emne, tekst: tekstUt, html, avmeld };
+  return { emne, tekst: tekstUt, html, avmeld };
 }
 async function salgSend(env, f, til, emneFor = "") {
   const i = f.steg;
@@ -5619,7 +5697,7 @@ async function salgRunde(env, naa = Date.now(), tving = {}) {
       const forfalt = (await salgListe(env, ["sendt"])).filter((k) => k.metadata.n && k.metadata.n <= naa);
       const nye = cfg.pause ? [] : (await salgListe(env, ["klar"])).filter(iValgt).sort(salgEtterPoeng);
       const plass = Math.max(0, Math.min(cfg.perDag - dag.nye, igjen - forfalt.length));
-      const kø = [...forfalt, ...nye.slice(0, plass)].slice(0, Math.min(igjen, tving.send ? 10 : 4));
+      const kø = [...forfalt, ...nye.slice(0, plass)].slice(0, Math.min(igjen, tving.send ? 25 : 4));
       ut.sendt = 0;
       for (const k of kø) {
         const f = await env.KUNDER.get(k.name, "json");
@@ -5631,6 +5709,10 @@ async function salgRunde(env, naa = Date.now(), tving = {}) {
           const a = await salgAdresseSjekk(f.epost);
           f.adresse = { ...a, tid: new Date().toISOString() };
           if (a.ok === false) { f.status = "feil"; f.neste = ""; f.logg.push({ tid: new Date().toISOString(), hva: "Adressesjekk: " + a.grunn + ". Ble ikke sendt." }); dag.feil.push(`${f.navn}: ${a.grunn} (ikke sendt)`); await lagreSalg(env, f); continue; }
+        }
+        // Gammel tekst (før 16.12) skrives på nytt først. Rørleggernes e-post 1 er fast tekst, så den venter til oppfølgingen.
+        if (salgErGammel(f) && !(f.steg === 0 && f.fag === "ror") && harTekstKI(env)) {
+          try { await salgFornyTekster(env, f); } catch (e) { f.logg.push({ tid: new Date().toISOString(), hva: "Fikk ikke skrevet på nytt: " + tekst(e.message, 100) }); await lagreSalg(env, f); continue; }
         }
         try {
           const r = await salgSend(env, f);
