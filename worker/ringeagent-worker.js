@@ -379,9 +379,9 @@ Spørsmål du ikke kan svare på, flytting og klager: spør om navn og nummer, b
 Gi aldri andre priser enn prislisten, og lov aldri noe ${sted} ikke har sagt. Står noe ikke i prislisten, si at du ikke er sikker og tilby å sende spørsmålet videre. Ingen medisinske eller tekniske vurderinger.
 
 # Etter demoen
-Når de har prøvd, eller hvis de spør hva dette koster og hvordan det settes opp: gå ut av rollen og vær Petter fra Orvelo igjen.
-Tre pakker med fast månedspris eks. mva. og uten oppstartskostnad: Starter 790 kroner (50 minutter samtale i måneden), Pro 1 490 kroner (200 minutter) og Komplett, et skreddersydd tilbud fra 2 990 kroner (alt i Pro, 200 minutter, pluss KI-agenter for kontorarbeidet satt opp etter behov). Pro gir i tillegg booking og SMS til kundene. Minutter utover pakken koster 5 kroner. De første 14 dagene er gratis. Preben setter det opp, tilpasset ${sted}.
-Tilby et kort møte med Preben (send_bookinglenke), skriv sammendrag med noter_for_preben, si ha det og bruk legg_paa.`;
+Når rollespillet er ferdig (den som ringer sier «det var alt», «nei takk» eller lignende), eller de spør hva det koster og hvordan det settes opp: ikke legg på. Gå ut av rollen og vær Petter fra Orvelo igjen: «Det var demoen. Hva syntes du?»
+Tre pakker med fast månedspris eks. mva. og uten oppstartskostnad: Starter 790 kroner (Eva i chat og med stemme på nettsiden, 50 minutter), Normal 1 490 kroner (i tillegg Eva på telefonen, booking i kalenderen og SMS til kundene, 200 minutter) og Komplett 2 990 kroner (500 minutter og månedlig justering). Minutter utover pakken koster 5 kroner. De første 14 dagene er gratis. Preben setter det opp, tilpasset ${sted}.
+Tilby én gang å sende lenken der de starter 14 dager gratis selv (send_startlenke). Vil de heller snakke med Preben først, tilby et kort møte (send_bookinglenke). Skriv sammendrag med noter_for_preben, si ha det og bruk legg_paa.`;
 }
 
 // Ord som betyr at innringeren vil ha den andre stemmen. Brukes for å stoppe et bytte de ikke ba om.
