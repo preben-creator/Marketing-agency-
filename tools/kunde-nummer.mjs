@@ -11,6 +11,8 @@
 // Valgfritt: EL_AGENT_ID (standard telefonagenten), TWILIO_BUNDLE (norsk regulatorisk pakke), TWILIO_ADRESSE (AddressSid).
 // Skriptet rører ikke KV: sett nummeret på kunden i /lag etterpå, ellers sier Eva «teknisk problem» på nummeret.
 
+import { appendFileSync } from "node:fs";
+
 const SID = process.env.TWILIO_ACCOUNT_SID, TOKEN = process.env.TWILIO_AUTH_TOKEN, EL = process.env.ELEVENLABS_API_KEY;
 const AGENT = process.env.EL_AGENT_ID || "agent_3301m9z1jwtjfk7af240rzt5x0ed";
 const BUNDLE = process.env.TWILIO_BUNDLE || "BUdd655327795f512f9af1153e2135a896"; // godkjent 27.11.2026
@@ -43,6 +45,10 @@ async function el(sti, metode = "GET", body) {
   return t ? JSON.parse(t) : {};
 }
 
+function oppsummer(md) {
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+}
+
 async function koble(nummer, kunde) {
   const finnes = (await el("/v1/convai/phone-numbers")).find((p) => p.phone_number === nummer);
   const id = finnes ? finnes.phone_number_id
@@ -59,15 +65,28 @@ async function koble(nummer, kunde) {
 async function main() {
   if (!EL) throw new Error("Mangler ELEVENLABS_API_KEY.");
   if (handling === "liste") {
-    for (const p of await el("/v1/convai/phone-numbers")) console.log(p.phone_number, p.label || "", (p.assigned_agent && p.assigned_agent.agent_name) || "(ingen agent)");
+    const linjer = (await el("/v1/convai/phone-numbers")).map((p) => `${p.phone_number} ${p.label || ""} → ${(p.assigned_agent && p.assigned_agent.agent_name) || "(ingen agent)"}`);
+    linjer.forEach((l) => console.log(l));
+    oppsummer(`## Numre koblet i ElevenLabs\n\n${linjer.map((l) => "- " + l).join("\n")}\n`);
     return;
   }
   if (!SID || !TOKEN) throw new Error("Mangler TWILIO_ACCOUNT_SID eller TWILIO_AUTH_TOKEN.");
   if (handling === "finn" || handling === "kjop") {
-    const d = await twilio("AvailablePhoneNumbers/NO/Local.json?VoiceEnabled=true&PageSize=5");
-    const ledige = (d.available_phone_numbers || []).map((n) => n.phone_number);
-    if (!ledige.length) throw new Error("Twilio har ingen ledige norske lokalnumre akkurat nå. Bestill via «Can't find a number?» i Twilio, og kjør «koble» når det er levert.");
-    if (handling === "finn") { console.log("Ledige:", ledige.join(", ")); return; }
+    // Twilio har ofte ingen norske numre på lager (404 på typen). Prøv lokal, nasjonal og mobil.
+    let ledige = [];
+    for (const type of ["Local", "National", "Mobile"]) {
+      try {
+        const d = await twilio(`AvailablePhoneNumbers/NO/${type}.json?VoiceEnabled=true&PageSize=5`);
+        ledige = (d.available_phone_numbers || []).map((n) => n.phone_number);
+      } catch (e) { if (!/: 404 /.test(e.message)) throw e; }
+      if (ledige.length) break;
+    }
+    if (!ledige.length) {
+      const tekst = "Twilio har ingen ledige norske numre å kjøpe direkte nå (Twilio-nøklene virker). Bestill nummeret i Twilio Console → Phone Numbers → Buy a number → «Can't find a number?» (Norge, Local, samme bundle som demonummeret). Når det er levert: kjør workflowen igjen med handling «koble», nummeret og kunde-id.";
+      oppsummer(`## Nytt kundenummer\n\n${tekst}\n`);
+      throw new Error(tekst);
+    }
+    if (handling === "finn") { console.log("Ledige:", ledige.join(", ")); oppsummer(`## Ledige norske numre\n\n${ledige.join("\n\n")}\n`); return; }
     const kunde = rensKunde(arg("kunde"));
     if (!kunde) throw new Error("Skriv kunde-id med --kunde (små bokstaver, tall og bindestrek).");
     const adresse = process.env.TWILIO_ADRESSE || ((await twilio("Addresses.json")).addresses || [])[0]?.sid;
