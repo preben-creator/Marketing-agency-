@@ -971,7 +971,7 @@ export async function telefonStartlenke(env, b, url) {
   const smsTekst = (l) => `Hei! Her er lenken for å starte Eva for ${firma}. De første 14 dagene er gratis. Velg pakke og signer, så ringer Preben deg og setter opp resten: ${l}`;
   const sendStartSms = async (l) => {
     if (!b.sms || !fra || !brukSveve(env)) return null;
-    try { const r = await sveveSms(env, fra, smsTekst(l)); return { ok: r.ok, via: "sveve", feil: r.feil || "" }; }
+    try { const r = await sveveSms(env, fra, smsTekst(l), null, env.SVEVE_AVSENDER || "Orvelo"); return { ok: r.ok, via: "sveve", feil: r.feil || "" }; }
     catch (e) { return { ok: false, via: "sveve", feil: String(e && e.message || e) }; }
   };
   const gml = await env.KUNDER.get(nokkel, "json");
@@ -1001,7 +1001,8 @@ export async function telefonStartlenke(env, b, url) {
   const base = firma.toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "o").replace(/å/g, "a").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "kunde";
   const id = `${nr}-${base}`, token = tilfeldig(12), opprettet = new Date().toISOString();
   const rec = { id, nr, token, opprettet, ...a, vilkar, vilkarVersjon: versjon, signatur: null, kilde: "eva-telefon", profilId: profil ? profilId : "", innringer: fra };
-  const lenke = `${env.AVTALE_URL || url.origin}/avtale?id=${id}&t=${token}`;
+  // Kortere og mer gjenkjennelig lenke i SMS-en: orvelo.no/avtale/ (GitHub Pages) sender videre til workeren.
+  const lenke = `${env.AVTALE_URL || "https://orvelo.no"}/avtale/?id=${id}&t=${token}`;
   await env.KUNDER.put("avtale:" + id, JSON.stringify(rec), { metadata: { nr, firma, opprettet, lenke, signert: null, kilde: "eva-telefon" } });
   await env.KUNDER.put(nokkel, JSON.stringify({ id, lenke }), { expirationTtl: 14 * 86400 });
   await varsle(env, `Startlenke sendt: ${firma}`, [
@@ -1893,9 +1894,11 @@ async function smsSvarRute(request, env, ctx, url) {
 // reply=true, og svaret kommer hit: POST /sveve/svar?k=<SVEVE_SVAR_KODE> med number, msg og id (satt under API → Innstillinger).
 const brukSveve = (env) => !!(env.SVEVE_USER && env.SVEVE_PASSWD && env.SVEVE_SVAR_KODE);
 const sveveMobil = (v) => { const d = String(v || "").replace(/\D/g, ""); return mobilnr(d.length === 10 && d.startsWith("47") ? "+" + d : d); };
-async function sveveSms(env, til, body, replyId) {
+// avsender: navn (maks 11 tegn, ikke æøå) for meldinger det ikke skal svares på. Uten avsender kan kunden svare (14-sifret nummer).
+async function sveveSms(env, til, body, replyId, avsender) {
+  const fra = avsender ? { from: String(avsender).replace(/[^A-Za-z0-9 ]/g, "").slice(0, 11) || "Orvelo", reply: false } : { reply: true, ...(replyId ? { reply_id: Number(replyId) } : {}) };
   const r = await fetch("https://sveve.no/SMS/SendMessage", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8" },
-    body: JSON.stringify({ user: env.SVEVE_USER, passwd: env.SVEVE_PASSWD, to: til.replace(/^\+47/, ""), msg: body, reply: true, ...(replyId ? { reply_id: Number(replyId) } : {}), f: "json" }) });
+    body: JSON.stringify({ user: env.SVEVE_USER, passwd: env.SVEVE_PASSWD, to: til.replace(/^\+47/, ""), msg: body, ...fra, f: "json" }) });
   let d = {}; try { d = await r.json(); } catch {}
   const svar = d.response || {};
   const ok = r.ok && svar.msgOkCount > 0;
@@ -3614,7 +3617,7 @@ async function telefonRute(request, env, ctx, url) {
     const til = mobilnr(b.fra), lenke = String(b.lenke || "");
     if (!til || !/^https:\/\/[^\s]{5,300}$/.test(lenke)) return json({ feil: "Mangler mobil eller lenke." }, 400);
     if (!brukSveve(env)) return json({ sms: null }, 200);
-    try { const r = await sveveSms(env, til, `Hei! Her er lenken for å booke et uforpliktende møte (30 min) med Preben i Orvelo: ${lenke}`); return json({ sms: { ok: r.ok, via: "sveve", feil: r.feil || "" } }, 200); }
+    try { const r = await sveveSms(env, til, `Hei! Her er lenken for å booke et uforpliktende møte (30 min) med Preben i Orvelo: ${lenke}`, null, env.SVEVE_AVSENDER || "Orvelo"); return json({ sms: { ok: r.ok, via: "sveve", feil: r.feil || "" } }, 200); }
     catch (e) { return json({ sms: { ok: false, via: "sveve", feil: String(e && e.message || e) } }, 200); }
   }
   const id = rensId(b.kunde);
