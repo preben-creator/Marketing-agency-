@@ -251,8 +251,10 @@ export async function demoVerktoy(env, navn, args, sid, fra) {
       else if (!t.firma) res = { ok: false, melding: "Finn firmaet deres først (finn_firma), så avtalen blir fylt ut riktig." };
       else {
         try {
-          const d = await tilSekretar(env, "/telefon/startlenke", { orgnr: t.orgnr, profilId: t.profilId, firma: t.firma, navn: args.navn, fra: nr });
-          const r = await sendSms(env, nr, `Hei! Her er lenken for å starte Eva for ${d.firma}. De første 14 dagene er gratis. Velg pakke og signer, så ringer Preben deg og setter opp resten: ${d.lenke}`);
+          // SMS-en sendes helst av orvelo-sekretar via Sveve (Twilio-SMS kom ikke fram 17.12); Twilio bare som reserve.
+          const d = await tilSekretar(env, "/telefon/startlenke", { orgnr: t.orgnr, profilId: t.profilId, firma: t.firma, navn: args.navn, fra: nr, sms: true });
+          const r = d.sms && d.sms.ok ? d.sms
+            : await sendSms(env, nr, `Hei! Her er lenken for å starte Eva for ${d.firma}. De første 14 dagene er gratis. Velg pakke og signer, så ringer Preben deg og setter opp resten: ${d.lenke}`);
           t.start = !!r.ok;
           t.hendelser.push(r.ok ? `Startlenke sendt på SMS: ${d.lenke}` : "Startlenken kunne ikke sendes på SMS");
           res = r.ok ? { ok: true, melding: "SMS med lenken er sendt. Si at de velger pakke og signerer der, at de første 14 dagene er gratis, og at Preben ringer dem for å sette opp resten." }
