@@ -56,7 +56,7 @@ const usignert = await worker.fetch(new Request("https://sek.example/telefon/sta
 sjekk(usignert.status === 401, "startlenke krever signatur fra orvelo-ring");
 await KV.put("kunde:berg-ror-ab12", JSON.stringify({ id: "berg-ror-ab12", navn: "Berg Rør AS", orgnr: "912345678" }));
 const s1 = await signert("/telefon/startlenke", { profilId: "berg-ror-ab12", navn: "Kari", fra: "+4741232557" });
-sjekk(s1.status === 200 && s1.d.ny === true && /\/avtale\?id=\d{4}-\d{3}-berg-ror-as&t=\w+$/.test(s1.d.lenke), `lenke laget (${s1.d.lenke || s1.d.feil})`);
+sjekk(s1.status === 200 && s1.d.ny === true && /^https:\/\/orvelo\.no\/avtale\/\?id=\d{4}-\d{3}-berg-ror-as&t=\w+$/.test(s1.d.lenke), `lenke laget (${s1.d.lenke || s1.d.feil})`);
 const id = new URL(s1.d.lenke).searchParams.get("id"), t = new URL(s1.d.lenke).searchParams.get("t");
 const rec = await KV.get("avtale:" + id, "json");
 sjekk(rec.kunde.firma === "BERG RØR AS" && rec.kunde.orgnr === "912 345 678" && /Nygårdsgaten 5, 5015 Bergen/.test(rec.kunde.adresse), "firma, org.nr og adresse fra Brønnøysund (org.nr hentet fra sekretæren)");
@@ -76,9 +76,10 @@ sjekk(sveve.length === 0 && s1.d.sms === null, "uten sms-ønske eller Sveve: ing
 Object.assign(env, { SVEVE_USER: "u", SVEVE_PASSWD: "p", SVEVE_SVAR_KODE: "k" });
 const s3 = await signert("/telefon/startlenke", { orgnr: "912345678", fra: "+4741232557", sms: true });
 sjekk(s3.d.sms && s3.d.sms.ok && s3.d.sms.via === "sveve" && sveve.length === 1 && sveve[0].to === "41232557"
-  && /starte Eva for BERG RØR AS[\s\S]*14 dagene er gratis[\s\S]*\/avtale\?id=/.test(sveve[0].msg) && sveve[0].msg.includes(s1.d.lenke), "startlenken sendes på SMS via Sveve når orvelo-ring ber om det");
+  && /starte Eva for BERG RØR AS[\s\S]*14 dagene er gratis[\s\S]*orvelo\.no\/avtale\/\?id=/.test(sveve[0].msg) && sveve[0].msg.includes(s1.d.lenke)
+  && sveve[0].from === "Orvelo" && sveve[0].reply === false, "startlenken sendes på SMS via Sveve når orvelo-ring ber om det");
 const bk = await signert("/telefon/bookingsms", { fra: "+4741232557", lenke: "https://calendar.app.google/abc" });
-sjekk(bk.d.sms && bk.d.sms.ok && sveve.length === 2 && sveve[1].to === "41232557" && /booke et uforpliktende møte[\s\S]*https:\/\/calendar\.app\.google\/abc/.test(sveve[1].msg), "bookinglenken sendes via Sveve");
+sjekk(bk.d.sms && bk.d.sms.ok && sveve.length === 2 && sveve[1].to === "41232557" && /booke et uforpliktende møte[\s\S]*https:\/\/calendar\.app\.google\/abc/.test(sveve[1].msg) && sveve[1].from === "Orvelo" && sveve[1].reply === false, "bookinglenken sendes via Sveve");
 sjekk((await signert("/telefon/bookingsms", { fra: "+4741232557", lenke: "javascript:x" })).status === 400, "bookingsms godtar bare https-lenker");
 delete env.SVEVE_USER; delete env.SVEVE_PASSWD; delete env.SVEVE_SVAR_KODE;
 const uten = await signert("/telefon/startlenke", { fra: "+4741232557" });

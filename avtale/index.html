@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tilbud og avtale · Orvelo</title><meta name="robots" content="noindex">
+<script>
+// Kort lenke i SMS: orvelo.no/avtale/?id=..&t=.. (GitHub Pages) sendes videre til workeren som har avtalen.
+if(!/workers\.dev$/.test(location.hostname)&&!/^(localhost|127\.)/.test(location.hostname))location.replace("https://orvelo-sekretar.preben-m-hilleren.workers.dev/avtale"+location.search+location.hash);
+</script>
 <!-- Serveres av workeren orvelo-sekretar på /avtale?id=..&t=.. (hentes fra GitHub).
      Viser tilbudet med avtalevilkår, lar kunden signere digitalt, og viser signert kopi etterpå.
      «Last ned PDF» bruker nettleserens utskrift (Lagre som PDF). Uten signatur får utskriften tomme signaturlinjer,
