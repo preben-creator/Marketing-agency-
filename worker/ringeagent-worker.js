@@ -2289,7 +2289,13 @@ async function kodeEndepunkt(request, env) {
   const ts = Date.now();
   const sig = await hmac(env.TWILIO_AUTH_TOKEN, `kode|${til}|${kode}|${ts}`);
   if (test) return json({ ok: true, billett: `${ts}.${sig}`, test: true });
-  const r = await sendSms(env, til, `Din kode fra Orvelo: ${kode}`);
+  // Koden går via Sveve i orvelo-sekretar (Twilio-SMS fra «Orvelo» når ikke norske telefoner, 17.12). Twilio er reserve.
+  let r = null;
+  if (env.TWILIO_AUTH_TOKEN && (env.SEKRETAR || env.SEKRETAR_URL)) {
+    const d = await tilSekretar(env, "/telefon/kodesms", { til, kode }).catch(() => null);
+    if (d && d.sms && d.sms.ok) r = { ok: true };
+  }
+  if (!r) r = await sendSms(env, til, `Din kode fra Orvelo: ${kode}`);
   if (!r.ok) return json({ feil: `Fikk ikke sendt SMS (${twilioFeil(r)}).` }, 502);
   return json({ ok: true, billett: `${ts}.${sig}` });
 }
