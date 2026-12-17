@@ -215,16 +215,17 @@ function koble(alt){
     const valgt=alt.length>1?(document.querySelector('input[name=valgt]:checked')||{}).value:(alt[0]||{}).kode;
     let tegning="";
     if(tegnet){const s=document.createElement("canvas");s.width=480;s.height=Math.round(480*c.height/c.width);s.getContext("2d").drawImage(c,0,0,s.width,s.height);tegning=s.toDataURL("image/png");}
-    const body={id:q.get("id"),t:q.get("t"),valgt,navn:$("navn").value,rolle:$("rolle").value,firma:$("firma").value,orgnr:$("orgnr").value,epost:$("epost").value,godtar:$("godtar").checked,fullmakt:$("fullmakt").checked,tegning};
+    const body={id:q.get("id"),t:q.get("t"),valgt,navn:$("navn").value,rolle:$("rolle").value,firma:$("firma").value,orgnr:$("orgnr").value,epost:$("epost").value,godtar:$("godtar").checked,fullmakt:$("fullmakt").checked,tegning,epostOk:$("epost").value===epostSjekket};
     $("signBtn").disabled=true;$("msg").className="msg";$("msg").textContent="Signerer …";
     try{
       const r=await fetch("/avtale/signer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       const d=await r.json().catch(()=>({feil:"Ugyldig svar"}));
-      if(!r.ok)throw new Error(d.feil||"Noe gikk galt.");
+      if(!r.ok){if(d.epostForslag)epostSjekket=$("epost").value;throw new Error(d.feil||"Noe gikk galt.");}
       A=d;tegn();window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){$("msg").className="msg err";$("msg").textContent=err.message;$("signBtn").disabled=false;}
   });
 }
+let epostSjekket="";
 last();
 </script>
 </body></html>
