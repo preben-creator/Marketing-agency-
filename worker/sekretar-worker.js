@@ -975,7 +975,11 @@ export async function telefonStartlenke(env, b, url) {
     catch (e) { return { ok: false, via: "sveve", feil: String(e && e.message || e) }; }
   };
   const gml = await env.KUNDER.get(nokkel, "json");
-  if (gml && gml.lenke) return json({ lenke: gml.lenke, firma, ny: false, sms: await sendStartSms(gml.lenke) }, 200);
+  if (gml && gml.lenke) {
+    // Lenker laget før 17.12 pekte rett på workers.dev. Send dem som orvelo.no-lenke (samme avtale), det ser tryggere ut i SMS.
+    const lenke = startLenkeNy(env, gml.lenke);
+    return json({ lenke, firma, ny: false, sms: await sendStartSms(lenke) }, 200);
+  }
   const dag = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
   const antall = Number(await env.KUNDER.get("startdag:" + dag)) || 0;
   if (antall >= tallEnv(env.START_PER_DAG, 30)) return json({ feil: "Grensen for startlenker i dag er nådd." }, 429);
@@ -1013,6 +1017,11 @@ export async function telefonStartlenke(env, b, url) {
     "Du får en ny e-post når den er signert. Ring gjerne i morgen hvis den ikke er signert.",
   ].filter(Boolean)).catch(() => {});
   return json({ lenke, firma, ny: true, sms: await sendStartSms(lenke) }, 200);
+}
+
+export function startLenkeNy(env, lenke) {
+  const m = String(lenke || "").match(/^https:\/\/[^/]*workers\.dev\/avtale\/?\?(id=[^&]+&t=[^&]+)$/);
+  return m ? `${env.AVTALE_URL || "https://orvelo.no"}/avtale/?${m[1]}` : lenke;
 }
 
 async function provBrreg(orgnr) {
