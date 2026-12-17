@@ -1,0 +1,84 @@
+{
+    "tools": [
+        {
+            "type": "webhook",
+            "config": "tool_configs/noter_for_preben.json",
+            "id": "tool_1101ma2jrk8xfpvvkqsggj8gm59r"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/bestill_demo.json",
+            "id": "tool_1301ma2jrjw4e3hvjkkmscne2zn0"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/finn_firma.json",
+            "id": "tool_8301ma2jrjk7fz19h6n4aj2rhf63"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/lag_demo.json",
+            "id": "tool_0001ma2jrja8f38ahz4kbqzra37z"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/legg_igjen_beskjed.json",
+            "id": "tool_8701ma2jrj0mfm49npw2htyynyra"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/finn_firma-1.json",
+            "id": "tool_1501m9zhjasffccvj6v5rmb89qav"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/send_bookinglenke.json",
+            "id": "tool_3401m9zhjawceadac48zvz4qa4q9"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/noter_for_preben-1.json",
+            "id": "tool_5301m9zhjaxze7gshdg5se911599"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/bestill_demo-1.json",
+            "id": "tool_8601m9zhjatrend8rdqvx9n0sm00"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/lag_demo-1.json",
+            "id": "tool_8901m9zhjar2eehs5yt15zgrs84c"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/legg_igjen_beskjed-1.json",
+            "id": "tool_5101m9z1jwq2f6h9fvdpz4b89nj2"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/finn_ledige_tider.json",
+            "id": "tool_6301m9z1jwhpe99r9nh1x9zjdfgr"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/sett_pa_venteliste.json",
+            "id": "tool_7101m9z1jwnrefebr4rbnb8qpjv2"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/sjekk_adresse.json",
+            "id": "tool_7601m9z1jwsmemmta7352khqb44h"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/send_timeforesporsel.json",
+            "id": "tool_7701m9z1jwmdf8jamzdttpdv2e3z"
+        },
+        {
+            "type": "webhook",
+            "config": "tool_configs/sjekk_navn.json",
+            "id": "tool_9501m9z1jwrce1wa0ktpvw8p5dhy"
+        }
+    ]
+}

@@ -1,0 +1,82 @@
+{
+    "api_schema": {
+        "auth_connection": null,
+        "auth_resolved_params": [],
+        "content_type": "application/json",
+        "kind": "webhook",
+        "method": "POST",
+        "mtls_auth_connection": null,
+        "mtls_on_token_request": false,
+        "path_params_schema": {},
+        "query_params_schema": null,
+        "request_body_schema": {
+            "description": "Argumenter til send_bookinglenke",
+            "dynamic_variable": "",
+            "is_omitted": false,
+            "properties": {
+                "innringer": {
+                    "allowed_values": null,
+                    "allowed_values_dynamic_variable": "",
+                    "constant_value": "",
+                    "description": "",
+                    "dynamic_variable": "system__caller_id",
+                    "enum": null,
+                    "is_omitted": false,
+                    "is_system_provided": false,
+                    "type": "string"
+                },
+                "ringt_nummer": {
+                    "allowed_values": null,
+                    "allowed_values_dynamic_variable": "",
+                    "constant_value": "",
+                    "description": "",
+                    "dynamic_variable": "system__called_number",
+                    "enum": null,
+                    "is_omitted": false,
+                    "is_system_provided": false,
+                    "type": "string"
+                },
+                "samtale_id": {
+                    "allowed_values": null,
+                    "allowed_values_dynamic_variable": "",
+                    "constant_value": "",
+                    "description": "",
+                    "dynamic_variable": "system__conversation_id",
+                    "enum": null,
+                    "is_omitted": false,
+                    "is_system_provided": false,
+                    "type": "string"
+                }
+            },
+            "required": [],
+            "type": "object"
+        },
+        "request_headers": {
+            "X-Orvelo-El": {
+                "secret_id": "un4daSFKrDVhCrP2usqi"
+            }
+        },
+        "response_body_schema": null,
+        "response_filter": null,
+        "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/send_bookinglenke"
+    },
+    "assignments": [],
+    "description": "Send kunden en SMS med lenken der de booker et 30-minutters møte med Preben.",
+    "disable_interruptions": false,
+    "dynamic_variables": {
+        "dynamic_variable_placeholders": {}
+    },
+    "execution_mode": "immediate",
+    "follow_redirects": false,
+    "follow_redirects_allowed_domains": [],
+    "force_pre_tool_speech": false,
+    "interruption_mode": "allow",
+    "large_result_handling": null,
+    "name": "send_bookinglenke",
+    "pre_tool_speech": "auto",
+    "response_timeout_secs": 20,
+    "tool_call_sound": null,
+    "tool_call_sound_behavior": "auto",
+    "tool_error_handling_mode": "auto",
+    "type": "webhook"
+}

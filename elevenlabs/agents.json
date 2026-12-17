@@ -1,0 +1,16 @@
+{
+    "agents": [
+        {
+            "config": "agent_configs/Eva-(Orvelo).json",
+            "id": "agent_3301m9z1jwtjfk7af240rzt5x0ed",
+            "branch_id": "agtbrch_0501m9z1jxytfkhaj926wm876y12",
+            "version_id": "agtvrsn_6101m9zsd12ce2cr2dtyx2ycs2sd"
+        },
+        {
+            "config": "agent_configs/Eva-(orvelo.no).json",
+            "id": "agent_6301ma2jrkt7ftfsbg7x5x7rkr88",
+            "branch_id": "agtbrch_6601ma2jrn0jftka34kz2g86rqqn",
+            "version_id": "agtvrsn_5101ma2jrnf2ez9bjxwp6y9g9xrc"
+        }
+    ]
+}

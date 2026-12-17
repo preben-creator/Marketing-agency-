@@ -15,7 +15,7 @@ import { finnLinje, tilSekretar, SPRAK_REGEL, innringInstruks, INN_VERKTOY, roll
 
 // Demonummeret (EL_DEMO_NR, f.eks. +4755608323): innringeren sier firmanavnet, og sekretæren lager eller finner
 // sekretæren deres og spiller den (som demoen i den gamle telefonkjeden). Én stemme og ett navn (Preben 16.12).
-const DEMO_VERKTOY = ["finn_firma", "lag_demo", "bestill_demo", "legg_igjen_beskjed", "send_bookinglenke", "noter_for_preben"];
+export const DEMO_VERKTOY = ["finn_firma", "lag_demo", "bestill_demo", "legg_igjen_beskjed", "send_bookinglenke", "noter_for_preben"];
 export const agentNavn = (env) => (/^[A-ZÆØÅ][a-zæøå]{1,15}$/.test(env.EL_NAVN || "") ? env.EL_NAVN : "Eva");
 export function erDemo(env, til) {
   const siste8 = (x) => String(x || "").replace(/\D/g, "").slice(-8); // fasttelefon også (normaliserNummer tar bare mobil)
@@ -167,7 +167,7 @@ export async function elRute(request, env, url, ctx) {
   return json({ feil: "Ukjent adresse." }, 404);
 }
 
-const DEMO_TILLEGG = `# ElevenLabs
+export const DEMO_TILLEGG = `# ElevenLabs
 - legg_paa heter end_call her: bruk end_call når du har sagt ha det.
 - Når du spiller sekretæren til et firma, bruk bestill_demo og legg_igjen_beskjed (ingenting sendes på ekte). Spør bare om fornavn.
 - Firmanavnet: Når de sier hva firmaet heter, bruk finn_firma med en gang (ikke si navnet tilbake og spør «stemmer det?» først). Be aldri om å stave firmanavnet. Finner du det ikke, spør heller «Hvor holder dere til?» eller om organisasjonsnummeret, og søk igjen med finn_firma med sted eller orgnr (navnet kan stå med).`;
