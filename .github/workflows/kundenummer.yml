@@ -1,0 +1,38 @@
+# Nytt kundenummer: Actions → «Nytt kundenummer» → Run workflow.
+# Kjøper (valgfritt) et norsk Twilio-nummer og kobler det til Eva i ElevenLabs. Se tools/kunde-nummer.mjs.
+# Trenger GitHub-secrets TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN og ELEVENLABS_API_KEY.
+name: Nytt kundenummer
+on:
+  workflow_dispatch:
+    inputs:
+      handling:
+        description: "finn = vis ledige numre (gratis), kjop = kjøp og koble (ca. 3,90 $/mnd), koble = nummer du alt har, liste = vis koblede"
+        type: choice
+        options: [finn, kjop, koble, liste]
+        default: finn
+      kunde:
+        description: "Kunde-id fra /lag (for kjop og koble)"
+        required: false
+      nummer:
+        description: "Nummeret, +47XXXXXXXX (bare for koble)"
+        required: false
+permissions:
+  contents: read
+jobs:
+  nummer:
+    runs-on: ubuntu-latest
+    environment: produksjon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kjør
+        env:
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          HANDLING: ${{ inputs.handling }}
+          KUNDE: ${{ inputs.kunde }}
+          NUMMER: ${{ inputs.nummer }}
+        run: node tools/kunde-nummer.mjs "$HANDLING" --kunde "$KUNDE" --nummer "$NUMMER"

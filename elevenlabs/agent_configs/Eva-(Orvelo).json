@@ -1559,8 +1559,10 @@
         },
         "archived": false,
         "auth": {
-            "enable_auth": false,
-            "require_origin_header": false
+            "enable_auth": true,
+            "allowlist": [],
+            "require_origin_header": false,
+            "shareable_token": null
         },
         "call_limits": {
             "agent_concurrency_limit": -1,
@@ -1568,13 +1570,35 @@
             "daily_limit": 100000
         },
         "guardrails": {
+            "version": "1",
+            "focus": {
+                "is_enabled": true
+            },
+            "prompt_injection": {
+                "is_enabled": true
+            },
+            "synthetic_voice": {
+                "is_enabled": false
+            },
+            "human_voice": {
+                "is_enabled": false
+            },
             "content": {
+                "execution_mode": "streaming",
                 "config": {
+                    "sexual": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "violence": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
                     "harassment": {
                         "is_enabled": false,
                         "threshold": "medium"
                     },
-                    "medical_and_legal_information": {
+                    "self_harm": {
                         "is_enabled": false,
                         "threshold": "medium"
                     },
@@ -1586,37 +1610,38 @@
                         "is_enabled": false,
                         "threshold": "medium"
                     },
-                    "self_harm": {
-                        "is_enabled": false,
-                        "threshold": "medium"
-                    },
-                    "sexual": {
-                        "is_enabled": false,
-                        "threshold": "medium"
-                    },
-                    "violence": {
+                    "medical_and_legal_information": {
                         "is_enabled": false,
                         "threshold": "medium"
                     }
                 },
-                "execution_mode": "streaming",
                 "trigger_action": {
                     "type": "end_call"
                 }
             },
-            "focus": {
-                "is_enabled": false
-            },
-            "human_voice": {
-                "is_enabled": false
-            },
-            "prompt_injection": {
-                "is_enabled": true
-            },
-            "synthetic_voice": {
-                "is_enabled": false
-            },
-            "version": "1"
+            "moderation": null,
+            "custom": {
+                "config": {
+                    "configs": [
+                        {
+                            "is_enabled": false,
+                            "name": "Ingen løfter utenfor reglene",
+                            "prompt": "Block a reply where the assistant promises or confirms a specific price, a fixed appointment time, an emergency call-out, or a guarantee that is not explicitly given by the business rules or by a tool result in this conversation. Asking questions, taking a message, saying someone will call back, or offering to send a request is allowed.",
+                            "execution_mode": "blocking",
+                            "model": "gemini-3.1-flash-lite",
+                            "service_tier": "standard",
+                            "history_message_count": 0,
+                            "history_include_tool_calls": false,
+                            "trigger_action": {
+                                "type": "retry",
+                                "feedback": "Svaret ditt ble stoppet fordi det lovet noe som ikke står i reglene: '{{trigger_reason}}'. Si nå på norsk at du ikke kan love det, men at du sender beskjed så firmaet tar kontakt."
+                            },
+                            "include_rationale": true,
+                            "evaluate_full_response_only": false
+                        }
+                    ]
+                }
+            }
         },
         "overrides": {
             "conversation_config_override": {

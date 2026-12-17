@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viderekobling til Eva – Orvelo</title>
+<meta name="description" content="Slik viderekobler du mobilen din til Eva, KI-sekretæren fra Orvelo, når du er opptatt eller ikke rekker å svare.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://orvelo.no/viderekobling/">
+<link rel="icon" href="../assets/favicon.svg">
+<link href="../assets/fonts/fonts.css" rel="stylesheet">
+<style>
+:root{--bg:#eef6f1;--surface:#ffffff;--border:#cfe2d6;--text:#1c2b24;--muted:#56695f;--accent:#1f7a5a;--accent-2:#c24f36;
+  --font-body:"Nunito",system-ui,sans-serif;--font-head:"Fredoka","Nunito",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.6 var(--font-body)}
+.wrap{width:min(760px,100% - 32px);margin:0 auto;padding:24px 0 64px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+header img{height:32px}
+header a.tilbake{color:var(--accent);font-weight:700;text-decoration:none}
+h1,h2{font-family:var(--font-head);font-weight:600;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(2rem,5vw,2.6rem);margin:0 0 8px}
+h2{font-size:1.3rem;margin:32px 0 8px}
+.kort{background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:8px 26px 22px;margin-top:18px}
+p,li{max-width:65ch}
+ol,ul{padding-left:1.2em}
+li{margin-bottom:8px}
+a{color:var(--accent)}
+.muted{color:var(--muted)}
+label{display:block;font-weight:700;margin:12px 0 6px}
+input{font:inherit;font-size:16px;width:100%;max-width:320px;padding:12px 14px;border:1px solid var(--border);border-radius:12px}
+input:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.kode{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--border)}
+.kode:last-child{border-bottom:0}
+.kode b{display:block}
+.kode code{font-size:1.05rem;font-weight:700;background:#e2efe7;padding:4px 8px;border-radius:8px;overflow-wrap:anywhere}
+.kode a{display:inline-block;min-height:44px;padding:10px 16px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;text-decoration:none}
+.anbefalt{border:2px solid var(--accent);border-radius:16px;padding:14px 16px;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="../"><img src="../assets/orvelo-logo.svg" alt="Orvelo" width="129" height="32"></a>
+    <a class="tilbake" href="../">Til forsiden</a>
+  </header>
+
+  <h1>Viderekoble telefonen til Eva</h1>
+  <p>Du beholder nummeret ditt. Rekker du ikke å svare, er opptatt eller har telefonen av, går samtalen videre til Eva. Det tar to minutter, og du gjør det på mobilen din.</p>
+
+  <div class="kort">
+    <h2>1. Ditt Eva-nummer</h2>
+    <p>Du får nummeret fra oss når Eva er satt opp. Skriv det inn her, så blir kodene under ferdige å trykke på.</p>
+    <label for="nr">Eva-nummeret ditt</label>
+    <input id="nr" type="tel" inputmode="tel" autocomplete="off" placeholder="For eksempel 55 60 83 23">
+  </div>
+
+  <div class="kort">
+    <h2>2. Ring koden fra mobilen din</h2>
+    <p>Trykk på knappen (eller tast koden) og ring den som en vanlig samtale fra mobilen du vil viderekoble. Vent til telefonen sier at det er registrert. Kodene virker hos Telenor, Telia og Ice, og hos de fleste som bruker nettet deres.</p>
+    <div id="koder"></div>
+  </div>
+
+  <div class="kort">
+    <h2>3. Test at det virker</h2>
+    <ol>
+      <li>Ring ditt vanlige nummer fra en annen telefon, og ikke svar.</li>
+      <li>Etter ca. 20 sekunder skal Eva svare med firmanavnet ditt.</li>
+      <li>Legg igjen en kort beskjed. Du får den på e-post med en gang samtalen er ferdig.</li>
+    </ol>
+    <p>Svarer mobilsvareren i stedet, ring koden en gang til, eller ring oss på <a href="tel:+4741232557">412 32 557</a>, så hjelper vi deg.</p>
+  </div>
+
+  <div class="kort">
+    <h2>Greit å vite</h2>
+    <ul>
+      <li>Viderekoblingen erstatter mobilsvareren for de samtalene som går til Eva.</li>
+      <li>Noen abonnement tar betalt for viderekoblede samtaler. Sjekk med operatøren din hvis du er usikker.</li>
+      <li>Har du Wi-Fi-samtaler på og koden gir feil, slå det av, ring koden og slå det på igjen.</li>
+      <li>Du kan også slå på viderekobling i appen til operatøren din (Mitt Telenor, Mitt Telia eller Ice-appen).</li>
+      <li>Ikke viderekoble til Eva fra et nummer Eva selv skal sette samtaler over til, da går samtalen i ring.</li>
+    </ul>
+  </div>
+</div>
+<script>
+{
+const K=[
+ ["Anbefalt: når du ikke svarer, er opptatt eller har telefonen av","**004*NR#",1],
+ ["Bare når du ikke svarer (etter 20 sekunder)","**61*NR*11*20#"],
+ ["Bare når du er opptatt eller avviser samtalen","**67*NR#"],
+ ["Bare når telefonen er av eller uten dekning","**62*NR#"],
+ ["Alle samtaler (mobilen ringer ikke)","**21*NR#"],
+ ["Slå av all viderekobling","##002#"]];
+const inp=document.getElementById('nr'), ut=document.getElementById('koder');
+const rens=v=>{let d=String(v||'').replace(/[^\d+]/g,'').replace(/^00/,'+');if(/^\d{8}$/.test(d))d='+47'+d;else if(/^47\d{8}$/.test(d))d='+'+d;return /^\+47\d{8}$/.test(d)?d:''};
+const tegn=()=>{const nr=rens(inp.value);ut.innerHTML='';for(const [t,k,a] of K){const kode=k.replace('NR',nr||'EVANUMMER');
+ const rad=document.createElement('div');rad.className='kode'+(a?' anbefalt':'');
+ const v=document.createElement('div');const b=document.createElement('b');b.textContent=t;const c=document.createElement('code');c.textContent=kode;v.append(b,c);rad.append(v);
+ if(nr||!k.includes('NR')){const l=document.createElement('a');l.href='tel:'+kode.replace(/#/g,'%23');l.textContent='Ring koden';rad.append(l)}
+ ut.append(rad)}};
+const q=new URLSearchParams(location.search).get('nr');if(q)inp.value=q;
+inp.addEventListener('input',tegn);tegn();
+}
+</script>
+</body>
+</html>
