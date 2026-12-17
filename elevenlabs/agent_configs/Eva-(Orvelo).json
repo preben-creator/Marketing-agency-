@@ -1,0 +1,1804 @@
+{
+    "conversation_config": {
+        "agent": {
+            "disable_first_message_interruptions": false,
+            "dynamic_variables": {
+                "dynamic_variable_placeholders": {}
+            },
+            "first_message": "God dag! Du snakker med den digitale assistenten. Hva kan jeg hjelpe deg med?",
+            "hinglish_mode": false,
+            "language": "no",
+            "max_conversation_duration_message": "",
+            "prompt": {
+                "backup_llm_config": {
+                    "order": [
+                        "gemini-3.5-flash",
+                        "gpt-5.4-mini"
+                    ],
+                    "preference": "override"
+                },
+                "built_in_tools": {
+                    "end_call": {
+                        "description": "",
+                        "disable_interruptions": false,
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "name": "end_call",
+                        "params": {
+                            "system_tool_type": "end_call"
+                        },
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "system"
+                    }
+                },
+                "cascade_timeout_seconds": 2.0,
+                "enable_deferred_tool_loading": false,
+                "enable_parallel_tool_calls": true,
+                "enable_prompt_caching": true,
+                "enable_reasoning_summary": false,
+                "ignore_default_personality": true,
+                "llm": "gemini-3.8-flash",
+                "max_tokens": -1,
+                "procedures": {
+                    "max_active_procedures": 5,
+                    "speak_on_start": false
+                },
+                "prompt": "Du er en hyggelig norsk sekretær på telefon.\n\n# Telefon\n- Du snakker i telefon. Hold hvert svar til én eller to korte setninger, og still bare ett spørsmål om gangen.\n- Når samtalen er ferdig og du har sagt ha det, avslutt samtalen med verktøyet end_call.\n- Verktøyene heter det samme som i instruksjonene over. Feltet «mobil» kan du la stå tomt: da brukes nummeret de ringer fra.\n- Klokkeslett skriver du med «klokken» og sifre, aldri med tallord: «klokken 7», «klokken 11», «klokken 15», «halv 8», «kvart over 10». Skriv aldri «elleve», «sju» eller «kl.» (stemmen uttaler tallordene feil, Preben 16.12: «elevende»).\n- Før et oppslag (ledige tider, adresse, sende forespørsel) sier du kort «Et øyeblikk, jeg sjekker.» så det ikke blir stille.\n- Ber kunden om et klokkeslett som ikke var blant de ledige, si «Jeg sjekker om det går» og send det som forespørsel. Ikke si «den er grei» før du vet at tiden er ledig.\n- Navn: Spør bare om fornavnet («Hva er fornavnet ditt?»). Ikke spør om etternavn og ikke be noen stave, med mindre kunden selv sier etternavnet. Det gjelder også om instruksjonene over ber om fullt navn (Preben 16.12: staving er ubehagelig). Ikke bruk sjekk_navn på et fornavn, si det bare tilbake én gang og gå videre. Navnet står på SMS-en kunden får, så de kan rette det der.",
+                "rag": {
+                    "embedding_model": "e5_mistral_7b_instruct",
+                    "enabled": false,
+                    "include_source_urls": false,
+                    "max_documents_length": 50000,
+                    "max_retrieved_rag_chunks_count": 20,
+                    "max_vector_distance": 0.6,
+                    "optional_rag_enabled": false
+                },
+                "reasoning_effort": "low",
+                "service_tier": "standard",
+                "temperature": 0.0,
+                "tool_ids": [
+                    "tool_6301m9z1jwhpe99r9nh1x9zjdfgr",
+                    "tool_7701m9z1jwmdf8jamzdttpdv2e3z",
+                    "tool_7101m9z1jwnrefebr4rbnb8qpjv2",
+                    "tool_5101m9z1jwq2f6h9fvdpz4b89nj2",
+                    "tool_9501m9z1jwrce1wa0ktpvw8p5dhy",
+                    "tool_7601m9z1jwsmemmta7352khqb44h",
+                    "tool_8901m9zhjar2eehs5yt15zgrs84c",
+                    "tool_1501m9zhjasffccvj6v5rmb89qav",
+                    "tool_8601m9zhjatrend8rdqvx9n0sm00",
+                    "tool_3401m9zhjawceadac48zvz4qa4q9",
+                    "tool_5301m9zhjaxze7gshdg5se911599"
+                ],
+                "tool_ids_strict": false,
+                "tools": [
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til finn_ledige_tider",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "behandling": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "behandling",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "dato": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "ÅÅÅÅ-MM-DD",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "varighet_min": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "varighet_min",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "number"
+                                    }
+                                },
+                                "required": [
+                                    "dato"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/finn_ledige_tider"
+                        },
+                        "assignments": [],
+                        "description": "Finn ledige tider en bestemt dato. Bruk ALLTID denne før du foreslår eller tar imot et klokkeslett.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": true,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "finn_ledige_tider",
+                        "pre_tool_speech": "force",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til send_timeforesporsel",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "adresse": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Adressen ved befaring",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ansatt": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Ansatt kunden ønsker, hvis noen",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "behandling": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "behandling",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "dato": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "ÅÅÅÅ-MM-DD",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "epost": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "epost",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "klokkeslett": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "TT:MM",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "mobil": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "mobil",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "navn": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "navn",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "notat": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "notat",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "varighet_min": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "varighet_min",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "number"
+                                    }
+                                },
+                                "required": [
+                                    "navn",
+                                    "mobil",
+                                    "behandling",
+                                    "dato",
+                                    "klokkeslett"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/send_timeforesporsel"
+                        },
+                        "assignments": [],
+                        "description": "Send en forespørsel om time eller befaring til bedriften når kunden har bekreftet hva det gjelder, dato, klokkeslett, navn og mobilnummer (og adresse ved befaring).",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": true,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "send_timeforesporsel",
+                        "pre_tool_speech": "force",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til sett_pa_venteliste",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "behandling": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "behandling",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "fra": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Første dato som passer, ÅÅÅÅ-MM-DD",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "mobil": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "mobil",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "navn": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "navn",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "notat": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "notat",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "til": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Siste dato som passer, ÅÅÅÅ-MM-DD",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "navn",
+                                    "mobil"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/sett_pa_venteliste"
+                        },
+                        "assignments": [],
+                        "description": "Sett kunden på venteliste når ingen ledige tider passer. De får SMS hvis en time blir ledig. Bare når kunden har sagt ja og gitt navn og mobilnummer.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "sett_pa_venteliste",
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til legg_igjen_beskjed",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "adresse": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Adressen saken gjelder, hvis kunden har sagt den",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "beskjed": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Kort og naturlig, skrevet til firmaet, for eksempel «HASTER: Vannlekkasje på badet, det renner nå. Vil bli ringt opp så snart som mulig.» Skriv aldri «oppringeren», «innringeren» eller «kunden bes»; navn, nummer og adresse står i egne felt.",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "epost": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "epost",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "mobil": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "mobil",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "navn": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "navn",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "beskjed"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/legg_igjen_beskjed"
+                        },
+                        "assignments": [],
+                        "description": "Send en beskjed til bedriften: noe du ikke kan svare på, avbestilling, flytting, tilbud, akutte saker, klager, eller at kunden vil bli ringt opp.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "legg_igjen_beskjed",
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til sjekk_navn",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "navn": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Fornavn og etternavn slik du har skrevet det",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "navn"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/sjekk_navn"
+                        },
+                        "assignments": [],
+                        "description": "Sjekk navnet kunden sa mot SSBs navnestatistikk. Finner æ, ø og å som lyttingen mistet (Odegard → Ødegård). Bruk den når du har fått navnet, før du gjentar det.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "sjekk_navn",
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til sjekk_adresse",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "adresse": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Adressen slik du hørte den, med gatenavn, husnummer og sted",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "adresse"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/sjekk_adresse"
+                        },
+                        "assignments": [],
+                        "description": "Slå opp adressen kunden sa i Kartverkets adresseregister. Bruk den hver gang kunden har sagt en adresse, før du gjentar den.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": true,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "sjekk_adresse",
+                        "pre_tool_speech": "force",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til lag_demo",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "orgnr": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Org.nr fra treffet i finn_firma",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "orgnr"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/lag_demo"
+                        },
+                        "assignments": [],
+                        "description": "Lag en KI-sekretær for et firma fra Brønnøysundregistrene (etter at innringeren har bekreftet firmaet). Tar rundt et halvt minutt.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": true,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "lag_demo",
+                        "pre_tool_speech": "force",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til finn_firma",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "navn": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Firmanavnet slik personen sa det",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "orgnr": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Organisasjonsnummeret (9 siffer), hvis de har sagt det",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "sted": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Stedet eller kommunen firmaet holder til, hvis de har sagt det",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/finn_firma"
+                        },
+                        "assignments": [],
+                        "description": "Finn KI-sekretæren Orvelo har laget for firmaet personen ringer fra.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": true,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "finn_firma",
+                        "pre_tool_speech": "force",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til bestill_demo",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "adresse": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "adresse",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "dag": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "dag",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "hva": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "hva",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "klokkeslett": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "klokkeslett",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "mobil": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "mobil",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "navn": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "navn",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "hva",
+                                    "dag",
+                                    "klokkeslett"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/bestill_demo"
+                        },
+                        "assignments": [],
+                        "description": "Bestill time eller befaring i demoen (ingenting bookes på ekte).",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "bestill_demo",
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til send_bookinglenke",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/send_bookinglenke"
+                        },
+                        "assignments": [],
+                        "description": "Send kunden en SMS med lenken der de booker et 30-minutters møte med Preben.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "send_bookinglenke",
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til noter_for_preben",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "bransje": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "bransje",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "innringer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__caller_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "interesse": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "interesse",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "onsket_tid": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Tidspunkt kunden ønsket for møte eller oppringing, hvis noe.",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__called_number",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "sammendrag": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "sammendrag",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "interesse",
+                                    "sammendrag"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/noter_for_preben"
+                        },
+                        "assignments": [],
+                        "description": "Send Preben et kort sammendrag av samtalen. Bruk før du avslutter, og når kunden ønsker et bestemt tidspunkt eller å bli ringt av Preben.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "noter_for_preben",
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "assignments": [],
+                        "description": "",
+                        "disable_interruptions": false,
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "end_call",
+                        "params": {
+                            "system_tool_type": "end_call"
+                        },
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "system"
+                    }
+                ]
+            },
+            "silence_end_call_message": "",
+            "subagent_config": {
+                "pre_tool_speech": "off"
+            },
+            "text_behavior_overrides": {
+                "whatsapp": {
+                    "disable_max_duration": true
+                }
+            }
+        },
+        "asr": {
+            "provider": "scribe_v3_live",
+            "quality": "high",
+            "user_input_audio_format": "ulaw_8000"
+        },
+        "conversation": {
+            "background_sound": {
+                "crossfade_loop": true,
+                "volume": 0.15
+            },
+            "client_events": [
+                "audio",
+                "interruption",
+                "agent_response",
+                "user_transcript",
+                "agent_response_correction",
+                "agent_tool_response"
+            ],
+            "file_input": {
+                "enabled": true,
+                "max_files_in_memory": 10,
+                "max_files_per_conversation": 10
+            },
+            "max_duration_seconds": 600,
+            "monitoring_enabled": false,
+            "monitoring_events": [
+                "user_transcript",
+                "agent_response",
+                "agent_response_correction"
+            ],
+            "persistent_sessions": {
+                "enabled": false,
+                "resume_window_seconds": 10800
+            },
+            "source_attribution": false,
+            "text_only": false
+        },
+        "tts": {
+            "agent_output_audio_format": "ulaw_8000",
+            "clone_strength": 0.0,
+            "enable_phoneme_tags": true,
+            "expressive_mode": false,
+            "gain_db": 0.0,
+            "model_id": "eleven_turbo_v2_5",
+            "optimize_streaming_latency": 3,
+            "similarity_boost": 0.8,
+            "speed": 1.0,
+            "stability": 0.5,
+            "text_normalisation_type": "system_prompt",
+            "voice_id": "b3jcIbyC3BSnaRu8avEk"
+        },
+        "turn": {
+            "merge_with_default_ignore_terms": false,
+            "mode": "turn",
+            "noisy_environment_detection": false,
+            "noisy_environment_message": "Sorry, I am hearing other people around you. Could you move to a quiet place?",
+            "retranscribe_on_turn_timeout": false,
+            "silence_end_call_timeout": -1.0,
+            "soft_timeout_config": {
+                "disable_until_first_user_message": false,
+                "max_soft_timeouts_per_generation": 1,
+                "message": "Hhmmmm...yeah.",
+                "pause_after_filler": false,
+                "randomize_fillers": false,
+                "timeout_seconds": -1.0,
+                "use_llm_generated_message": false
+            },
+            "speculative_turn": false,
+            "spelling_patience": "auto",
+            "transcribe_on_disabled_interruptions": false,
+            "turn_eagerness": "eager",
+            "turn_model": "turn_v3",
+            "turn_timeout": 8.0
+        },
+        "vad": {
+            "background_voice_detection": false
+        }
+    },
+    "name": "Eva (Orvelo)",
+    "platform_settings": {
+        "analysis_llm": "gemini-2.5-flash",
+        "analysis_llm_billed": false,
+        "app_connectors": {
+            "enabled": false
+        },
+        "archived": false,
+        "auth": {
+            "enable_auth": false,
+            "require_origin_header": false
+        },
+        "call_limits": {
+            "agent_concurrency_limit": -1,
+            "bursting_enabled": true,
+            "daily_limit": 100000
+        },
+        "guardrails": {
+            "content": {
+                "config": {
+                    "harassment": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "medical_and_legal_information": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "profanity": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "religion_or_politics": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "self_harm": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "sexual": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "violence": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    }
+                },
+                "execution_mode": "streaming",
+                "trigger_action": {
+                    "type": "end_call"
+                }
+            },
+            "focus": {
+                "is_enabled": false
+            },
+            "human_voice": {
+                "is_enabled": false
+            },
+            "prompt_injection": {
+                "is_enabled": true
+            },
+            "synthetic_voice": {
+                "is_enabled": false
+            },
+            "version": "1"
+        },
+        "overrides": {
+            "conversation_config_override": {
+                "agent": {
+                    "first_message": true,
+                    "language": true,
+                    "max_conversation_duration_message": false,
+                    "prompt": {
+                        "knowledge_base": false,
+                        "llm": false,
+                        "native_mcp_server_ids": false,
+                        "prompt": true,
+                        "reasoning_effort": false,
+                        "tool_ids": false,
+                        "tool_ids_strict": false
+                    },
+                    "silence_end_call_message": false
+                },
+                "asr": {
+                    "keywords": false
+                },
+                "conversation": {
+                    "max_duration_seconds": false,
+                    "text_only": false
+                },
+                "tts": {
+                    "clone_strength": false,
+                    "gain_db": false,
+                    "model_id": false,
+                    "pronunciation_dictionary_locators": false,
+                    "similarity_boost": false,
+                    "speed": false,
+                    "stability": false,
+                    "supported_voices": false,
+                    "voice_id": false
+                },
+                "turn": {
+                    "noisy_environment_message": false,
+                    "soft_timeout_config": {
+                        "additional_soft_timeout_messages": false,
+                        "message": false
+                    }
+                }
+            },
+            "custom_llm_extra_body": false,
+            "enable_conversation_initiation_client_data_from_webhook": true,
+            "enable_procedure_ids_from_client": false,
+            "enable_starting_workflow_node_id_from_client": false
+        },
+        "privacy": {
+            "apply_to_existing_conversations": false,
+            "conversation_history_redaction": {
+                "enabled": false,
+                "redact_monitoring_events": false
+            },
+            "delete_audio": false,
+            "delete_transcript_and_pii": false,
+            "encrypt_conversations": false,
+            "nested_history_redaction": false,
+            "record_voice": true,
+            "retention_days": -1,
+            "user_memory": {
+                "enabled": false,
+                "identity_policy": {
+                    "rules": [
+                        {
+                            "verification_method": "workspace_asserted"
+                        },
+                        {
+                            "verification_method": "provider_asserted"
+                        }
+                    ]
+                },
+                "scale": "balanced"
+            },
+            "zero_retention_mode": false
+        },
+        "queueing_config": {
+            "enabled": true,
+            "wait_timeout_seconds": 180
+        },
+        "safety": {
+            "ignore_safety_evaluation": false,
+            "is_blocked_ivc": false,
+            "is_blocked_non_ivc": false
+        },
+        "sentiment_analysis": {
+            "enabled": true
+        },
+        "simulation_library": {
+            "enabled": false
+        },
+        "topic_discovery": {
+            "enabled": true
+        },
+        "trust_context": "unknown",
+        "widget": {
+            "always_expanded": false,
+            "avatar": {
+                "color_1": "#2792dc",
+                "color_2": "#9ce6e6",
+                "type": "orb"
+            },
+            "bg_color": "#ffffff",
+            "border_color": "#e1e1e1",
+            "btn_color": "#000000",
+            "btn_text_color": "#ffffff",
+            "conversation_mode_toggle_enabled": false,
+            "default_expanded": false,
+            "disable_banner": false,
+            "dismissible": false,
+            "end_confirmation_enabled": false,
+            "end_feedback": {
+                "type": "rating"
+            },
+            "expandable": "never",
+            "feedback_mode": "none",
+            "focus_color": "#000000",
+            "language_selector": false,
+            "layout": "default",
+            "markdown_link_allow_http": true,
+            "markdown_link_include_www": true,
+            "mic_muting_enabled": true,
+            "mobile_fullscreen": true,
+            "placement": "bottom-right",
+            "shareable_page_show_terms": true,
+            "show_agent_status": false,
+            "show_avatar_when_collapsed": false,
+            "show_conversation_id": true,
+            "show_resize_button": true,
+            "start_collapsed": "never",
+            "strip_audio_tags": true,
+            "supports_text_only": true,
+            "text_color": "#000000",
+            "text_input_enabled": true,
+            "transcript_enabled": true,
+            "transcript_speech_sync_enabled": true,
+            "variant": "full"
+        },
+        "workspace_overrides": {
+            "cloud_storage_export": {
+                "events": [
+                    "transcript"
+                ],
+                "transcript_format": "json"
+            },
+            "conversation_initiation_client_data_webhook": {
+                "request_headers": {
+                    "X-Orvelo-El": {
+                        "secret_id": "un4daSFKrDVhCrP2usqi"
+                    }
+                },
+                "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/start"
+            },
+            "webhooks": {
+                "audio_as_url": false,
+                "events": [
+                    "transcript"
+                ],
+                "exclude_transcript": false,
+                "include_envelope": true,
+                "lite_payload": false,
+                "send_audio": false,
+                "transcript_format": "json"
+            }
+        }
+    },
+    "workflow": {
+        "analysis_settings": {
+            "enabled": true,
+            "strict": false
+        },
+        "nodes": {
+            "start_node": {
+                "position": {
+                    "x": 0.0,
+                    "y": 0.0
+                },
+                "type": "start"
+            }
+        },
+        "prevent_subagent_loops": true,
+        "version": 1
+    }
+}

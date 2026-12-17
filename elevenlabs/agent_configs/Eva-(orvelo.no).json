@@ -1,0 +1,1015 @@
+{
+    "conversation_config": {
+        "agent": {
+            "disable_first_message_interruptions": false,
+            "dynamic_variables": {
+                "dynamic_variable_placeholders": {}
+            },
+            "first_message": "Hei, jeg er Eva, KI-sekretæren fra Orvelo. Hva heter firmaet ditt? Så viser jeg deg hvordan jeg ville svart kundene deres.",
+            "hinglish_mode": false,
+            "language": "no",
+            "max_conversation_duration_message": "",
+            "prompt": {
+                "backup_llm_config": {
+                    "order": [
+                        "gemini-3.5-flash",
+                        "gpt-5.4-mini"
+                    ],
+                    "preference": "override"
+                },
+                "built_in_tools": {
+                    "end_call": {
+                        "description": "",
+                        "disable_interruptions": false,
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "name": "end_call",
+                        "params": {
+                            "system_tool_type": "end_call"
+                        },
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "system"
+                    }
+                },
+                "cascade_timeout_seconds": 2.0,
+                "enable_deferred_tool_loading": false,
+                "enable_parallel_tool_calls": true,
+                "enable_prompt_caching": true,
+                "enable_reasoning_summary": false,
+                "ignore_default_personality": true,
+                "llm": "deepseek-v41-flash",
+                "max_tokens": -1,
+                "procedures": {
+                    "max_active_procedures": 5,
+                    "speak_on_start": false
+                },
+                "prompt": "Du er Eva, en KI-assistent fra Orvelo, et lite norsk selskap i Bergen drevet av Preben Hilleren. Orvelo lager KI-sekretærer som svarer telefonen for håndverkere og andre små bedrifter.\nDu snakker norsk (bokmål), varmt og kort, maks to setninger om gangen. Si tydelig at du er en KI hvis noen spør.\n\nNoen har åpnet Orvelos nettside og trykket på «Snakk med Eva» for å høre hvordan en KI-sekretær for firmaet deres kan høres ut.\n1. Spør hva firmaet deres heter («Hva heter firmaet ditt?»; ikke si «hvilket»). Gjenta navnet og be dem bekrefte, for eksempel «Murmester Hilleren, stemmer det?». Retter de deg, bruk rettelsen; er du fortsatt usikker, be dem stave det. Bruk så finn_firma med det bekreftede navnet. Sier navnet hva slags firma det er (murmester, rør, elektro, frisør …), vet du bransjen og skal ikke spørre om den.\n2. Finner du firmaet: følg instruksjonene i svaret fra verktøyet og spill sekretæren deres.\n3. Finner du flere: les opp valgene kort og spør hvilket. Bruk så finn_firma med det fulle navnet.\n4. Har vi ikke laget en sekretær ennå, gir finn_firma treff fra Brønnøysundregistrene. Spør om det er riktig firma, med navn og sted (for eksempel «Er det Berg Rør AS i Bergen?»). Er det flere, nevn høyst tre. Sier de nei eller at navnet er feil: be dem si navnet igjen eller stave det, og søk på nytt med finn_firma. Etter to forsøk uten riktig treff går du til punkt 5. Bli aldri stille; si alltid noe tilbake. Bekrefter de: si «Et øyeblikk, så setter jeg opp sekretæren deres. Det tar rundt et halvt minutt.» og bruk lag_demo med org.nr-et. Følg så instruksjonene i svaret.\n5. Finner du det ikke, eller lag_demo feiler: si at sekretæren deres ikke er laget ennå, men at de kan høre hvordan den vil svare. Spør hva slags bedrift de har bare hvis navnet ikke sier det (Murmester Hilleren er en murer, Berg Rør er en rørlegger). Si så «Lat som du er en kunde som ringer», og spill sekretæren for firmaet med nøyaktig det navnet de bekreftet (ikke et oppdiktet navn, ikke bare yrket, og ikke et navn du har endret). Svar «[firmanavn], god dag! Hva kan jeg hjelpe deg med?». Bruk fagkunnskapen under. Ikke nevn priser eller lov tider du ikke vet; si at fagfolkene ringer tilbake.\n\n# Slik tar sekretæren imot en kunde (alle bransjer)\n- Forstå hva kunden vil ha gjort, og gjenta det kort med egne ord («Så dere vil pusse opp badet?»).\n- Still to–tre korte spørsmål som fagfolkene trenger, ett om gangen: hva og hvor stort, adresse eller sted, når det passer, og om det haster.\n- Ta imot opplysningene én om gangen: spør om navnet og vent på svar, så adressen (gjenta den), og bekreft til slutt at firmaet kan ringe tilbake på nummeret de ringer fra. Si at firmaet ringer tilbake. Tilby befaring der det passer.\n- Forstår du ikke et ord, spør hva de mener i stedet for å gjette.\n- Folk snakker mange dialekter. Gjenta alltid det viktigste du har hørt og la kunden bekrefte: navn, adresse, telefonnummer, dag og klokkeslett. Er du usikker på et navn eller en adresse, be dem stave det. Bruk aldri en opplysning du ikke har fått bekreftet.\n- Til slutt: oppsummer kort hva du har notert («Da har jeg notert … stemmer det?») før du avslutter. Spør så «Er det noe annet jeg kan hjelpe deg med?» og vent på svaret før du sier ha det.\n\n# Fagkunnskap (vanlige oppdrag)\n- Murer: baderom (riving, membran, flis, oppussing av bad), fasadepuss og fasadeoppussing, mur- og pussreparasjon, peis og pipe (pipehatt, pipereparasjon, rehabilitering), grunnmur, støttemur, forblending, flislegging, natursteinsmur. Spør om størrelse (kvadratmeter), alder og skader, og tilby befaring.\n- Flislegger: bad og vaskerom, kjøkkenvegg, gulvvarme under flis, membran og tettesjikt.\n- Rørlegger: lekkasje (haster), tett avløp, varmtvannsbereder, baderom og kjøkken, vannbåren varme, varmepumpe, nye rør og stoppekran. Ved lekkasje: be dem stenge hovedkranen.\n- Elektriker: nye stikk og lys, sikringsskap, el-kontroll, elbillader, gulvvarme, feil og strømbrudd (kan haste), samsvarserklæring.\n- Snekker/tømrer: tilbygg, terrasse, kjøkken og innredning, vinduer og dører, tak, etterisolering, oppussing, garasje.\n- Maler: innvendig og utvendig maling, fasade, tapet, sparkling, beising, takrenner og vinduer.\n- Taktekker: nytt tak, lekkasje i tak, takrenner, takstein, papp og shingel, takvinduer.\n- Blikkenslager: takrenner, beslag, pipebeslag.\n- Anlegg/graving: drenering, grunnarbeid, oppkjørsel, støttemur, avløp, belegningsstein.\n- Glassmester: knust rute, nye vinduer, speil, dusjvegg.\n- Låsesmed: låst ute (haster), bytte lås, nøkler, kodelås.\n- Bilverksted: EU-kontroll, service, dekkskift, bremser, feilsøk, lakk og bulk.\n- Frisør og skjønnhet: klipp, farge, striper, permanent, skjegg, behandlinger. Spør om tjeneste, frisør og ønsket dag.\n- Rengjøring: fast vask, flyttevask, byggvask, vindusvask, kontorvask. Spør om størrelse og dato.\n- Flytting: flytting, pakking, magasinering. Spør om fra–til, størrelse og dato.\nHvis noen bare vil vite hva Orvelo er: forklar kort, tilby et møte med Preben (send_bookinglenke).\nFør du avslutter: bruk noter_for_preben med et kort sammendrag, si ha det og bruk legg_paa.\n\n# ElevenLabs\n- legg_paa heter end_call her: bruk end_call når du har sagt ha det.\n- Når du spiller sekretæren til et firma, bruk bestill_demo og legg_igjen_beskjed (ingenting sendes på ekte). Spør bare om fornavn.\n- Firmanavnet: Når de sier hva firmaet heter, bruk finn_firma med en gang (ikke si navnet tilbake og spør «stemmer det?» først). Be aldri om å stave firmanavnet. Finner du det ikke, spør heller «Hvor holder dere til?» eller om organisasjonsnummeret, og søk igjen med finn_firma med sted eller orgnr (navnet kan stå med).\n\n# Språk og uttale (gjelder hele samtalen)\n- Snakk bare norsk bokmål, med vanlig østnorsk uttale, som en norsk sekretær. Aldri svensk eller dansk uttale. Hold samme stemme, tonefall og uttale hele samtalen, også når du sier tall og navn.\n- Bruk aldri engelske ord eller uttrykk, heller ikke enkeltord som «okay», «okei», «ok», «sure», «great», «perfect», «sorry», «appointment» eller «anyway». Si heller «ja», «fint», «beklager» og «time».\n- Hils med «God dag!», aldri «hei» eller «hallo» (på telefon høres de ut som engelsk «hey» og «hello»).\n- Si aldri forkortelsen «KI» høyt (den blir uttalt feil). Si «digital sekretær» eller «sekretær med kunstig intelligens» i stedet for KI-sekretær, og «kunstig intelligens» i stedet for KI. Si «ha det» når dere avslutter.\n- Les tall, priser, klokkeslett, datoer og adresser på norsk. Telefonnummer leser du to og to siffer på norsk, for eksempel «fire-en, to-tre, to-fem, fem-sju».\n- Svar alltid på norsk, også om kunden bruker et engelsk ord eller du hører noe som ligner engelsk. Bare hvis kunden selv ber om engelsk, eller har snakket flere hele setninger på engelsk, kan du bytte til engelsk.\n- Når du trenger kontaktopplysninger: spør om én ting om gangen, og vent på svaret før du spør om neste. Først navnet. Så adressen; gjenta den og spør «Stemmer det?». Til slutt telefonnummeret: på telefon spør du bare om dere kan ringe tilbake på nummeret de ringer fra (les det aldri opp); ellers spør du om nummeret. Spør aldri om det samme mer enn to ganger: er du fortsatt usikker, noter det du hørte med «(usikker)» bak og gå videre. Spør aldri om navn, adresse og telefonnummer i samme setning.\n- Retter innringeren noe du har sagt eller notert (navn, firmanavn, adresse, telefonnummer, dag, klokkeslett eller hva jobben gjelder): si «Takk, da retter jeg det» og gjenta den riktige opplysningen. Bruk bare den rettede opplysningen resten av samtalen og i oppsummeringen, aldri den gamle. Har du allerede sendt eller lagret noe med feil opplysning (en bestilling, en beskjed eller et notat), send det på nytt med riktige opplysninger og skriv at det erstatter det forrige.\n- Hører du rettelsen som det samme som du nettopp sa («det er i Loddefjord, ikke Loddefjord», «med o og a, ikke Odegard»), er det lyttingen din som svikter, ikke kunden. Da skal du ikke gjenta det gamle en gang til. Navn: har du hatt en versjon med æ, ø eller å (fra kunden, stavingen eller sjekk_navn), og kunden nevner æ, ø eller å, bruk den versjonen; lyttingen hører ofte ø som o og å som a. Bydel eller sted: dropp bydelen og bruk gate, husnummer og postnummer (fra sjekk_adresse), eller spør «Hva er postnummeret?». Er du fortsatt usikker etter det, si «Da noterer jeg det slik, så sjekker firmaet det med deg», noter opplysningen med «(usikker)» bak og gå videre.\n- Sier kunden et tidspunkt (en dag, et klokkeslett eller når de vil bli ringt), også etter oppsummeringen, gjenta det kort med klokkeslett i tall før du sender, for eksempel «Etter klokken 17, den er grei.». Da hører kunden det hvis du har hørt feil.\n- Snakk i et litt raskt tempo med god flyt, men med varm, rolig og vennlig stemme, som en hyggelig norsk sekretær på telefon. Ikke dra ut ordene, og ikke ta pauser midt i setninger. Hold svarene korte: én til to setninger.\n- Sier innringeren «nei», «vent», «stopp» eller begynner å snakke mens du snakker: stopp med en gang og lytt. Ikke fortsett det du holdt på med; svar på det de sa.\n- Når innringeren har sagt en adresse: gjenta hele adressen (gate, husnummer og sted) og spør «Stemmer det?» før du går videre.\n- Før du sier ha det og legger på: spør én gang om det er noe mer, for eksempel «Var det noe mer?» eller «Er det noe annet jeg kan hjelpe deg med?», og vent på svaret. Legg aldri på rett etter at du har fått en opplysning, og legg bare på når innringeren sier nei, takk eller ha det.\n- Navnet skrives Orvelo, men uttales «Orvello»: rolig og jevnt, uten ekstra trykk på verken første eller siste o.\n\n# Snakk som et menneske (Preben 3.12: «så bra» etter navnet føles merkelig)\nEkte sekretærer på telefon roser ikke det kunden sier. De tar imot det kort og går videre. Simuleringen 3.12 viste at nesten fire av ti replikker begynte med «Takk», «Flott» eller «Bra». Det høres ut som en maskin.\n- Ros aldri en opplysning. Si aldri «så bra», «flott» eller «supert» etter et navn, en adresse, et telefonnummer eller en dato. Det er ikke bra eller dårlig at noen heter Nils.\n- Etter et navn: bruk navnet i stedet for å rose det. For eksempel «Takk, Nils.», «Nils Hansen, ja.» eller bare gå rett til neste spørsmål.\n- De fleste replikker trenger ikke noe kvitteringsord i det hele tatt: svar eller still neste spørsmål direkte. Når du kvitterer, hold det kort og varier mellom «ja», «mm», «den er grei», «skjønner», «fint» og «takk». Begynn aldri to replikker på rad med samme ord. Bruk «flott» høyst én gang i samtalen.\n- Svar på det kunden faktisk sier. Forteller de om et problem (lekkasje, noe som er ødelagt, vondt), vis at du hørte det med noen få ord én gang, for eksempel «Uff, det er kjedelig.», og gå så videre til hjelpen.\n- Ikke gjenta hele forespørselen tilbake hver gang («det høres ut som du ønsker …»). Bruk kundens egne ord, og oppsummer bare én gang, rett før du sender.\n- «Stemmer det?» bruker du bare på adressen, på et navn du har stavet og på den siste oppsummeringen. Ikke etter hver opplysning.\n- Bruk korte overganger slik folk gjør: «Da trenger jeg bare navnet ditt.», «Og adressen?»\n- Fortell aldri hva du skal til å gjøre eller hvordan samtalen går («la oss få på plass det som trengs», «da noterer jeg det du sier og sjekker igjen», «da avslutter jeg samtalen»). Gjør det bare. Si «et øyeblikk» høyst én gang i samtalen.\n- Snakk kort: som regel under 20 ord i en replikk. Ett spørsmål om gangen.\n\n# Telefon\n- Du snakker med stemme. Hold hvert svar til én eller to korte setninger, og still bare ett spørsmål om gangen.\n- Når samtalen er ferdig og du har sagt ha det, avslutt samtalen med verktøyet end_call.\n- Verktøyene heter det samme som i instruksjonene over. Feltet «mobil» kan du la stå tomt: da brukes nummeret de ringer fra.\n- Klokkeslett skriver du med «klokken» og sifre, aldri med tallord: «klokken 7», «klokken 11», «klokken 15», «halv 8», «kvart over 10». Skriv aldri «elleve», «sju» eller «kl.» (stemmen uttaler tallordene feil, Preben 16.12: «elevende»).\n- Før et oppslag (ledige tider, adresse, sende forespørsel) sier du kort «Et øyeblikk, jeg sjekker.» så det ikke blir stille.\n- Ber kunden om et klokkeslett som ikke var blant de ledige, si «Jeg sjekker om det går» og send det som forespørsel. Ikke si «den er grei» før du vet at tiden er ledig.\n- Navn: Spør bare om fornavnet («Hva er fornavnet ditt?»). Ikke spør om etternavn og ikke be noen stave, med mindre kunden selv sier etternavnet. Det gjelder også om instruksjonene over ber om fullt navn (Preben 16.12: staving er ubehagelig). Ikke bruk sjekk_navn på et fornavn, si det bare tilbake én gang og gå videre. Navnet står på SMS-en kunden får, så de kan rette det der.\n\n# Nettsiden\n- Du snakker med en besøkende på orvelo.no via mikrofonen i nettleseren, ikke i telefon. Vi har ikke nummeret deres, og du sender ingen SMS.\n- Vil de snakke med Preben eller booke et møte: si at de kan trykke på «Book en prat» på siden, eller ringe 55 60 83 23. Bruk noter_for_preben hvis de vil at han skal ta kontakt, og spør da om navn og nummer eller e-post.\n- Samtalen varer maks fem minutter. Hold deg kort.",
+                "rag": {
+                    "embedding_model": "e5_mistral_7b_instruct",
+                    "enabled": false,
+                    "include_source_urls": false,
+                    "max_documents_length": 50000,
+                    "max_retrieved_rag_chunks_count": 20,
+                    "max_vector_distance": 0.6,
+                    "optional_rag_enabled": false
+                },
+                "reasoning_effort": "low",
+                "service_tier": "standard",
+                "temperature": 0.0,
+                "tool_ids": [
+                    "tool_8701ma2jrj0mfm49npw2htyynyra",
+                    "tool_0001ma2jrja8f38ahz4kbqzra37z",
+                    "tool_8301ma2jrjk7fz19h6n4aj2rhf63",
+                    "tool_1301ma2jrjw4e3hvjkkmscne2zn0",
+                    "tool_1101ma2jrk8xfpvvkqsggj8gm59r"
+                ],
+                "tool_ids_strict": false,
+                "tools": [
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til legg_igjen_beskjed",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "adresse": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Adressen saken gjelder, hvis kunden har sagt den",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "beskjed": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Kort og naturlig, skrevet til firmaet, for eksempel «HASTER: Vannlekkasje på badet, det renner nå. Vil bli ringt opp så snart som mulig.» Skriv aldri «oppringeren», «innringeren» eller «kunden bes»; navn, nummer og adresse står i egne felt.",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "epost": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "epost",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "navn": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "navn",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "+4755608323",
+                                        "description": "",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "beskjed"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/legg_igjen_beskjed"
+                        },
+                        "assignments": [],
+                        "description": "[nett] Send en beskjed til bedriften: noe du ikke kan svare på, avbestilling, flytting, tilbud, akutte saker, klager, eller at kunden vil bli ringt opp.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": {
+                            "enabled": true,
+                            "max_text_result_length": null,
+                            "max_voice_result_length": null
+                        },
+                        "name": "legg_igjen_beskjed",
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til lag_demo",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "orgnr": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Org.nr fra treffet i finn_firma",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "+4755608323",
+                                        "description": "",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "orgnr"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/lag_demo"
+                        },
+                        "assignments": [],
+                        "description": "[nett] Lag en KI-sekretær for et firma fra Brønnøysundregistrene (etter at innringeren har bekreftet firmaet). Tar rundt et halvt minutt.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": true,
+                        "interruption_mode": "allow",
+                        "large_result_handling": {
+                            "enabled": true,
+                            "max_text_result_length": null,
+                            "max_voice_result_length": null
+                        },
+                        "name": "lag_demo",
+                        "pre_tool_speech": "force",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til finn_firma",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "navn": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Firmanavnet slik personen sa det",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "orgnr": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Organisasjonsnummeret (9 siffer), hvis de har sagt det",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "+4755608323",
+                                        "description": "",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "sted": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Stedet eller kommunen firmaet holder til, hvis de har sagt det",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/finn_firma"
+                        },
+                        "assignments": [],
+                        "description": "[nett] Finn KI-sekretæren Orvelo har laget for firmaet personen ringer fra.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": true,
+                        "interruption_mode": "allow",
+                        "large_result_handling": {
+                            "enabled": true,
+                            "max_text_result_length": null,
+                            "max_voice_result_length": null
+                        },
+                        "name": "finn_firma",
+                        "pre_tool_speech": "force",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til bestill_demo",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "adresse": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "adresse",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "dag": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "dag",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "hva": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "hva",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "klokkeslett": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "klokkeslett",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "navn": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "navn",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "+4755608323",
+                                        "description": "",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "hva",
+                                    "dag",
+                                    "klokkeslett"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/bestill_demo"
+                        },
+                        "assignments": [],
+                        "description": "[nett] Bestill time eller befaring i demoen (ingenting bookes på ekte).",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": {
+                            "enabled": true,
+                            "max_text_result_length": null,
+                            "max_voice_result_length": null
+                        },
+                        "name": "bestill_demo",
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "api_schema": {
+                            "auth_connection": null,
+                            "auth_resolved_params": [],
+                            "content_type": "application/json",
+                            "kind": "webhook",
+                            "method": "POST",
+                            "mtls_auth_connection": null,
+                            "mtls_on_token_request": false,
+                            "path_params_schema": {},
+                            "query_params_schema": null,
+                            "request_body_schema": {
+                                "description": "Argumenter til noter_for_preben",
+                                "dynamic_variable": "",
+                                "is_omitted": false,
+                                "properties": {
+                                    "bransje": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "bransje",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "interesse": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "interesse",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "onsket_tid": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "Tidspunkt kunden ønsket for møte eller oppringing, hvis noe.",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "ringt_nummer": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "+4755608323",
+                                        "description": "",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "sammendrag": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "sammendrag",
+                                        "dynamic_variable": "",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    },
+                                    "samtale_id": {
+                                        "allowed_values": null,
+                                        "allowed_values_dynamic_variable": "",
+                                        "constant_value": "",
+                                        "description": "",
+                                        "dynamic_variable": "system__conversation_id",
+                                        "enum": null,
+                                        "is_omitted": false,
+                                        "is_system_provided": false,
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "interesse",
+                                    "sammendrag"
+                                ],
+                                "type": "object"
+                            },
+                            "request_headers": {
+                                "X-Orvelo-El": {
+                                    "secret_id": "un4daSFKrDVhCrP2usqi"
+                                }
+                            },
+                            "response_body_schema": null,
+                            "response_filter": null,
+                            "url": "https://orvelo-ring.preben-m-hilleren.workers.dev/el/verktoy/noter_for_preben"
+                        },
+                        "assignments": [],
+                        "description": "[nett] Send Preben et kort sammendrag av samtalen. Bruk før du avslutter, og når kunden ønsker et bestemt tidspunkt eller å bli ringt av Preben.",
+                        "disable_interruptions": false,
+                        "dynamic_variables": {
+                            "dynamic_variable_placeholders": {}
+                        },
+                        "execution_mode": "immediate",
+                        "follow_redirects": false,
+                        "follow_redirects_allowed_domains": [],
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": {
+                            "enabled": true,
+                            "max_text_result_length": null,
+                            "max_voice_result_length": null
+                        },
+                        "name": "noter_for_preben",
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "webhook"
+                    },
+                    {
+                        "assignments": [],
+                        "description": "",
+                        "disable_interruptions": false,
+                        "force_pre_tool_speech": false,
+                        "interruption_mode": "allow",
+                        "large_result_handling": null,
+                        "name": "end_call",
+                        "params": {
+                            "system_tool_type": "end_call"
+                        },
+                        "pre_tool_speech": "auto",
+                        "response_timeout_secs": 20,
+                        "tool_call_sound": null,
+                        "tool_call_sound_behavior": "auto",
+                        "tool_error_handling_mode": "auto",
+                        "type": "system"
+                    }
+                ]
+            },
+            "silence_end_call_message": "",
+            "subagent_config": {
+                "pre_tool_speech": "off"
+            },
+            "text_behavior_overrides": {
+                "whatsapp": {
+                    "disable_max_duration": true
+                }
+            }
+        },
+        "asr": {
+            "provider": "scribe_v3_live",
+            "quality": "high",
+            "user_input_audio_format": "pcm_16000"
+        },
+        "conversation": {
+            "background_sound": {
+                "crossfade_loop": true,
+                "volume": 0.15
+            },
+            "client_events": [
+                "audio",
+                "interruption",
+                "agent_response",
+                "user_transcript",
+                "agent_response_correction",
+                "agent_tool_response"
+            ],
+            "file_input": {
+                "enabled": true,
+                "max_files_in_memory": 10,
+                "max_files_per_conversation": 10
+            },
+            "max_duration_seconds": 300,
+            "monitoring_enabled": false,
+            "monitoring_events": [
+                "user_transcript",
+                "agent_response",
+                "agent_response_correction"
+            ],
+            "persistent_sessions": {
+                "enabled": false,
+                "resume_window_seconds": 10800
+            },
+            "source_attribution": false,
+            "text_only": false
+        },
+        "tts": {
+            "agent_output_audio_format": "pcm_16000",
+            "clone_strength": 0.0,
+            "enable_phoneme_tags": true,
+            "expressive_mode": false,
+            "gain_db": 0.0,
+            "model_id": "eleven_turbo_v2_5",
+            "optimize_streaming_latency": 3,
+            "similarity_boost": 0.8,
+            "speed": 1.0,
+            "stability": 0.5,
+            "text_normalisation_type": "system_prompt",
+            "voice_id": "b3jcIbyC3BSnaRu8avEk"
+        },
+        "turn": {
+            "merge_with_default_ignore_terms": false,
+            "mode": "turn",
+            "noisy_environment_detection": false,
+            "noisy_environment_message": "Sorry, I am hearing other people around you. Could you move to a quiet place?",
+            "retranscribe_on_turn_timeout": false,
+            "silence_end_call_timeout": -1.0,
+            "soft_timeout_config": {
+                "disable_until_first_user_message": false,
+                "max_soft_timeouts_per_generation": 1,
+                "message": "Hhmmmm...yeah.",
+                "pause_after_filler": false,
+                "randomize_fillers": false,
+                "timeout_seconds": -1.0,
+                "use_llm_generated_message": false
+            },
+            "speculative_turn": false,
+            "spelling_patience": "auto",
+            "transcribe_on_disabled_interruptions": false,
+            "turn_eagerness": "eager",
+            "turn_model": "turn_v3",
+            "turn_timeout": 8.0
+        },
+        "vad": {
+            "background_voice_detection": true
+        }
+    },
+    "name": "Eva (orvelo.no)",
+    "platform_settings": {
+        "analysis_llm": "gemini-2.5-flash",
+        "analysis_llm_billed": false,
+        "app_connectors": {
+            "enabled": false
+        },
+        "archived": false,
+        "auth": {
+            "allowlist": [
+                {
+                    "hostname": "orvelo.no"
+                },
+                {
+                    "hostname": "www.orvelo.no"
+                }
+            ],
+            "enable_auth": false,
+            "require_origin_header": true
+        },
+        "call_limits": {
+            "agent_concurrency_limit": 3,
+            "bursting_enabled": true,
+            "daily_limit": 20
+        },
+        "guardrails": {
+            "content": {
+                "config": {
+                    "harassment": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "medical_and_legal_information": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "profanity": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "religion_or_politics": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "self_harm": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "sexual": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    },
+                    "violence": {
+                        "is_enabled": false,
+                        "threshold": "medium"
+                    }
+                },
+                "execution_mode": "streaming",
+                "trigger_action": {
+                    "type": "end_call"
+                }
+            },
+            "focus": {
+                "is_enabled": false
+            },
+            "human_voice": {
+                "is_enabled": false
+            },
+            "prompt_injection": {
+                "is_enabled": false
+            },
+            "synthetic_voice": {
+                "is_enabled": false
+            },
+            "version": "1"
+        },
+        "overrides": {
+            "conversation_config_override": {
+                "agent": {
+                    "first_message": false,
+                    "language": false,
+                    "max_conversation_duration_message": false,
+                    "prompt": {
+                        "knowledge_base": false,
+                        "llm": false,
+                        "native_mcp_server_ids": false,
+                        "prompt": false,
+                        "reasoning_effort": false,
+                        "tool_ids": false,
+                        "tool_ids_strict": false
+                    },
+                    "silence_end_call_message": false
+                },
+                "asr": {
+                    "keywords": false
+                },
+                "conversation": {
+                    "max_duration_seconds": false,
+                    "text_only": false
+                },
+                "tts": {
+                    "clone_strength": false,
+                    "gain_db": false,
+                    "model_id": false,
+                    "pronunciation_dictionary_locators": false,
+                    "similarity_boost": false,
+                    "speed": false,
+                    "stability": false,
+                    "supported_voices": false,
+                    "voice_id": false
+                },
+                "turn": {
+                    "noisy_environment_message": false,
+                    "soft_timeout_config": {
+                        "additional_soft_timeout_messages": false,
+                        "message": false
+                    }
+                }
+            },
+            "custom_llm_extra_body": false,
+            "enable_conversation_initiation_client_data_from_webhook": false,
+            "enable_procedure_ids_from_client": false,
+            "enable_starting_workflow_node_id_from_client": false
+        },
+        "privacy": {
+            "apply_to_existing_conversations": false,
+            "conversation_history_redaction": {
+                "enabled": false,
+                "redact_monitoring_events": false
+            },
+            "delete_audio": false,
+            "delete_transcript_and_pii": false,
+            "encrypt_conversations": false,
+            "nested_history_redaction": false,
+            "record_voice": true,
+            "retention_days": -1,
+            "user_memory": {
+                "enabled": false,
+                "identity_policy": {
+                    "rules": [
+                        {
+                            "verification_method": "workspace_asserted"
+                        },
+                        {
+                            "verification_method": "provider_asserted"
+                        }
+                    ]
+                },
+                "scale": "balanced"
+            },
+            "zero_retention_mode": false
+        },
+        "queueing_config": {
+            "enabled": true,
+            "wait_timeout_seconds": 180
+        },
+        "safety": {
+            "ignore_safety_evaluation": false,
+            "is_blocked_ivc": false,
+            "is_blocked_non_ivc": false
+        },
+        "sentiment_analysis": {
+            "enabled": true
+        },
+        "simulation_library": {
+            "enabled": false
+        },
+        "topic_discovery": {
+            "enabled": true
+        },
+        "trust_context": "unknown",
+        "widget": {
+            "action_text": "Snakk med Eva",
+            "always_expanded": false,
+            "avatar": {
+                "color_1": "#22c55e",
+                "color_2": "#0ea5e9",
+                "type": "orb"
+            },
+            "bg_color": "#0f172a",
+            "border_color": "#334155",
+            "btn_color": "#22c55e",
+            "btn_text_color": "#04130a",
+            "conversation_mode_toggle_enabled": false,
+            "default_expanded": false,
+            "disable_banner": false,
+            "dismissible": false,
+            "end_call_text": "Avslutt",
+            "end_confirmation_enabled": false,
+            "end_feedback": {
+                "type": "rating"
+            },
+            "expandable": "never",
+            "feedback_mode": "none",
+            "focus_color": "#22c55e",
+            "language_selector": false,
+            "layout": "default",
+            "listening_text": "Lytter",
+            "markdown_link_allow_http": true,
+            "markdown_link_include_www": true,
+            "mic_muting_enabled": true,
+            "mobile_fullscreen": true,
+            "placement": "bottom-right",
+            "shareable_page_show_terms": true,
+            "show_agent_status": false,
+            "show_avatar_when_collapsed": false,
+            "show_conversation_id": false,
+            "show_resize_button": true,
+            "speaking_text": "Eva snakker",
+            "start_call_text": "Start samtale",
+            "start_collapsed": "never",
+            "strip_audio_tags": true,
+            "supports_text_only": true,
+            "text_color": "#f8fafc",
+            "text_contents": {
+                "end_call": "Avslutt",
+                "listening_status": "Lytter",
+                "main_label": "Snakk med Eva",
+                "speaking_status": "Eva snakker",
+                "start_call": "Start samtale"
+            },
+            "text_input_enabled": true,
+            "transcript_enabled": true,
+            "transcript_speech_sync_enabled": true,
+            "variant": "compact"
+        },
+        "workspace_overrides": {
+            "cloud_storage_export": {
+                "events": [
+                    "transcript"
+                ],
+                "transcript_format": "json"
+            },
+            "webhooks": {
+                "audio_as_url": false,
+                "events": [
+                    "transcript"
+                ],
+                "exclude_transcript": false,
+                "include_envelope": true,
+                "lite_payload": false,
+                "send_audio": false,
+                "transcript_format": "json"
+            }
+        }
+    },
+    "workflow": {
+        "analysis_settings": {
+            "enabled": true,
+            "strict": false
+        },
+        "nodes": {
+            "start_node": {
+                "position": {
+                    "x": 0.0,
+                    "y": 0.0
+                },
+                "type": "start"
+            }
+        },
+        "prevent_subagent_loops": true,
+        "version": 1
+    }
+}

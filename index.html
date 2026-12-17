@@ -291,7 +291,7 @@ if(!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentEle
   <section class="hero hero--pro">
     <div class="hero-bg" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="hero-copy">
-      <a class="hero-badge" href="#assistentene"><b>Nytt</b> Ring 55 60 83 23 og snakk med Eva</a>
+      <a class="hero-badge" href="#demo"><b>Nytt</b> Snakk med Eva her på siden, eller ring 55 60 83 23</a>
       <div class="eyebrow">For håndverkere og servicebedrifter</div>
       <h1>Din egen KI&#8209;sekretær. <span class="grad">Svarer kundene døgnet rundt.</span></h1>
       <p class="lead">Orvelo lager en KI-sekretær for firmaet ditt. Den kjenner tjenestene, prisene og åpningstidene dine, snakker og skriver norsk, og svarer kundene døgnet rundt via en lenke på nettsiden din. Når kunden vil ha en avtale, foreslår den ledige tider.</p>
@@ -351,6 +351,7 @@ if(!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentEle
     <h2>Hør en kunde snakke med sekretæren</h2>
     <p>Velg fag og firmanavn, og trykk på «Spill av samtalen». Skru på lyden for å høre stemmen.</p>
     <p class="ring-demo">📞 <b>Eller ring og snakk med sekretæren selv: <a href="tel:+4755608323">55 60 83 23</a>.</b> Eva svarer og spør hvilket firma du ringer fra. Så svarer hun som om hun var sekretæren deres, og du kan teste med et vanlig kundespørsmål. Vil du snakke med meg etterpå, sender hun deg en lenke for å booke en prat på SMS.</p>
+    <p class="ring-demo">🎙️ <b>Eller snakk med Eva her på siden:</b> trykk på «Snakk med Eva» nede til høyre og gi nettleseren lov til å bruke mikrofonen. Det er samme Eva og samme stemme som på telefonen. Samtalen varer maks fem minutter.</p>
   </div>
   <p class="demo-note"><b>Dette virker i dag:</b> kunden trykker på en knapp på nettsiden din og snakker eller chatter med sekretæren, slik som i demoen. Med Normal booker den rett i kalenderen og sender SMS til kunden. <b>Nå svarer den også telefonen</b> <span class="pill ok">Ny</span>: med Normal får du ditt eget nummer og viderekobler telefonen din dit når du ikke rekker å svare. Ring 55 60 83 23 og hør selv.</p>
   <div class="controls">
@@ -1551,5 +1552,8 @@ if(!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentEle
   });
 })();
 </script>
+<!-- Eva på nettsiden: ElevenLabs-agenten «Eva (orvelo.no)», laget med tools/el-nett-agent.mjs. Virker bare fra orvelo.no. -->
+<elevenlabs-convai agent-id="agent_6301ma2jrkt7ftfsbg7x5x7rkr88"></elevenlabs-convai>
+<script src="https://unpkg.com/@elevenlabs/convai-widget-embed@0.34.0" async type="text/javascript"></script>
 </body>
 </html>

@@ -33,7 +33,9 @@ const HEMMELIG = process.env.EL_HEMMELIG_ID ? { secret_id: process.env.EL_HEMMEL
 if (!HEMMELIG) { console.error("Mangler EL_HEMMELIG_ID (secret_id i ElevenLabs) eller EL_HEMMELIG (samme verdi som på orvelo-ring)"); process.exit(1); }
 
 // Verktøyene: ett webhook-verktøy per sekretærverktøy. Finnes det fra før (samme navn), oppdateres det.
-const finnes = new Map(((await api("/v1/convai/tools").catch(() => ({ tools: [] }))).tools || []).map((t) => [t.tool_config && t.tool_config.name, t.id]));
+const finnes = new Map(((await api("/v1/convai/tools").catch(() => ({ tools: [] }))).tools || [])
+  .filter((t) => !String(t.tool_config && t.tool_config.description || "").startsWith("[nett] ")) // nettsidens egne (tools/el-nett-agent.mjs)
+  .map((t) => [t.tool_config && t.tool_config.name, t.id]));
 const toolIds = [];
 // Kundens verktøy + demoverktøyene (demonummeret, EL_DEMO_NR). legg_igjen_beskjed finnes i begge: kundens versjon brukes.
 const alle = telefonVerktoy(true);
