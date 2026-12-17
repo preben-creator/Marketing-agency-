@@ -968,14 +968,19 @@ export async function telefonStartlenke(env, b, url) {
   const nokkel = "startlenke:" + (org.length === 9 ? org : (profilId || firma.toLowerCase().replace(/[^a-z0-9æøå]+/g, "-").slice(0, 60)));
   // Preben 17.12: SMS fra Twilio med avsender «Orvelo» ble vist som levert, men kom aldri fram. Sveve når fram,
   // så startlenken sendes herfra når innringeren ber om SMS (b.sms) og Sveve er satt opp.
-  const smsTekst = (l) => `Hei! Her er lenken for å starte Eva for ${firma}. De første 14 dagene er gratis. Velg pakke og signer, så ringer Preben deg og setter opp resten: ${l}`;
+  // Kort og rolig tekst uten «gratis» og lange workers.dev-lenker: Google Meldinger merket den gamle som søppel (17.12).
+  const smsTekst = (l) => `Hei${b.navn ? " " + tekst(b.navn, 40).split(" ")[0] : ""}, her er avtalen for ${firma} som du ba Eva om. Prøveperioden er 14 dager. Preben ringer deg når den er signert. ${l}\nHilsen Orvelo`;
   const sendStartSms = async (l) => {
     if (!b.sms || !fra || !brukSveve(env)) return null;
     try { const r = await sveveSms(env, fra, smsTekst(l), null, env.SVEVE_AVSENDER || "Orvelo"); return { ok: r.ok, via: "sveve", feil: r.feil || "" }; }
     catch (e) { return { ok: false, via: "sveve", feil: String(e && e.message || e) }; }
   };
   const gml = await env.KUNDER.get(nokkel, "json");
-  if (gml && gml.lenke) return json({ lenke: gml.lenke, firma, ny: false, sms: await sendStartSms(gml.lenke) }, 200);
+  if (gml && gml.lenke) {
+    // Lenker laget før 17.12 pekte rett på workers.dev. Send dem som orvelo.no-lenke (samme avtale), det ser tryggere ut i SMS.
+    const lenke = startLenkeNy(env, gml.lenke);
+    return json({ lenke, firma, ny: false, sms: await sendStartSms(lenke) }, 200);
+  }
   const dag = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
   const antall = Number(await env.KUNDER.get("startdag:" + dag)) || 0;
   if (antall >= tallEnv(env.START_PER_DAG, 30)) return json({ feil: "Grensen for startlenker i dag er nådd." }, 429);
@@ -1013,6 +1018,11 @@ export async function telefonStartlenke(env, b, url) {
     "Du får en ny e-post når den er signert. Ring gjerne i morgen hvis den ikke er signert.",
   ].filter(Boolean)).catch(() => {});
   return json({ lenke, firma, ny: true, sms: await sendStartSms(lenke) }, 200);
+}
+
+export function startLenkeNy(env, lenke) {
+  const m = String(lenke || "").match(/^https:\/\/[^/]*workers\.dev\/avtale\/?\?(id=[^&]+&t=[^&]+)$/);
+  return m ? `${env.AVTALE_URL || "https://orvelo.no"}/avtale/?${m[1]}` : lenke;
 }
 
 async function provBrreg(orgnr) {

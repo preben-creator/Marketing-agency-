@@ -76,7 +76,7 @@ sjekk(sveve.length === 0 && s1.d.sms === null, "uten sms-ønske eller Sveve: ing
 Object.assign(env, { SVEVE_USER: "u", SVEVE_PASSWD: "p", SVEVE_SVAR_KODE: "k" });
 const s3 = await signert("/telefon/startlenke", { orgnr: "912345678", fra: "+4741232557", sms: true });
 sjekk(s3.d.sms && s3.d.sms.ok && s3.d.sms.via === "sveve" && sveve.length === 1 && sveve[0].to === "41232557"
-  && /starte Eva for BERG RØR AS[\s\S]*14 dagene er gratis[\s\S]*orvelo\.no\/avtale\/\?id=/.test(sveve[0].msg) && sveve[0].msg.includes(s1.d.lenke)
+  && /avtalen for BERG RØR AS som du ba Eva om[\s\S]*14 dager[\s\S]*orvelo\.no\/avtale\/\?id=/.test(sveve[0].msg) && !/gratis|workers\.dev/.test(sveve[0].msg) && sveve[0].msg.includes(s1.d.lenke)
   && sveve[0].from === "Orvelo" && sveve[0].reply === false, "startlenken sendes på SMS via Sveve når orvelo-ring ber om det");
 const bk = await signert("/telefon/bookingsms", { fra: "+4741232557", lenke: "https://calendar.app.google/abc" });
 sjekk(bk.d.sms && bk.d.sms.ok && sveve.length === 2 && sveve[1].to === "41232557" && /booke et uforpliktende møte[\s\S]*https:\/\/calendar\.app\.google\/abc/.test(sveve[1].msg) && sveve[1].from === "Orvelo" && sveve[1].reply === false, "bookinglenken sendes via Sveve");
