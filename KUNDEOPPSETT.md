@@ -14,7 +14,7 @@ Fra signert avtale til Eva svarer kundens telefon. Rundt 30 minutter for deg, 5 
 ## 2. Eget nummer
 
 1. GitHub → Actions → **Nytt kundenummer** → Run workflow:
-   - `finn` viser ledige norske numre (gratis).
+   - `finn` viser ledige norske numre (gratis). 17.12 hadde Twilio ingen norske numre på lager for direkte kjøp; da må nummeret bestilles i Twilio Console → Buy a number → «Can't find a number?» (Norge, Local, samme bundle), og så kjøres `koble`. Regn med 1–2 virkedager.
    - `kjop` + kunde-id kjøper det første ledige (ca. 3,90 $/mnd) og kobler det til Eva i ElevenLabs.
    - `koble` + nummer + kunde-id når nummeret alt finnes i Twilio (for eksempel bestilt via «Can't find a number?»).
    Kjøringen må godkjennes (miljøet `produksjon`). Trenger secrets `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `ELEVENLABS_API_KEY`.
