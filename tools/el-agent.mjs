@@ -8,7 +8,7 @@
 // Valgfritt: EL_STEMME (standard Emma, Bergen), EL_LLM, EL_TTS (standard eleven_turbo_v2_5), RING_URL.
 import { telefonVerktoy } from "../worker/sekretar-worker.js";
 import { elVerktoy, EL_TILLEGG } from "../worker/el-agent.js";
-import { INN_VERKTOY } from "../worker/ringeagent-worker.js";
+import { INN_VERKTOY, START_VERKTOY } from "../worker/ringeagent-worker.js";
 
 const KEY = process.env.ELEVENLABS_API_KEY;
 const RING = (process.env.RING_URL || "https://orvelo-ring.preben-m-hilleren.workers.dev").replace(/\/$/, "");
@@ -39,7 +39,7 @@ const finnes = new Map(((await api("/v1/convai/tools").catch(() => ({ tools: [] 
 const toolIds = [];
 // Kundens verktøy + demoverktøyene (demonummeret, EL_DEMO_NR). legg_igjen_beskjed finnes i begge: kundens versjon brukes.
 const alle = telefonVerktoy(true);
-for (const v of INN_VERKTOY({})) if (!alle.some((a) => a.name === v.name) && v.name !== "legg_paa") alle.push(v);
+for (const v of [...INN_VERKTOY({}), ...START_VERKTOY]) if (!alle.some((a) => a.name === v.name) && v.name !== "legg_paa") alle.push(v);
 for (const tool_config of elVerktoy(alle, RING, HEMMELIG)) {
   const id = finnes.get(tool_config.name);
   const d = id ? await api(`/v1/convai/tools/${id}`, "PATCH", { tool_config }) : await api("/v1/convai/tools", "POST", { tool_config });

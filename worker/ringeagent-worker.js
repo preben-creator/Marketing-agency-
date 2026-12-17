@@ -50,9 +50,12 @@
 // fra orvelo-sekretar via /telefon/*, så telefonen, chatten og stemmen på nettsiden svarer likt.
 // Twilio-nummer: sett «A call comes in» til Webhook, HTTP POST, https://orvelo-ring.<navn>.workers.dev/twilio/innring
 // (samme adresse for alle nummer). Telnyx-nummer: koble nummeret til Voice API-appen (webhook /telnyx).
+//   EL_TELEFON_ID        (Text,   valgfri)  ElevenLabs phone_number_id for demonummeret. Med ELEVENLABS_API_KEY og EL_DEMO_NR ringer
+//                                          Eva (ElevenLabs) tilbake fra «ring meg»-siden i stedet for den gamle kjeden (17.12).
+//   EL_AGENT_ID          (Text,   valgfri)  ElevenLabs-agenten som ringer ut, standard Eva (Orvelo) agent_3301m9z1jwtjfk7af240rzt5x0ed
 //   TEST_NUMMER          (Text,   valgfri)  ditt eget nummer: hopper over SMS-koden (koden blir 0000) mens Twilio er prøvekonto
 
-import { elRute } from "./el-agent.js";
+import { elRute, elUtKlar, elRingUt } from "./el-agent.js";
 
 export const BOOKING_URL_DEFAULT = "https://calendar.app.google/24niGvpRRwPqNqr28";
 const VARSEL_EPOST_DEFAULT = "hilleren.bedrift@gmail.com";
@@ -493,6 +496,14 @@ export const INN_VERKTOY = (k = {}) => [
   },
   ...VERKTOY,
 ];
+
+// Bare i ElevenLabs-demoen (el-agent.js): Eva sender en ferdig utfylt avtale med 14 dager gratis (Preben 17.12).
+export const START_VERKTOY = [{
+  type: "function",
+  name: "send_startlenke",
+  description: "Send innringeren en SMS med lenken der de starter Eva selv: en ferdig utfylt avtale for firmaet, der de velger pakke og signerer. De første 14 dagene er gratis. Bruk når de vil prøve, kjøpe eller komme i gang.",
+  parameters: { type: "object", properties: { navn: { type: "string", description: "Fornavnet til den du snakker med, hvis du vet det" } }, required: [] },
+}];
 
 export const VERKTOY = [
   {
@@ -2303,7 +2314,12 @@ async function ringEndepunkt(request, env, url) {
   const samtaleSig = await hmac(env.TWILIO_AUTH_TOKEN, `samtale|${til}|${naa}`);
   const wss = `wss://${url.host}/media`;
 
-  if (brukTelnyx(env)) {
+  if (elUtKlar(env)) {
+    // Eva (ElevenLabs) ringer fra demonummeret, samme agent som svarer 55 60 83 23 (Preben 17.12). Hun kan lage
+    // demoen deres, sende bookinglenken og sende en ferdig utfylt avtale med 14 dager gratis.
+    const r = await elRingUt(env, { til, navn, firma });
+    if (!r.ok) return json({ feil: `Fikk ikke ringt (${r.feil}).` }, 502);
+  } else if (brukTelnyx(env)) {
     // Telnyx sender ikke egne parametere i stream-starten, så de ligger i URL-en (signert som før).
     const q = new URLSearchParams({ til, ts: naa, sig: samtaleSig, navn, firma });
     const r = await telnyx(env, "calls", {
@@ -2460,7 +2476,7 @@ export default {
     }
 
     if (url.pathname === "/" || url.pathname === "/index.html") {
-      return new Response(side(url.searchParams.get("firma") || "", env.BOOKING_URL || BOOKING_URL_DEFAULT), {
+      return new Response(side(url.searchParams.get("firma") || "", env.BOOKING_URL || BOOKING_URL_DEFAULT, elUtKlar(env) ? "Eva" : "Petter"), {
         headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" },
       });
     }
@@ -2475,7 +2491,7 @@ const SAMTYKKETEKST =
   "Jeg ber om at Orvelo ringer meg én gang på dette nummeret med en KI-assistent (automatisk stemme) " +
   "for å fortelle om KI-sekretær-tjenesten og avtale et møte.";
 
-export function side(firma, bookingUrl) {
+export function side(firma, bookingUrl, agent = "Petter") {
   const f = xmlEsc(firma.slice(0, 80));
   return `<!doctype html>
 <html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -2494,7 +2510,7 @@ button{width:100%;padding:14px;border:0;border-radius:10px;background:var(--akse
 .skjult{display:none}.felle{position:absolute;left:-9999px}.liten{font-size:.85rem;margin-top:18px}.liten a{color:var(--aksent)}
 </style></head><body><main><div class="kort">
 <h1>Hør hvordan en KI-sekretær høres ut</h1>
-<p>Legg inn mobilnummeret ditt, så ringer Petter, vår KI-assistent, deg om et øyeblikk. Han forteller hvordan Orvelo kan svare telefonen for bedriften din, og kan avtale et kort møte med Preben.</p>
+<p>${agent === "Eva" ? "Legg inn mobilnummeret ditt, så ringer Eva, vår KI-sekretær, deg med en gang. Si hva firmaet ditt heter, så svarer hun som om hun var deres egen sekretær. Liker du det du hører, sender hun deg en lenke der du starter 14 dager gratis, eller en lenke for å avtale en prat med Preben." : "Legg inn mobilnummeret ditt, så ringer Petter, vår KI-assistent, deg om et øyeblikk. Han forteller hvordan Orvelo kan svare telefonen for bedriften din, og kan avtale et kort møte med Preben."}</p>
 <form id="steg1">
 <label for="navn">Navnet ditt</label><input id="navn" type="text" autocomplete="name" maxlength="60">
 <label for="firma">Bedrift</label><input id="firma" type="text" value="${f}" maxlength="80">

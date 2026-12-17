@@ -102,3 +102,17 @@ Svarer innringeren ja, lager han en prøve-sekretær mens de venter, på samme m
 Det tar rundt et halvt minutt. Sekretæren lages ut fra Brønnøysund og nettsiden til firmaet, og lagres i 14 dager.
 Grenser: samme dagsgrense som på nettsiden (`PROV_PER_DAG`), høyst 3 per innringer per døgn og 2 per samtale.
 Dette skjer i orvelo-sekretar (`/telefon/firmasok` og `/telefon/lagdemo`).
+
+## Eva ringer tilbake og sender «Start gratis»-lenken (17.12.2026)
+
+To ting som korter ned veien fra første kontakt til signert avtale:
+
+1. **«Start gratis» i demosamtalen.** Liker innringeren det Eva gjør på demonummeret, sender hun en SMS med en ferdig utfylt
+   avtale (`/avtale`-siden i orvelo-sekretar): firmaet fra Brønnøysund, Starter/Normal/Komplett og 14 dager gratis. Kunden
+   velger pakke og signerer selv. Preben får e-post når lenken sendes og når den signeres. Verktøyet heter `send_startlenke`.
+   Etter deploy må agenten få det nye verktøyet: `ELEVENLABS_API_KEY=… EL_HEMMELIG_ID=… EL_AGENT_ID=agent_3301m9z1jwtjfk7af240rzt5x0ed node tools/el-agent.mjs oppdater`
+   (kjør så `elevenlabs tools pull` i `elevenlabs/` så filene følger med).
+2. **«Ring meg» → Eva ringer med en gang.** Når noen har bekreftet nummeret sitt med SMS-koden, ringer Eva dem fra demonummeret
+   gjennom ElevenLabs (samme agent og verktøy som når de ringer selv). Krever på orvelo-ring:
+   `ELEVENLABS_API_KEY` (Secret), `EL_TELEFON_ID` (Text: phone_number_id for 55 60 83 23, står under Phone Numbers i ElevenLabs)
+   og `EL_DEMO_NR`. Mangler en av dem, ringer den gamle kjeden (Petter) som før. Bare folk som selv har bedt om det blir ringt.
