@@ -24,6 +24,7 @@ const SEKRETAR = { fetch: async (req) => {
   if (sti === "/telefon/firmasok") return Response.json({ treff: [{ orgnr: "912345678", navn: "BERG RØR AS", sted: "Bergen", fag: "rørlegger" }] });
   if (sti === "/telefon/lagdemo") return Response.json({ profil: { id: "berg-ror-ab12", navn: "Berg Rør AS", kortnavn: "Berg Rør", bransje: "rørlegger", apentTekst: "07–16" } });
   if (sti === "/telefon/varsel") return Response.json({ via: "resend" });
+  if (sti === "/telefon/bookingsms") return Response.json({ sms: startSms });
   if (sti === "/telefon/startlenke") return Response.json({ lenke: "https://sek.example/avtale?id=2026-001-berg-ror-as&t=abc", firma: "Berg Rør AS", ny: true, sms: startSms });
   return Response.json({ feil: "?" }, { status: 404 });
 } };
@@ -176,7 +177,16 @@ await test("Demonummeret: når orvelo-sekretar sender startlenken via Sveve, sen
   assert.equal(r.ok, true);
   assert.equal(tilSek.at(-1).b.sms, true);
   assert.equal(ute.slice(smsFor).filter((x) => x.url.includes("Messages.json")).length, 0, "ingen Twilio-SMS");
+  const b = await v("send_bookinglenke", {});
+  assert.equal(b.ok, true);
+  assert.equal(tilSek.at(-1).sti, "/telefon/bookingsms");
+  assert.equal(tilSek.at(-1).b.fra, "+4741232557");
+  assert.equal(ute.slice(smsFor).filter((x) => x.url.includes("Messages.json")).length, 0, "bookinglenken heller ikke via Twilio");
   startSms = null;
+  const v2 = (navn) => post(`/el/verktoy/${navn}`, { samtale_id: "conv_booking_twilio", innringer: "+4741232557", ringt_nummer: "+4755608323" }).then((r) => r.json());
+  const for2 = ute.length;
+  assert.equal((await v2("send_bookinglenke")).ok, true);
+  assert.equal(ute.slice(for2).filter((x) => x.url.includes("Messages.json")).length, 1, "uten Sveve: Twilio som reserve");
   delete env.EL_DEMO_NR;
 });
 

@@ -3609,6 +3609,14 @@ async function telefonRute(request, env, ctx, url) {
   }
   if (p === "/telefon/lagdemo") return telefonLagDemo(env, b);
   if (p === "/telefon/startlenke") return telefonStartlenke(env, b, url);
+  if (p === "/telefon/bookingsms") {
+    // Bookinglenken fra demosamtalen sendes også via Sveve (Twilio-SMS kom ikke fram 17.12). Fast tekst, bare https-lenke.
+    const til = mobilnr(b.fra), lenke = String(b.lenke || "");
+    if (!til || !/^https:\/\/[^\s]{5,300}$/.test(lenke)) return json({ feil: "Mangler mobil eller lenke." }, 400);
+    if (!brukSveve(env)) return json({ sms: null }, 200);
+    try { const r = await sveveSms(env, til, `Hei! Her er lenken for å booke et uforpliktende møte (30 min) med Preben i Orvelo: ${lenke}`); return json({ sms: { ok: r.ok, via: "sveve", feil: r.feil || "" } }, 200); }
+    catch (e) { return json({ sms: { ok: false, via: "sveve", feil: String(e && e.message || e) } }, 200); }
+  }
   const id = rensId(b.kunde);
   const [profilRaw, chatRaw, tillegg] = await Promise.all([
     id ? env.KUNDER.get("kunde:" + id, "json") : null, id ? env.KUNDER.get("chat:" + id, "json") : null, id ? env.KUNDER.get("tillegg:" + id, "json") : null]);

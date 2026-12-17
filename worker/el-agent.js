@@ -241,7 +241,11 @@ export async function demoVerktoy(env, navn, args, sid, fra) {
       if (!nr) res = { ok: false, melding: "Nummeret er ikke en norsk mobil. Si at de kan booke via lenken i e-posten." };
       else if (t.lenke) res = { ok: true, melding: "Lenken er allerede sendt." };
       else {
-        const r = await sendSms(env, nr, `Hei! Her er lenken for å booke et uforpliktende møte (30 min) med Preben i Orvelo: ${env.BOOKING_URL || BOOKING_URL_DEFAULT}`);
+        // Helst via Sveve i orvelo-sekretar (Twilio-SMS kom ikke fram 17.12); Twilio bare som reserve.
+        const lenke = env.BOOKING_URL || BOOKING_URL_DEFAULT;
+        const d = await tilSekretar(env, "/telefon/bookingsms", { fra: nr, lenke }).catch(() => ({}));
+        const r = d && d.sms && d.sms.ok ? d.sms
+          : await sendSms(env, nr, `Hei! Her er lenken for å booke et uforpliktende møte (30 min) med Preben i Orvelo: ${lenke}`);
         t.lenke = !!r.ok;
         res = r.ok ? { ok: true, melding: "SMS med bookinglenke er sendt." } : { ok: false, melding: "SMS feilet. Si at Preben sender lenken." };
       }
