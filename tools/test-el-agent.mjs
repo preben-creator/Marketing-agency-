@@ -23,12 +23,23 @@ const SEKRETAR = { fetch: async (req) => {
   if (sti === "/telefon/firmasok") return Response.json({ treff: [{ orgnr: "912345678", navn: "BERG RØR AS", sted: "Bergen", fag: "rørlegger" }] });
   if (sti === "/telefon/lagdemo") return Response.json({ profil: { id: "berg-ror-ab12", navn: "Berg Rør AS", kortnavn: "Berg Rør", bransje: "rørlegger", apentTekst: "07–16" } });
   if (sti === "/telefon/varsel") return Response.json({ via: "resend" });
+  if (sti === "/telefon/startlenke") return Response.json({ lenke: "https://sek.example/avtale?id=2026-001-berg-ror-as&t=abc", firma: "Berg Rør AS", ny: true });
   return Response.json({ feil: "?" }, { status: 404 });
 } };
 const env = { KUNDER: KV, SEKRETAR, TWILIO_AUTH_TOKEN: "t", TWILIO_ACCOUNT_SID: "AC", TWILIO_FROM: "+4755608323", OPENAI_API_KEY: "o", EL_HEMMELIG: "hemmelig" };
 const venter = [];
 const post = (sti, body, headers = { "X-Orvelo-El": "hemmelig" }) =>
   ring.fetch(new Request("https://ring.example" + sti, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) }), env, { waitUntil: (pr) => venter.push(pr) });
+
+// Twilio (SMS) og ElevenLabs (utgående samtale) er etterlignet.
+const ute = [];
+globalThis.fetch = async (u, o = {}) => {
+  const url = String(u);
+  ute.push({ url, body: o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : o.body ? JSON.parse(o.body) : null, headers: o.headers || {} });
+  if (url.includes("api.twilio.com")) return Response.json({ sid: "SM1" }, { status: 201 });
+  if (url.includes("api.elevenlabs.io")) return Response.json({ success: true, conversation_id: "conv_ut", callSid: "CA1" });
+  return new Response("?", { status: 404 });
+};
 
 let feil = 0;
 async function test(navn, f) { try { await f(); console.log("OK  ", navn); } catch (e) { feil++; console.log("FEIL", navn, "\n", e); } }
@@ -128,6 +139,68 @@ await test("Demonummeret: spør om firma, lager sekretæren og spiller den, e-po
   assert.match(varsel.b.felter.Demo, /Laget ny sekretær for Berg Rør AS[\s\S]*Demo-bestilling: befaring · fredag · 11:00 · Kari/);
   assert.ok(!tilSek.slice(antall).some((x) => x.sti === "/telefon/slutt"), "ikke kundens sluttrapport");
   delete env.EL_DEMO_NR;
+});
+
+await test("Demonummeret: send_startlenke sender ferdig utfylt avtale på SMS, bare én gang og bare når firmaet er kjent", async () => {
+  env.EL_DEMO_NR = "+4755608323";
+  const v = (navn, args, sid = "conv_start") => post(`/el/verktoy/${navn}`, { ...args, samtale_id: sid, innringer: "+4741232557", ringt_nummer: "+4755608323" }).then((r) => r.json());
+  assert.equal((await v("send_startlenke", {})).ok, false, "firmaet må være funnet først");
+  await v("finn_firma", { navn: "Berg Rør" });
+  await v("lag_demo", { orgnr: "912345678" });
+  const smsFor = ute.length;
+  const r = await v("send_startlenke", { navn: "Kari" });
+  assert.equal(r.ok, true);
+  assert.match(r.melding, /14 dagene er gratis/);
+  const kall = tilSek.at(-1);
+  assert.equal(kall.sti, "/telefon/startlenke");
+  assert.deepEqual(kall.b, { orgnr: "912345678", profilId: "berg-ror-ab12", firma: "Berg Rør AS", navn: "Kari", fra: "+4741232557" });
+  const sms = ute.slice(smsFor).filter((x) => x.url.includes("Messages.json"));
+  assert.equal(sms.length, 1);
+  assert.equal(sms[0].body.To, "+4741232557");
+  assert.match(sms[0].body.Body, /starte Eva for Berg Rør AS[\s\S]*14 dagene er gratis[\s\S]*https:\/\/sek\.example\/avtale\?id=/);
+  assert.match((await v("send_startlenke", {})).melding, /allerede sendt/);
+  assert.equal(ute.slice(smsFor).filter((x) => x.url.includes("Messages.json")).length, 1, "ingen ny SMS");
+  assert.match(JSON.parse(lager.get("eldemo:conv_start")).hendelser.join("\n"), /Startlenke sendt på SMS/);
+  delete env.EL_DEMO_NR;
+});
+
+await test("Ring meg: Eva ringer tilbake via ElevenLabs etter SMS-koden, og demoverktøyene virker i utgående samtale", async () => {
+  Object.assign(env, { EL_DEMO_NR: "+4755608323", ELEVENLABS_API_KEY: "xi", EL_TELEFON_ID: "phnum_1", TEST_NUMMER: "41232557" });
+  const side = await (await ring.fetch(new Request("https://ring.example/"), env, {})).text();
+  assert.match(side, /ringer Eva/);
+  const hent = (sti, body) => ring.fetch(new Request("https://ring.example" + sti, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), env, {}).then((r) => r.json().then((d) => ({ status: r.status, d })));
+  const grunn = { nummer: "412 32 557", samtykke: true, navn: "Kari Nordmann", firma: "Berg Rør" };
+  const k = await hent("/kode", grunn);
+  assert.equal(k.d.test, true);
+  const forUt = ute.length;
+  const r = await hent("/ring", { ...grunn, kode: "0000", billett: k.d.billett });
+  assert.equal(r.status, 200, JSON.stringify(r.d));
+  const el = ute.slice(forUt).find((x) => x.url.includes("api.elevenlabs.io"));
+  assert.ok(el, "ringer via ElevenLabs");
+  assert.equal(el.url, "https://api.elevenlabs.io/v1/convai/twilio/outbound-call");
+  assert.equal(el.headers["xi-api-key"], "xi");
+  assert.equal(el.body.agent_phone_number_id, "phnum_1");
+  assert.equal(el.body.to_number, "+4741232557");
+  assert.equal(el.body.agent_id, "agent_3301m9z1jwtjfk7af240rzt5x0ed");
+  const a = el.body.conversation_initiation_client_data.conversation_config_override.agent;
+  assert.equal(a.first_message, "Hei Kari, dette er Eva, KI-sekretæren fra Orvelo. Du ba om å bli ringt. Gjelder det Berg Rør?");
+  assert.match(a.prompt.prompt, /# Denne samtalen: du ringer opp/);
+  assert.match(a.prompt.prompt, /send_startlenke/);
+  assert.match(a.prompt.prompt, /Du ringer en som selv ba om å bli ringt/);
+  assert.doesNotMatch(a.prompt.prompt, /Noen har ringt Orvelos demonummer|nummeret du ringer fra|412 32 557/);
+  assert.ok(!ute.slice(forUt).some((x) => x.url.includes("Calls.json")), "ikke den gamle telefonkjeden");
+  // Kommer ElevenLabs likevel innom /el/start (demonummeret som innringer), får de samme oppsett.
+  const st = await (await post("/el/start", { caller_id: "+4755608323", called_number: "+4741232557" })).json();
+  assert.equal(st.conversation_config_override.agent.first_message, a.first_message);
+  // Verktøy i utgående samtale: kundens nummer er det som ble ringt.
+  const f = await (await post("/el/verktoy/finn_firma", { navn: "Berg Rør", samtale_id: "conv_ut", innringer: "+4755608323", ringt_nummer: "+4741232557" })).json();
+  assert.equal(f.brreg[0].orgnr, "912345678");
+  for (const n of ["EL_DEMO_NR", "ELEVENLABS_API_KEY", "EL_TELEFON_ID", "TEST_NUMMER"]) delete env[n];
+});
+
+await test("Ring meg uten ElevenLabs-oppsett: den gamle kjeden (Petter) som før", async () => {
+  const side = await (await ring.fetch(new Request("https://ring.example/"), env, {})).text();
+  assert.match(side, /ringer Petter/);
 });
 
 console.log(feil ? `\n${feil} feilet` : "\nAlt OK");

@@ -13,9 +13,11 @@
 import { finnLinje, tilSekretar, SPRAK_REGEL, innringInstruks, INN_VERKTOY, rolleInstruks, finnFirma, samleStaving,
   normaliserNummer, rettMobil, sendSms, varsle, feilsjekk, BOOKING_URL_DEFAULT } from "./ringeagent-worker.js";
 
+const EL_AGENT_STANDARD = "agent_3301m9z1jwtjfk7af240rzt5x0ed"; // Eva (Orvelo), telefonagenten (elevenlabs/README.md)
+
 // Demonummeret (EL_DEMO_NR, f.eks. +4755608323): innringeren sier firmanavnet, og sekretæren lager eller finner
 // sekretæren deres og spiller den (som demoen i den gamle telefonkjeden). Én stemme og ett navn (Preben 16.12).
-export const DEMO_VERKTOY = ["finn_firma", "lag_demo", "bestill_demo", "legg_igjen_beskjed", "send_bookinglenke", "noter_for_preben"];
+export const DEMO_VERKTOY = ["finn_firma", "lag_demo", "bestill_demo", "legg_igjen_beskjed", "send_bookinglenke", "send_startlenke", "noter_for_preben"];
 export const agentNavn = (env) => (/^[A-ZÆØÅ][a-zæøå]{1,15}$/.test(env.EL_NAVN || "") ? env.EL_NAVN : "Eva");
 export function erDemo(env, til) {
   const siste8 = (x) => String(x || "").replace(/\D/g, "").slice(-8); // fasttelefon også (normaliserNummer tar bare mobil)
@@ -95,6 +97,8 @@ export async function elRute(request, env, url, ctx) {
   if (p === "/el/start") {
     if (!sjekkHeader(request, env)) return json({ feil: "Ikke tillatt" }, 401);
     const b = await request.json().catch(() => ({}));
+    // Utgående «ring meg»-samtale: Eva ringer fra demonummeret (elRingUt), så demonummeret står som innringer.
+    if (erDemo(env, b.caller_id) && !erDemo(env, b.called_number)) return json(await utOppsett(env, b.called_number));
     if (erDemo(env, b.called_number)) {
       const navn = agentNavn(env);
       return json({
@@ -124,6 +128,8 @@ export async function elRute(request, env, url, ctx) {
     const b = await request.json().catch(() => ({}));
     const { samtale_id: sid, innringer: fra, ringt_nummer: til, ...args } = b;
     if (erDemo(env, til)) return json(await demoVerktoy(env, m[1], args, sid, fra));
+    // Utgående (Eva ringte kunden fra demonummeret): kundens nummer er det som ble ringt.
+    if (erDemo(env, fra)) return json(await demoVerktoy(env, m[1], args, sid, til));
     const kunde = await hvilkenKunde(env, til);
     if (!kunde) return json({ feil: "Ukjent linje" });
     try {
@@ -170,13 +176,14 @@ export async function elRute(request, env, url, ctx) {
 export const DEMO_TILLEGG = `# ElevenLabs
 - legg_paa heter end_call her: bruk end_call når du har sagt ha det.
 - Når du spiller sekretæren til et firma, bruk bestill_demo og legg_igjen_beskjed (ingenting sendes på ekte). Spør bare om fornavn.
+- Når de liker det de hører, vil prøve eller spør hvordan de kommer i gang: tilby å sende lenken der de starter selv (send_startlenke). Si kort at det er en ferdig utfylt avtale der de velger pakke og signerer, at de første 14 dagene er gratis, og at Preben ringer dem etterpå og setter opp resten. Vil de heller snakke med Preben først, bruk send_bookinglenke. Ikke mas: tilby det én gang.
 - Firmanavnet: Når de sier hva firmaet heter, bruk finn_firma med en gang (ikke si navnet tilbake og spør «stemmer det?» først). Be aldri om å stave firmanavnet. Finner du det ikke, spør heller «Hvor holder dere til?» eller om organisasjonsnummeret, og søk igjen med finn_firma med sted eller orgnr (navnet kan stå med).`;
 
 // Det som skjer i en demosamtale huskes i KV eldemo:<samtale> (24 t): Brønnøysund-treff, sekretærer laget, hendelser, notat.
 async function demoTilstand(env, sid) {
   const n = /^[\w-]{4,80}$/.test(sid || "") ? `eldemo:${sid}` : "";
   const t = n && env.KUNDER ? JSON.parse((await env.KUNDER.get(n)) || "null") : null;
-  return { n, t: t || { brreg: {}, laget: 0, hendelser: [], notat: null, lenke: false, firma: "" } };
+  return { n, t: t || { brreg: {}, laget: 0, hendelser: [], notat: null, lenke: false, start: false, firma: "", orgnr: "", profilId: "" } };
 }
 async function lagreTilstand(env, n, t) { if (n && env.KUNDER) await env.KUNDER.put(n, JSON.stringify(t), { expirationTtl: 86400 }); }
 
@@ -186,6 +193,7 @@ export async function demoVerktoy(env, navn, args, sid, fra) {
   const nr = normaliserNummer(fra || "");
   const spill = (p, hendelse) => {
     t.firma = p.navn; t.hendelser.push(hendelse);
+    t.profilId = p.id || ""; t.orgnr = String(p.orgnr || p.salgDemo || t.orgnr || "").replace(/\D/g, "");
     return { funnet: true, firma: p.navn, instruksjoner: medNavn(rolleInstruks(p), agentNavn(env)), merk: "Følg disse instruksjonene fra nå av, når du spiller sekretæren." };
   };
   let res;
@@ -212,6 +220,7 @@ export async function demoVerktoy(env, navn, args, sid, fra) {
         t.laget++;
         try {
           const d = await tilSekretar(env, "/telefon/lagdemo", { orgnr, fra: nr || fra });
+          d.profil.orgnr = d.profil.orgnr || orgnr;
           res = spill(d.profil, `Laget ny sekretær for ${d.profil.navn} (${d.profil.id})${d.nettside ? " fra " + d.nettside : " uten nettside"}`);
         } catch (e) {
           t.hendelser.push(`Fikk ikke laget sekretær (${orgnr}): ${e && e.message}`);
@@ -235,6 +244,23 @@ export async function demoVerktoy(env, navn, args, sid, fra) {
         t.lenke = !!r.ok;
         res = r.ok ? { ok: true, melding: "SMS med bookinglenke er sendt." } : { ok: false, melding: "SMS feilet. Si at Preben sender lenken." };
       }
+    } else if (navn === "send_startlenke") {
+      if (!nr) res = { ok: false, melding: "Nummeret er ikke en norsk mobil. Si at Preben sender avtalen på e-post, og bruk noter_for_preben." };
+      else if (t.start) res = { ok: true, melding: "Lenken er allerede sendt." };
+      else if (!t.firma) res = { ok: false, melding: "Finn firmaet deres først (finn_firma), så avtalen blir fylt ut riktig." };
+      else {
+        try {
+          const d = await tilSekretar(env, "/telefon/startlenke", { orgnr: t.orgnr, profilId: t.profilId, firma: t.firma, navn: args.navn, fra: nr });
+          const r = await sendSms(env, nr, `Hei! Her er lenken for å starte Eva for ${d.firma}. De første 14 dagene er gratis. Velg pakke og signer, så ringer Preben deg og setter opp resten: ${d.lenke}`);
+          t.start = !!r.ok;
+          t.hendelser.push(r.ok ? `Startlenke sendt på SMS: ${d.lenke}` : "Startlenken kunne ikke sendes på SMS");
+          res = r.ok ? { ok: true, melding: "SMS med lenken er sendt. Si at de velger pakke og signerer der, at de første 14 dagene er gratis, og at Preben ringer dem for å sette opp resten." }
+            : { ok: false, melding: "SMS feilet. Si at Preben sender avtalen, og bruk noter_for_preben." };
+        } catch (e) {
+          t.hendelser.push(`Fikk ikke laget startlenke: ${e && e.message}`);
+          res = { ok: false, melding: "Det gikk ikke akkurat nå. Si at Preben sender avtalen i dag, og bruk noter_for_preben." };
+        }
+      }
     } else if (navn === "noter_for_preben") {
       t.notat = args; res = { ok: true };
     }
@@ -255,7 +281,60 @@ async function demoRapport(env, d, tlf) {
     Tidspunkt: new Date((meta.start_time_unix_secs || Date.now() / 1000) * 1000).toISOString(), Varighet: `${Math.floor(sek / 60)} min ${sek % 60} s`,
     Interesse: no.interesse || "", Bransje: no.bransje || "", "Ønsket tid": no.onsket_tid || "",
     Sammendrag: no.sammendrag || (d.analysis && d.analysis.transcript_summary) || "Ingen sammendrag.",
-    "Bookinglenke sendt": t.lenke ? "ja" : "nei", Samtale: logg.join("\n") || "(ingen tekst)",
+    "Bookinglenke sendt": t.lenke ? "ja" : "nei", "Startlenke (14 dager gratis) sendt": t.start ? "ja" : "nei", Samtale: logg.join("\n") || "(ingen tekst)",
   });
   await feilsjekk(env, "orvelo", logg, [], "demonummeret").catch(() => {});
+}
+
+// ---------- «Ring meg»: Eva ringer tilbake med en gang (Preben 17.12) ----------
+// Når noen har bekreftet nummeret sitt med SMS-kode på «ring meg»-siden (dobbelt samtykke), ringer Eva dem fra
+// demonummeret gjennom ElevenLabs (samme agent og verktøy som når de ringer 55 60 83 23 selv). Aldri kalde samtaler.
+// Krever ELEVENLABS_API_KEY og EL_TELEFON_ID (phone_number_id for demonummeret i ElevenLabs). EL_AGENT_ID er valgfri.
+// Uten dem ringer den gamle telefonkjeden (Petter) som før.
+export const elUtKlar = (env) => !!(env.ELEVENLABS_API_KEY && env.EL_TELEFON_ID && env.EL_DEMO_NR);
+
+const UT_TILLEGG = (navn, firma) => `# Denne samtalen: du ringer opp
+- Det er du som ringer. ${navn ? `Du ringer ${navn}` : "Du ringer en person"}${firma ? ` fra ${firma}` : ""}, som akkurat ba om å bli ringt på Orvelos «ring meg»-side.
+- Innledningen er sagt. ${firma ? `Har de bekreftet at firmaet er ${firma}, bruk finn_firma med det navnet med en gang.` : "Spør hva firmaet heter, og bruk finn_firma."} Følg så punktene over som vanlig.
+- Ble det feil person eller passer det dårlig, beklag kort, si at de kan ringe 55 60 83 23 når det passer, og avslutt med end_call.`;
+
+async function utOppsett(env, til) {
+  const nr = normaliserNummer(til || "") || til;
+  const lagret = env.KUNDER && nr ? JSON.parse((await env.KUNDER.get("elut:" + nr)) || "{}") : {};
+  return utKonfig(env, nr, lagret.navn || "", lagret.firma || "");
+}
+
+// Instruksjonene er skrevet for innringing: her er det Eva som ringer.
+const utInstruks = (t) => t
+  .replace(/Noen har ringt Orvelos demonummer[^\n]*/, "Du ringer en som selv ba om å bli ringt på Orvelos «ring meg»-side, ofte etter en e-post fra oss.")
+  .replace(/Vi har allerede nummeret innringeren ringer fra \([^)]*\)\./, "Vi har allerede nummeret du ringer til.")
+  .replace(/nummeret du ringer fra/g, "dette nummeret").replace(/nummeret de ringer fra/g, "dette nummeret");
+
+export function utKonfig(env, til, navn, firma) {
+  const a = agentNavn(env);
+  const hei = navn ? `Hei ${navn}, dette er ${a}, KI-sekretæren fra Orvelo.` : `Hei, dette er ${a}, KI-sekretæren fra Orvelo.`;
+  const forste = firma ? `${hei} Du ba om å bli ringt. Gjelder det ${firma}?` : `${hei} Du ba om å bli ringt. Hva heter firmaet ditt?`;
+  return {
+    type: "conversation_initiation_client_data",
+    dynamic_variables: { firma: "Orvelo" },
+    conversation_config_override: { agent: { first_message: forste, language: "no",
+      prompt: { prompt: elPrompt({ instruksjoner: utInstruks(medNavn(innringInstruks({ agent: a, til }), a)) + "\n\n" + DEMO_TILLEGG + "\n\n" + UT_TILLEGG(navn, firma) }) } } },
+  };
+}
+
+export async function elRingUt(env, { til, navn = "", firma = "" }) {
+  navn = String(navn).replace(/[^\p{L} .'-]/gu, "").trim().split(/\s+/)[0] || "";
+  firma = String(firma).replace(/[<>{}]/g, "").trim().slice(0, 80);
+  if (env.KUNDER) await env.KUNDER.put("elut:" + til, JSON.stringify({ navn, firma }), { expirationTtl: 900 });
+  const { type, ...data } = utKonfig(env, til, navn, firma);
+  try {
+    const r = await fetch("https://api.elevenlabs.io/v1/convai/twilio/outbound-call", {
+      method: "POST", headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ agent_id: env.EL_AGENT_ID || EL_AGENT_STANDARD, agent_phone_number_id: env.EL_TELEFON_ID, to_number: til,
+        conversation_initiation_client_data: data }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.success === false) return { ok: false, feil: String((d.detail && (d.detail.message || d.detail)) || d.message || `ElevenLabs ${r.status}`).slice(0, 160) };
+    return { ok: true, samtale: d.conversation_id || "" };
+  } catch (e) { return { ok: false, feil: String(e && e.message).slice(0, 160) }; }
 }

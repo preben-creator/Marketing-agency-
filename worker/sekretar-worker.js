@@ -924,12 +924,86 @@ async function telefonLagDemo(env, b) {
   const base = (profil.kortnavn || profil.navn || "firma").toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "o").replace(/å/g, "a")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 26) || "firma";
   const id = "p-" + base + "-" + Math.random().toString(36).slice(2, 6);
-  profil.id = id; profil.provDemo = { tid: new Date().toISOString(), telefon: /^\+?\d{8,}$/.test(fra) ? fra : "", kilde: "telefon" }; profil.oppdatert = profil.provDemo.tid;
+  profil.id = id; profil.orgnr = orgnr; profil.provDemo = { tid: new Date().toISOString(), telefon: /^\+?\d{8,}$/.test(fra) ? fra : "", kilde: "telefon" }; profil.oppdatert = profil.provDemo.tid;
   const ttl = PROV_DAGER * 86400;
   await env.KUNDER.put("kunde:" + id, JSON.stringify(profil), { expirationTtl: ttl });
   await env.KUNDER.put("demoutl:" + id, new Date(naa + ttl * 1000).toISOString(), { expirationTtl: ttl });
   await salgSperrKunde(env, { orgnr, epost: "", nettside: host }).catch(() => {});
   return json({ profil, nettside: host }, 200);
+}
+
+// «Start gratis» fra demosamtalen (Preben 17.12: forenkle veien fra kontakt til salg).
+// Eva sender innringeren en SMS med en ferdig utfylt avtale (samme /avtale-side som Preben lager på /avtale/ny):
+// firmaet fra Brønnøysund, de tre pakkene og 14 dager gratis. Kunden velger pakke og signerer selv, og Preben får e-post
+// når lenken sendes og når den signeres. Samme firma får samme lenke igjen i 14 dager (startlenke:<orgnr eller id>).
+//   POST /telefon/startlenke {orgnr?, profilId?, firma?, navn?, fra}  -> { lenke, firma, ny }
+export const START_PAKKER = [
+  { kode: "A", navn: "Starter", mnd: 790, prosent: 0, passer: "Eva i chat og med stemme på nettsiden. 50 minutter med stemme per måned" },
+  { kode: "B", navn: "Normal", mnd: 1490, prosent: 0, passer: "Alt i Starter, pluss Eva på telefonen, booking i kalenderen og SMS til kundene (200 SMS). 200 minutter" },
+  { kode: "C", navn: "Komplett", mnd: 2990, prosent: 0, passer: "Alt i Normal med 500 minutter og 500 SMS, og månedlig justering av Eva" },
+];
+// Samme faste opplysninger som avtale/ny.html (ORVELO) og de samme punktene, så avtalen ser lik ut som når Preben lager den.
+const START_LEVERANDOR = { navn: "Orvelo Hilleren v/ Preben Hilleren", orgnr: "938 720 673", adresse: "Bergen", epost: "orvelo@epost.no", telefon: "412 32 557", kontonr: "3606 36 97677", signatar: "Preben Hilleren" };
+const START_TJENESTER = [
+  ["Egen KI-sekretær", "Eva er laget for firmaet deres ut fra nettsiden, med tjenestene, prisene og åpningstidene deres. Hun snakker og skriver norsk og svarer kundene døgnet rundt."],
+  ["Svar og forslag til time", "Eva svarer på spørsmål om tjenester, priser og åpningstider, og foreslår ledige tider til kundene."],
+  ["Lenke og chat dere kan dele", "Kundene når Eva via en lenke eller knapp på nettsiden, Google-profilen og sosiale medier, og som chat rett på deres egen nettside."],
+  ["Rett selv", "Dere får en egen side der dere selv endrer tjenester, priser, varighet og åpningstider. Endringene gjelder med en gang."],
+  ["Booking og SMS (Normal og Komplett)", "Timer legges rett i kalenderen deres, og kunden får SMS med bekreftelse. Kunden kan rette navn og adresse ved å svare på SMS-en."],
+  ["Eva på telefonen (Normal og Komplett)", "Dere får et eget nummer fra Orvelo og viderekobler telefonen deres dit når dere ikke rekker å svare. Eva tar beskjeder og merker det som haster, booker tid og sender kunden SMS. Dere får e-post etter hver samtale. Oppsett innen et par dager etter signering."],
+  ["Oppsett", "Preben ringer dere etter signering, setter opp alt og går gjennom Eva sammen med dere. Det tar rundt 15–30 minutter av deres tid."],
+  ["Månedlig justering (Komplett)", "Vi går gjennom samtalene hver måned og justerer Eva. 500 minutter og 500 SMS per måned."],
+].map(([t, b]) => ({ t, b }));
+const START_MERKNAD = "De første 14 dagene fra oppstartsdato er en gratis prøveperiode. Sier dere fra på e-post før den er over, koster det ingenting. Chat er ubegrenset i alle pakker. Ekstra minutter med stemme koster 5 kr per minutt og ekstra SMS 1 kr per stykk.";
+
+export async function telefonStartlenke(env, b, url) {
+  const orgnr = String(b.orgnr || "").replace(/\D/g, "");
+  const profilId = rensId(b.profilId);
+  const profil = profilId ? await env.KUNDER.get("kunde:" + profilId, "json") : null;
+  const org = orgnr.length === 9 ? orgnr : String((profil && (profil.orgnr || profil.salgDemo)) || "").replace(/\D/g, "");
+  const brreg = org.length === 9 ? await provBrreg(org).catch(() => null) : null;
+  const firma = tekst((brreg && brreg.navn) || (profil && profil.navn) || b.firma, 120);
+  if (!firma) return json({ feil: "Vet ikke hvilket firma det gjelder." }, 400);
+  const fra = mobilnr(b.fra);
+  const nokkel = "startlenke:" + (org.length === 9 ? org : (profilId || firma.toLowerCase().replace(/[^a-z0-9æøå]+/g, "-").slice(0, 60)));
+  const gml = await env.KUNDER.get(nokkel, "json");
+  if (gml && gml.lenke) return json({ lenke: gml.lenke, firma, ny: false }, 200);
+  const dag = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  const antall = Number(await env.KUNDER.get("startdag:" + dag)) || 0;
+  if (antall >= tallEnv(env.START_PER_DAG, 30)) return json({ feil: "Grensen for startlenker i dag er nådd." }, 429);
+  await env.KUNDER.put("startdag:" + dag, String(antall + 1), { expirationTtl: 3 * 86400 });
+
+  let vilkar;
+  try { vilkar = (await hentFraGitHub("avtale/vilkar.html", env)).replace(/<!--[\s\S]*?-->/g, "").trim(); }
+  catch { return json({ feil: "Fant ikke vilkårene." }, 502); }
+  const versjon = (vilkar.match(/data-versjon="([^"]+)"/) || [])[1] || "";
+  const iDag = new Date().toISOString().slice(0, 10);
+  const a = rensAvtale({
+    tittel: "Start Eva: 14 dager gratis", dato: iDag, gyldigTil: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10), bindingMnd: 12,
+    kunde: { firma, orgnr: org.length === 9 ? org.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3") : "", adresse: (brreg && brreg.adresse) || (profil && profil.adresse) || "",
+      kontaktperson: tekst(b.navn, 100), epost: "", telefon: fra ? fra.replace(/^\+47/, "") : "" },
+    leverandor: START_LEVERANDOR,
+    innledning: `Takk for praten med Eva! Her er avtalen for ${firma}, ferdig utfylt. Velg pakken som passer, sjekk opplysningene og signer. De første 14 dagene er gratis, og Preben ringer dere etter signering for å sette opp alt og gå gjennom Eva sammen med dere.`,
+    tjenester: START_TJENESTER, pris: { oppstart: 0, alternativer: START_PAKKER }, merknad: START_MERKNAD,
+  });
+  const aar = new Date().getFullYear();
+  const teller = tall(await env.KUNDER.get("teller:avtale:" + aar)) + 1;
+  await env.KUNDER.put("teller:avtale:" + aar, String(teller));
+  const nr = `${aar}-${String(teller).padStart(3, "0")}`;
+  const base = firma.toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "o").replace(/å/g, "a").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "kunde";
+  const id = `${nr}-${base}`, token = tilfeldig(12), opprettet = new Date().toISOString();
+  const rec = { id, nr, token, opprettet, ...a, vilkar, vilkarVersjon: versjon, signatur: null, kilde: "eva-telefon", profilId: profil ? profilId : "", innringer: fra };
+  const lenke = `${env.AVTALE_URL || url.origin}/avtale?id=${id}&t=${token}`;
+  await env.KUNDER.put("avtale:" + id, JSON.stringify(rec), { metadata: { nr, firma, opprettet, lenke, signert: null, kilde: "eva-telefon" } });
+  await env.KUNDER.put(nokkel, JSON.stringify({ id, lenke }), { expirationTtl: 14 * 86400 });
+  await varsle(env, `Startlenke sendt: ${firma}`, [
+    `Eva sendte en ferdig utfylt avtale (14 dager gratis) til ${fra || b.fra || "innringeren"} i en demosamtale.`,
+    `Firma: ${firma}${org.length === 9 ? `, org.nr. ${org}` : ""}${b.navn ? `\nKontakt: ${tekst(b.navn, 100)}` : ""}`,
+    profil ? `Sekretæren fra samtalen: ${profilId}` : "",
+    `Avtalen: ${lenke}`,
+    "Du får en ny e-post når den er signert. Ring gjerne i morgen hvis den ikke er signert.",
+  ].filter(Boolean)).catch(() => {});
+  return json({ lenke, firma, ny: true }, 200);
 }
 
 async function provBrreg(orgnr) {
@@ -1052,6 +1126,7 @@ async function avtaleRute(request, env, ctx, url) {
       `Valgt: alternativ ${valgt} (${v.navn}), ${v.mnd} kr/mnd${v.prosent ? ` + ${v.prosent} % av bookinger` : ""}.${rec.pris.oppstart ? ` Oppstart ${rec.pris.oppstart} kr.` : ""}`,
       `E-post: ${epost}`,
       `Signert kopi: ${url.origin}/avtale?id=${id}&t=${rec.token}`,
+      ...(rec.kilde === "eva-telefon" ? [`Kom fra demosamtalen med Eva${rec.profilId ? ` (sekretær ${rec.profilId}: lagre den på /lag så den ikke går ut)` : ""}. Ring kunden og sett opp linjen.`] : []),
     ]);
     if (ctx && ctx.waitUntil) ctx.waitUntil(varsel); else await varsel;
     return json(utenHemmelig(rec), 200);
@@ -3525,6 +3600,7 @@ async function telefonRute(request, env, ctx, url) {
     return json({ ok: true, via }, 200);
   }
   if (p === "/telefon/lagdemo") return telefonLagDemo(env, b);
+  if (p === "/telefon/startlenke") return telefonStartlenke(env, b, url);
   const id = rensId(b.kunde);
   const [profilRaw, chatRaw, tillegg] = await Promise.all([
     id ? env.KUNDER.get("kunde:" + id, "json") : null, id ? env.KUNDER.get("chat:" + id, "json") : null, id ? env.KUNDER.get("tillegg:" + id, "json") : null]);
@@ -5345,16 +5421,31 @@ async function avmeldRute(request, env, url) {
   return side("Du er meldt av", "Vi sender ikke flere e-poster til denne adressen. Takk for at du sa fra.");
 }
 
-// Natt: ett søk i Enhetsregisteret (én side med 100 AS) og lagrer nye firmaer med rolleadresse
+// Natt: ett søk i Enhetsregisteret (én side med 100 AS) og lagrer nye firmaer med rolleadresse.
+// Én gang i døgnet søkes det først etter AS i bransjen som er registrert de siste SALG_NY_DAGER dagene (Preben 17.12):
+// nystartede firmaer har sjelden ordnet telefonsvar ennå, så de får ekstra poeng og får e-post først.
+const SALG_NY_DAGER = 60;
+const BRREG_AKTIV = "organisasjonsform=AS&konkurs=false&underAvvikling=false&underTvangsavviklingEllerTvangsopplosning=false";
 async function salgFinn(env, cfg) {
   const nokler = cfg.bransjer && cfg.bransjer.length ? cfg.bransjer : Object.keys(LEAD_BRANSJER);
   const p = cfg.peker;
-  const bKey = nokler[p.b % nokler.length];
-  const b = LEAD_BRANSJER[bKey];
-  const d = await brregJson(`enheter?naeringskode=${encodeURIComponent(b.kode)}&organisasjonsform=AS&konkurs=false&underAvvikling=false&underTvangsavviklingEllerTvangsopplosning=false&size=100&page=${p.side}`);
+  const iDag = osloDeler(Date.now()).dato;
+  let b, d, ny = false;
+  if (p.nyDato !== iDag) {
+    // Nystartede: én bransje per søk, gjennom alle de valgte bransjene før vanlig søk tar over for i dag.
+    const i = Number(p.nyB) || 0;
+    b = LEAD_BRANSJER[nokler[i % nokler.length]];
+    const fra = new Date(Date.now() - SALG_NY_DAGER * 86400000).toISOString().slice(0, 10);
+    d = await brregJson(`enheter?naeringskode=${encodeURIComponent(b.kode)}&${BRREG_AKTIV}&fraRegistreringsdatoEnhetsregisteret=${fra}&size=100`);
+    if (i + 1 >= nokler.length) { p.nyDato = iDag; p.nyB = 0; } else p.nyB = i + 1;
+    ny = true;
+  } else {
+    b = LEAD_BRANSJER[nokler[p.b % nokler.length]];
+    d = await brregJson(`enheter?naeringskode=${encodeURIComponent(b.kode)}&${BRREG_AKTIV}&size=100&page=${p.side}`);
+    const sider = Math.min((d.page && d.page.totalPages) || 0, 99);
+    if (p.side + 1 >= sider) { p.b = (p.b + 1) % nokler.length; p.side = 0; } else p.side++;
+  }
   const enheter = (d._embedded && d._embedded.enheter) || [];
-  const sider = Math.min((d.page && d.page.totalPages) || 0, 99);
-  if (p.side + 1 >= sider) { p.b = (p.b + 1) % nokler.length; p.side = 0; } else p.side++;
   let nye = 0;
   for (const e of enheter) {
     const epost = tekst(e.epostadresse, 120).toLowerCase();
@@ -5364,11 +5455,17 @@ async function salgFinn(env, cfg) {
     const adr = e.forretningsadresse || {};
     const f = { orgnr, navn: tekst(e.navn, 120), epost, fag: b.fag, bransje: b.navn, ansatte: Number(e.antallAnsatte) || 0,
       hjemmeside: tekst(e.hjemmeside, 120), sted: tekst(adr.poststed, 60), kommune: tekst(adr.kommune, 60),
-      status: "funnet", steg: 0, neste: "", eposter: [], logg: [{ tid: new Date().toISOString(), hva: "Funnet i Enhetsregisteret" }], funnet: new Date().toISOString() };
+      status: "funnet", steg: 0, neste: "", eposter: [], logg: [{ tid: new Date().toISOString(), hva: "Funnet i Enhetsregisteret" }], funnet: new Date().toISOString(),
+      ...(salgNystartet(e.registreringsdatoEnhetsregisteret) ? { registrert: tekst(e.registreringsdatoEnhetsregisteret, 10) } : {}) };
     Object.assign(f, scoreLead({ ...f, form: "AS", rolleepost: epost, stiftet: e.stiftelsesdato }));
     await lagreSalg(env, f); nye++;
   }
-  return { bransje: b.navn, side: p.side, nye };
+  return { bransje: b.navn, side: ny ? "nystartede" : p.side, nye };
+}
+// Registrert i Enhetsregisteret de siste SALG_NY_DAGER dagene?
+function salgNystartet(dato, naa = Date.now()) {
+  const t = Date.parse(String(dato || "") + "T12:00:00Z");
+  return Number.isFinite(t) && naa - t <= SALG_NY_DAGER * 86400000 && naa - t >= -86400000;
 }
 
 // Lager demo (egen sekretær hvis nettside, ellers bransjedemoen) og de fire e-postene
@@ -5626,6 +5723,7 @@ async function salgSjekkFunnet(env, rader, antall = 6) {
       stoppet++;
     }
     f.signal = await salgLesSignaler(f.hjemmeside || salgDomene(f.epost));
+    if (salgNystartet(f.registrert)) { f.signal.poeng += 3; f.signal.liste.unshift(`Nystartet (registrert ${f.registrert.split("-").reverse().join(".")})`); }
     f.logg.push({ tid: new Date().toISOString(), hva: `Kjøpssignaler (${f.signal.poeng} poeng): ${f.signal.liste.join(", ")}` });
     await lagreSalg(env, f); n++;
   }
