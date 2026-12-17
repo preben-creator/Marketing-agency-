@@ -59,6 +59,10 @@ const conversation_config = {
   },
 };
 const platform_settings = {
+  // Låst 17.12: bare innlogget tilgang (telefonsamtaler via Twilio og utgående samtaler med API-nøkkel virker som før).
+  auth: { enable_auth: true },
+  // Guardrails (Focus, manipulasjonsvern og egen regel «Ingen løfter utenfor reglene») settes i ElevenLabs og røres ikke her,
+  // så de ikke skrives over. Se elevenlabs/README.md.
   overrides: { conversation_config_override: { agent: { first_message: true, language: true, prompt: { prompt: true } } } },
   workspace_overrides: { conversation_initiation_client_data_webhook: { url: `${RING}/el/start`, request_headers: { "X-Orvelo-El": HEMMELIG } } },
 };
