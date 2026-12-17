@@ -25,6 +25,7 @@ const SEKRETAR = { fetch: async (req) => {
   if (sti === "/telefon/lagdemo") return Response.json({ profil: { id: "berg-ror-ab12", navn: "Berg Rør AS", kortnavn: "Berg Rør", bransje: "rørlegger", apentTekst: "07–16" } });
   if (sti === "/telefon/varsel") return Response.json({ via: "resend" });
   if (sti === "/telefon/bookingsms") return Response.json({ sms: startSms });
+  if (sti === "/telefon/kodesms") return Response.json({ sms: { ok: /^\d{4}$/.test(b.kode), via: "sveve" } });
   if (sti === "/telefon/startlenke") return Response.json({ lenke: "https://sek.example/avtale?id=2026-001-berg-ror-as&t=abc", firma: "Berg Rør AS", ny: true, sms: startSms });
   return Response.json({ feil: "?" }, { status: 404 });
 } };
@@ -227,6 +228,17 @@ await test("Ring meg: Eva ringer tilbake via ElevenLabs etter SMS-koden, og demo
 await test("Ring meg uten ElevenLabs-oppsett: den gamle kjeden (Petter) som før", async () => {
   const side = await (await ring.fetch(new Request("https://ring.example/"), env, {})).text();
   assert.match(side, /ringer Petter/);
+});
+
+await test("Ring meg: SMS-koden sendes via Sveve i orvelo-sekretar, ikke Twilio", async () => {
+  delete env.TEST_NUMMER;
+  const forUt = ute.length, forSek = tilSek.length;
+  const r = await ring.fetch(new Request("https://ring.example/kode", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nummer: "98765432", samtykke: true }) }), env, {});
+  assert.equal(r.status, 200);
+  const k = tilSek.slice(forSek).find((x) => x.sti === "/telefon/kodesms");
+  assert.ok(k && k.b.til === "+4798765432" && /^\d{4}$/.test(k.b.kode), "koden gikk til orvelo-sekretar");
+  assert.equal(ute.slice(forUt).filter((x) => x.url.includes("Messages.json")).length, 0, "ingen Twilio-SMS");
 });
 
 console.log(feil ? `\n${feil} feilet` : "\nAlt OK");

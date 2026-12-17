@@ -3688,6 +3688,14 @@ async function telefonRute(request, env, ctx, url) {
   }
   if (p === "/telefon/lagdemo") return telefonLagDemo(env, b);
   if (p === "/telefon/startlenke") return telefonStartlenke(env, b, url);
+  if (p === "/telefon/kodesms") {
+    // SMS-koden på «ring meg»-siden (orvelo-ring). Fast tekst, bare 4–6 siffer. Via Sveve: Twilio-SMS når ikke fram.
+    const til = mobilnr(b.til), kode = String(b.kode || "");
+    if (!til || !/^\d{4,6}$/.test(kode)) return json({ feil: "Mangler mobil eller kode." }, 400);
+    if (!brukSveve(env)) return json({ sms: null }, 200);
+    try { const r = await sveveSms(env, til, `Din kode fra Orvelo: ${kode}`, null, env.SVEVE_AVSENDER || "Orvelo"); return json({ sms: { ok: r.ok, via: "sveve", feil: r.feil || "" } }, 200); }
+    catch (e) { return json({ sms: { ok: false, via: "sveve", feil: String(e && e.message || e) } }, 200); }
+  }
   if (p === "/telefon/bookingsms") {
     // Bookinglenken fra demosamtalen sendes også via Sveve (Twilio-SMS kom ikke fram 17.12). Fast tekst, bare https-lenke.
     const til = mobilnr(b.fra), lenke = String(b.lenke || "");
