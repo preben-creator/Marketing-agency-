@@ -36,7 +36,7 @@ jobs:
       - name: Tester
         run: |
           set -e
-          for t in sikkerhet drift salgsmotor salgsmotor-kampanje salgsmotor-signaler send-epost nye-agenter anmeldelse-auto innboks ringeagent telefonlinje el-agent start-salg prov feilsjekk; do
+          for t in sikkerhet drift salgsmotor salgsmotor-kampanje salgsmotor-signaler send-epost nye-agenter anmeldelse-auto innboks ringeagent telefonlinje ledig-nummer el-agent start-salg prov feilsjekk; do
             echo "::group::test-$t"
             node tools/test-$t.mjs
             echo "::endgroup::"

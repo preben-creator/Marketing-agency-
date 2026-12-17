@@ -1405,6 +1405,38 @@ function rensTillegg(t = {}, profil = {}) {
 }
 
 // Telefonlinjen: nummeret Petter svarer på for kunden (norsk, 8 siffer, også fasttelefon) -> +47XXXXXXXX
+// ---------- Ledig nummer til ny kunde (knappen i /lag, del 4) ----------
+// Twilio har ofte ingen norske numre for direkte kjøp, så vi bruker numre som alt er kjøpt i kontoen og ikke er i bruk
+// (ingen linje:<nummer> i KV, ikke demonummeret). Nummeret importeres i ElevenLabs og kobles til telefon-Eva.
+// Krever TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN og ELEVENLABS_API_KEY (secret) på orvelo-sekretar.
+const EL_TELEFON_AGENT = "agent_3301m9z1jwtjfk7af240rzt5x0ed";
+const DEMO_NUMMER = "+4755608323";
+export async function ledigNummer(env, id, f = fetch) {
+  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN) throw new Error("Mangler Twilio-nøkler på orvelo-sekretar.");
+  if (!env.ELEVENLABS_API_KEY) throw new Error("Mangler ELEVENLABS_API_KEY på orvelo-sekretar (Cloudflare → orvelo-sekretar → Settings → Variables, type Secret).");
+  const auth = "Basic " + btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`);
+  const tr = await f(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/IncomingPhoneNumbers.json?PageSize=100`, { headers: { Authorization: auth } });
+  if (!tr.ok) throw new Error(`Twilio svarte ${tr.status}.`);
+  const numre = ((await tr.json()).incoming_phone_numbers || []).map((n) => n.phone_number).filter((n) => /^\+47\d{8}$/.test(n)).sort();
+  const demo = linjeNr(env.EL_DEMO_NR) || DEMO_NUMMER;
+  const eiere = {};
+  for (const n of numre) eiere[n] = n === demo ? "demo" : await env.KUNDER.get("linje:" + n);
+  const frie = numre.filter((n) => !eiere[n]);
+  const valgt = numre.find((n) => eiere[n] === id) || frie[0] || "";
+  if (!valgt) throw new Error("Ingen ledige numre i Twilio. Bestill et nytt via «Can't find a number?» (Norge, Local) og prøv igjen når det er levert.");
+  const el = async (sti, metode = "GET", data) => {
+    const r = await f("https://api.elevenlabs.io" + sti, { method: metode, headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "Content-Type": "application/json" }, body: data && JSON.stringify(data) });
+    const t = await r.text();
+    if (!r.ok) throw new Error(`ElevenLabs svarte ${r.status}: ${t.slice(0, 200)}`);
+    return t ? JSON.parse(t) : {};
+  };
+  const finnes = (await el("/v1/convai/phone-numbers")).find((x) => x.phone_number === valgt);
+  const pid = finnes ? finnes.phone_number_id
+    : (await el("/v1/convai/phone-numbers", "POST", { provider: "twilio", phone_number: valgt, label: ("Kunde " + id).slice(0, 60), sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN })).phone_number_id;
+  await el(`/v1/convai/phone-numbers/${pid}`, "PATCH", { agent_id: env.EL_AGENT_ID || EL_TELEFON_AGENT });
+  return { nummer: valgt, koblet: true, ledigeIgjen: frie.filter((n) => n !== valgt).length };
+}
+
 function linjeNr(v) {
   let s = String(v || "").replace(/[\s().-]/g, "");
   if (s.startsWith("0047")) s = "+" + s.slice(2);
@@ -2282,6 +2314,14 @@ async function tilleggRute(request, env, ctx, url) {
   const origin = request.headers.get("Origin");
   if (origin && origin !== url.origin) return json({ feil: "Ikke tillatt" }, 403);
 
+  if (p === "/tillegg/admin/ledig-nummer") {
+    // Gi kunden et ledig Twilio-nummer og koble det til Eva i ElevenLabs. Siden lagrer det i del 4 etterpå.
+    if (!env.ADMIN_KODE || body.kode !== env.ADMIN_KODE) return json({ feil: "Feil admin-kode." }, 401);
+    const kid = String(body.id || "").replace(/[^a-z0-9-]/g, "").slice(0, 60);
+    if (!kid || !(await env.KUNDER.get("kunde:" + kid))) return json({ feil: "Lag eller åpne sekretæren først." }, 400);
+    try { return json(await ledigNummer(env, kid), 200); }
+    catch (e) { return json({ feil: e.message || "Noe gikk galt." }, 500); }
+  }
   if (p === "/tillegg/admin" || p === "/tillegg/admin/test" || p === "/tillegg/admin/runde") {
     if (!env.ADMIN_KODE || body.kode !== env.ADMIN_KODE) return json({ feil: "Feil admin-kode." }, 401);
     if (p === "/tillegg/admin/runde") return json(await tilleggRunde(env), 200);
