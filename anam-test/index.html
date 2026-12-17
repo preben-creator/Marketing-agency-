@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test: Petter med ansikt · Orvelo</title>
+<meta name="robots" content="noindex,nofollow">
+<link href="../assets/fonts/fonts.css" rel="stylesheet">
+<style>
+:root{--bg:#0a0b10;--surface:#161926;--border:#252a3b;--text:#f2f3f7;--muted:#9aa0b4;--accent:#7c5cff;--accent-2:#00d4ff;--warn:#ffb547}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.55 "Inter",system-ui,sans-serif}
+.wrap{width:min(760px,100% - 32px);margin:40px auto}
+h1{font-family:"Space Grotesk","Inter",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 .3em}
+.muted{color:var(--muted)}
+.stage{width:100%;aspect-ratio:3/2;background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin:24px 0}
+.note{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--warn);border-radius:12px;padding:16px 18px}
+.note ol{margin:.4em 0 0;padding-left:1.2em}
+code{background:#1d2133;padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Petter med ansikt (test)</h1>
+  <p class="muted">Intern testside for Anam. Trykk på knappen, gi tilgang til mikrofonen og snakk norsk med Petter. Gratisplanen gir korte samtaler på inntil 3 minutter.</p>
+
+  <div class="stage" id="stage"></div>
+
+  <div class="note" id="mangler" hidden>
+    <strong>Mangler persona-ID.</strong> Åpne siden med ID-en fra Anam Lab bak adressen, slik:
+    <code>orvelo.no/anam-test/?id=DIN-PERSONA-ID</code>
+    <ol>
+      <li>Anam Lab → personaen «Petter» → <em>Embed</em> → <em>Widget</em>.</li>
+      <li>Legg til <code>https://orvelo.no</code> under <em>Allowed Domains</em> og trykk <em>Publish</em>.</li>
+      <li>Kopier ID-en (står i <code>agent-id="…"</code>).</li>
+    </ol>
+  </div>
+</main>
+<script>
+(function () {
+  // Persona-ID fra Anam Lab. Kan settes fast her når testen er godkjent.
+  var FAST_ID = "70dd9a8a-cb42-4c7f-81e7-543ec65c3e6e";
+  var id = new URLSearchParams(location.search).get("id") || FAST_ID;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    document.getElementById("mangler").hidden = false;
+    document.getElementById("stage").hidden = true;
+    return;
+  }
+  var el = document.createElement("anam-agent");
+  el.setAttribute("agent-id", id);
+  el.setAttribute("layout", "inline");
+  el.setAttribute("call-to-action", "Snakk med Petter");
+  el.setAttribute("agent-name", "Petter");
+  document.getElementById("stage").appendChild(el);
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/@anam-ai/agent-widget@0.8.0";
+  s.async = true;
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>
