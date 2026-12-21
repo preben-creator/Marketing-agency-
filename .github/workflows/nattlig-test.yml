@@ -2,7 +2,7 @@
 # Del 3–5 bruker betalte KI-tjenester og kjører bare mandag kl. 04:00 (03:00 UTC), for å spare penger (Preben 4.12).
 #  1. Nettet akkurat nå: workeren, nettsiden, chat.js, låsene, og noen ekte samtaler med en demo-sekretær (prøvemodus).
 #  2. Nettleseren: åpner forsiden (mobil og PC) og chatten i en ekte Chrome, slik en kunde ville gjort.
-#  3. Kvaliteten på svarene: alle agentene og 20+ chatsamtaler med ekte Grok, der en annen Grok-modell vurderer hvert svar.
+#  3. Kvaliteten på svarene: alle agentene og 20+ chatsamtaler med samme KI som live (Gemini), og en dommer-modell vurderer hvert svar.
 #  4. Stemmene: Petter og Eva (ekte OpenAI Realtime) svarer på en innringer, og lyden sjekkes for engelsk og feil aksent.
 #  5. Hørsel og tale på telefonen: vanskelige setninger (æøå, navn, adresser, tall) med flere dialekter og telefonlyd,
 #     og Petter/Eva i Gemini sier setningene. Se tools/test-tale-horsel.mjs og tools/tale-testbank.json.
@@ -75,9 +75,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Svarene til sekretæren og agentene (ekte Grok)
+      - name: Svarene til sekretæren og agentene (ekte KI, samme motor som live)
         env:
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          # Chatten kjører på Gemini live (Preben 4.12). Uten denne testet vi gammel Grok-motor,
+          # og Grok avviste «lure-instrukser»-testen med 403 hver mandag.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           if [ -z "$XAI_API_KEY" ]; then
             echo "## Kvalitet: hoppet over (XAI_API_KEY mangler som hemmelighet i GitHub)" >> "$GITHUB_STEP_SUMMARY"
@@ -105,7 +109,9 @@ jobs:
           retention-days: 14
 
   stemmer:
-    if: github.event_name != 'schedule' || github.event.schedule == '0 3 * * 1'
+    # Tester gamle stemmer (OpenAI Petter/Eva og Gemini-telefonkjeden), byttet ut med ElevenLabs Agents 16.12.
+    # Kjøres bare for hånd (Run workflow), ikke hver mandag.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -142,7 +148,9 @@ jobs:
           retention-days: 14
 
   taletest:
-    if: github.event_name != 'schedule' || github.event.schedule == '0 3 * * 1'
+    # Tester gamle stemmer (OpenAI Petter/Eva og Gemini-telefonkjeden), byttet ut med ElevenLabs Agents 16.12.
+    # Kjøres bare for hånd (Run workflow), ikke hver mandag.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
