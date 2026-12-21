@@ -536,7 +536,9 @@ async function kobleTil(medMikrofon){
     SAMTALE={start:new Date().toISOString(),t0:Date.now(),kanal:micStream?"tale":"tekst",utskrift:[],bookinger:[],beskjeder:[]};
     ws.onmessage=(m)=>{try{onEvent(JSON.parse(m.data));}catch(e){console.warn(e);}};
     ws.onclose=()=>{if(connected) avslutt("Samtalen ble avsluttet.");};
-    const hilsen=`Hei, du har kommet til ${KUNDE.navn}! Jeg er den digitale assistenten deres. Hva kan jeg hjelpe deg med?`;
+    // Demo (lenken krever alltid demokode): Eva presenterer seg først, så begynner demoen (Preben 21.12).
+    const firmaKort=KUNDE.kortnavn||KUNDE.navn;
+    const hilsen=`Hei, jeg heter Eva. Jeg ønsker å vise deg hvordan jeg ville svart på henvendelser fra kunder for ${firmaKort}. ${firmaKort}, god dag! Hva kan jeg hjelpe deg med?`;
     if(MOTOR==="openai"){
       ws.send(JSON.stringify({type:"session.update",session:{
         type:"realtime", instructions:instruksjoner()+"\n\n"+SPRAK_REGEL, tools:TOOLS, tool_choice:"auto",
