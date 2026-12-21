@@ -1,0 +1,36 @@
+# CodeQL: GitHubs gratis kodeskanner. Leser JavaScript-koden (workerne, sidene, verktøyene)
+# og workflow-filene og ser etter sikkerhetshull. Funn vises under Security -> Code scanning.
+name: CodeQL
+
+on:
+  pull_request:
+  schedule:
+    - cron: "30 4 * * 1"   # mandag morgen, før helsesjekken
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          paths-ignore: |
+            arkiv
+            audio
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"
