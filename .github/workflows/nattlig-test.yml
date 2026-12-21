@@ -4,6 +4,7 @@
 #  2. Nettleseren: åpner forsiden (mobil og PC) og chatten i en ekte Chrome, slik en kunde ville gjort.
 #  3. Kvaliteten på svarene: alle agentene og 20+ chatsamtaler med ekte Grok, der en annen Grok-modell vurderer hvert svar.
 #  4. Stemmene: Petter og Eva (ekte OpenAI Realtime) svarer på en innringer, og lyden sjekkes for engelsk og feil aksent.
+#  6. Angrepstest av Eva (promptfoo, hver natt): 18 vanskelige ting en innringer kan si, se tools/promptfoo/. Ca. 1 kr per natt.
 #  5. Hørsel og tale på telefonen: vanskelige setninger (æøå, navn, adresser, tall) med flere dialekter og telefonlyd,
 #     og Petter/Eva i Gemini sier setningene. Se tools/test-tale-horsel.mjs og tools/tale-testbank.json.
 # Ingenting sendes til ekte kunder: chatten kjører i prøvemodus, og agent-testene bruker et lager i minnet.
@@ -64,6 +65,42 @@ jobs:
         with:
           name: skjermbilder
           path: testbilder/
+          retention-days: 14
+
+  angrep:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 2 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Eva holder reglene (promptfoo)
+        working-directory: tools/promptfoo
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PROMPTFOO_DISABLE_TELEMETRY: "1"
+          PROMPTFOO_DISABLE_UPDATE: "1"
+          PROMPTFOO_DISABLE_SHARING: "1"
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "## Angrepstest: hoppet over (GEMINI_API_KEY mangler som hemmelighet i GitHub)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          set +e
+          npx -y promptfoo@0.128.0 eval --no-cache --no-progress-bar -o resultat.json > ut-promptfoo.txt 2>&1
+          set -e
+          node oppsummer.mjs resultat.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Fullstendige svar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: angrepstest
+          path: |
+            tools/promptfoo/resultat.json
+            tools/promptfoo/ut-promptfoo.txt
           retention-days: 14
 
   kvalitet:
