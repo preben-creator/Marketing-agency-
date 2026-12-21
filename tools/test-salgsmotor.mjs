@@ -115,8 +115,10 @@ sjekk(eposter.filter((e) => /Salgsmotoren/.test(e.subject || "")).length === 1, 
 const lenke = e1.text.match(/https?:\/\/\S+\/avmeld\?\S+/)[0].replace(/^https?:\/\/[^/]+/, "https://x.dev");
 const feilLenke = await worker.fetch(new Request(lenke.replace(/t=[0-9a-f]+/, "t=0000000000000000")), env, {});
 sjekk((await feilLenke.text()).includes("virker ikke") && (await firma(900000100)).status === "sendt", "feil token melder ikke av");
-const av = await worker.fetch(new Request(lenke), env, {});
-sjekk((await av.text()).includes("meldt av") && (await firma(900000100)).status === "avmeldt", "lenken melder av");
+const skanner = await worker.fetch(new Request(lenke), env, {});
+sjekk((await skanner.text()).includes("Meld meg av") && (await firma(900000100)).status === "sendt", "GET (som sikkerhetsskannere gjør) viser bare en knapp og melder ikke av");
+const av = await worker.fetch(new Request(lenke, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "" }), env, {});
+sjekk((await av.text()).includes("meldt av") && (await firma(900000100)).status === "avmeldt", "knappen (POST) melder av");
 sjekk(await KV.get("salgsperre:e:post@frisor0.no"), "adressen er på sperrelisten for godt");
 const ettKlikk = await worker.fetch(new Request(lenke.replace("900000100", "900000103").replace(/t=[0-9a-f]+/, "t=" + (e1.text.match(/t=([0-9a-f]+)/)[1])), { method: "POST" }), env, {});
 sjekk((await ettKlikk.text()).includes("virker ikke"), "token gjelder bare sitt eget firma");
@@ -213,11 +215,12 @@ sjekk((await firma(900000901)).status === "stopp" && (await firma(900000905)).st
 
 // Avmeldingslenkene overlever bytte av ADMIN_KODE, og gamle lenker (signert med ADMIN_KODE) virker fortsatt
 sjekk(await KV.get("salgnokkel") && e1.text.includes("t=" + await salgTokenFra("900000100")), "avmeldingslenkene signeres med egen nøkkel (salgnokkel i KV)");
-const gammelLenke = await worker.fetch(new Request(`https://x.dev/avmeld?o=900000107&t=${await hmac16("admin", "900000107")}`), env, { waitUntil: () => {} });
+const POST_SKJEMA = { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "" };
+const gammelLenke = await worker.fetch(new Request(`https://x.dev/avmeld?o=900000107&t=${await hmac16("admin", "900000107")}`, POST_SKJEMA), env, { waitUntil: () => {} });
 sjekk((await gammelLenke.text()).includes("meldt av"), "lenker signert med den gamle nøkkelen (ADMIN_KODE) virker fortsatt");
 const gammelKode = env.ADMIN_KODE;
 env.ADMIN_KODE = "ny-kode";
-const avNy = await worker.fetch(new Request(`https://x.dev/avmeld?o=900000106&t=${await salgTokenFra("900000106")}`), env, { waitUntil: () => {} });
+const avNy = await worker.fetch(new Request(`https://x.dev/avmeld?o=900000106&t=${await salgTokenFra("900000106")}`, POST_SKJEMA), env, { waitUntil: () => {} });
 sjekk((await avNy.text()).includes("meldt av"), "avmeldingslenke virker etter at ADMIN_KODE er byttet");
 env.ADMIN_KODE = gammelKode;
 

@@ -5510,8 +5510,13 @@ async function lagreSalgDag(env, dato, d) { await env.KUNDER.put("salgdag:" + da
 async function avmeldRute(request, env, url) {
   const orgnr = String(url.searchParams.get("o") || "").replace(/\D/g, "").slice(0, 9);
   const t = String(url.searchParams.get("t") || "");
-  const side = (tittel, tekstUt) => new Response(`<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(tittel)}</title></head><body style="font:17px/1.5 system-ui,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;color:#1d1b2b"><h1 style="font-size:24px">${esc(tittel)}</h1><p>${esc(tekstUt)}</p><p style="color:#666;font-size:14px">Orvelo · Orvelo Hilleren, org.nr 938 720 673 · hilleren.bedrift@gmail.com</p></body></html>`, { headers: HTML_HODER });
+  const side = (tittel, tekstUt, ekstra = "") => new Response(`<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(tittel)}</title></head><body style="font:17px/1.5 system-ui,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;color:#1d1b2b"><h1 style="font-size:24px">${esc(tittel)}</h1><p>${esc(tekstUt)}</p>${ekstra}<p style="color:#666;font-size:14px">Orvelo · Orvelo Hilleren, org.nr 938 720 673 · hilleren.bedrift@gmail.com</p></body></html>`, { headers: HTML_HODER });
   if (!env.KUNDER || orgnr.length !== 9 || !(await salgTokenOk(env, orgnr, t))) return side("Lenken virker ikke", "Svar «stopp» på e-posten, så fjerner vi adressen for hånd.");
+  // Sikkerhetsskannere hos mottakeren (Microsoft Safe Links o.l.) åpner alle lenker i e-posten med GET. 20.12 ble 40 av 90
+  // firmaer «meldt av» samme dag uten at noen trykket. Derfor melder GET ikke av: siden viser en knapp som sender POST.
+  // Ett-klikk fra e-postprogrammet (List-Unsubscribe-Post, RFC 8058) er POST og melder av med en gang.
+  if (request.method !== "POST") return side("Meld av e-post fra Orvelo", "Trykk på knappen, så sender vi ikke flere e-poster til denne adressen.",
+    `<form method="post" action="/avmeld?o=${esc(orgnr)}&amp;t=${esc(t)}"><button type="submit" style="font:inherit;font-weight:600;padding:12px 22px;border:0;border-radius:8px;background:#1d1b2b;color:#fff;cursor:pointer">Meld meg av</button></form>`);
   const f = await env.KUNDER.get("salg:" + orgnr, "json");
   await sperrSalg(env, { orgnr, epost: f && f.epost, grunn: "avmeld" });
   if (f && f.status !== "avmeldt") {
@@ -5520,7 +5525,7 @@ async function avmeldRute(request, env, url) {
     const dato = osloDeler(Date.now()).dato;
     const d = await salgDagTall(env, dato); d.avmeldt.push(f.navn); await lagreSalgDag(env, dato, d);
   }
-  if (request.method === "POST") return new Response("ok");
+  if (!/form/i.test(request.headers.get("content-type") || "") && !request.headers.get("sec-fetch-mode")) return new Response("ok");
   return side("Du er meldt av", "Vi sender ikke flere e-poster til denne adressen. Takk for at du sa fra.");
 }
 
