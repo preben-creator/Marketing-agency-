@@ -5451,7 +5451,10 @@ function salgDomene(x) {
 }
 // Sperret hvis org.nr, e-post, domenet (e-post eller nettside) eller navnet er sperret. Kunder og firmaer Preben
 // har laget sekretær eller tilbud til, sperres av seg selv (se salgSperrKunde).
-async function salgSperret(env, orgnr, epost, f = {}) {
+// bareAvmeldt: bare avmeldt, stoppet eller «nei» teller (ikke «kunde», «kontaktet», «interessert» osv.). Brukes når
+// Preben sender én e-post selv fordi kunden ba om den på telefon (/drift/send). Ellers sperrer alle grunner.
+const SPERR_ALLTID = ["avmeld", "avmeldt", "stopp", "nei"];
+async function salgSperret(env, orgnr, epost, f = {}, { bareAvmeldt = false } = {}) {
   if (salgNavnSperret(env, f.navn)) return true;
   const dom = [...new Set([salgDomene(epost), salgDomene(f.hjemmeside)].filter(Boolean))];
   const r = await Promise.all([
@@ -5459,7 +5462,11 @@ async function salgSperret(env, orgnr, epost, f = {}) {
     epost ? env.KUNDER.get("salgsperre:e:" + String(epost).toLowerCase()) : null,
     ...dom.map((d) => env.KUNDER.get("salgsperre:d:" + d)),
   ]);
-  return r.some(Boolean);
+  return r.some((v) => {
+    if (!v) return false;
+    if (!bareAvmeldt) return true;
+    try { const g = JSON.parse(v).grunn; return !g || SPERR_ALLTID.includes(g); } catch { return true; }
+  });
 }
 async function sperrSalg(env, { orgnr, epost, domene, grunn }) {
   const v = JSON.stringify({ grunn: grunn || "avmeld", tid: new Date().toISOString() });
@@ -5736,7 +5743,7 @@ async function sendFraKontrollrom(env, b) {
   if (!emne || !html) throw Object.assign(new Error("Mangler emne eller innhold."), { status: 400 });
   if (html.length > 200000) throw Object.assign(new Error("E-posten er for stor."), { status: 400 });
   const orgnr = String(b.orgnr || "").replace(/\D/g, "").slice(0, 9);
-  if (await salgSperret(env, orgnr, til, { navn: b.firma })) throw Object.assign(new Error("Firmaet står på sperrelisten (avmeldt eller stoppet). E-posten ble ikke sendt."), { status: 400 });
+  if (await salgSperret(env, orgnr, til, { navn: b.firma }, { bareAvmeldt: true })) throw Object.assign(new Error("Firmaet står på sperrelisten (avmeldt eller stoppet). E-posten ble ikke sendt."), { status: 400 });
   const hoder = {};
   if (orgnr.length === 9) { const a = await avmeldLenke(env, orgnr); hoder["List-Unsubscribe"] = `<${a}>`; hoder["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"; }
   const r = await sendEpost(env, { til, emne, html, tekst: String(b.tekst || "").slice(0, 50000) || undefined,

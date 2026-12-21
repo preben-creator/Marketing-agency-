@@ -38,6 +38,17 @@ await KV.put("salgsperre:e:stopp@firma.no", "{}");
 const før = sendt.length;
 r = await api({ kode: "admin", handling: "send-epost", til: "stopp@firma.no", emne: "x", html });
 ok(r.status === 400 && sendt.length === før, "sperret adresse får ingenting");
+await KV.put("salgsperre:e:avmeldt@firma.no", JSON.stringify({ grunn: "avmeld" }));
+r = await api({ kode: "admin", handling: "send-epost", til: "avmeldt@firma.no", emne: "x", html });
+ok(r.status === 400 && sendt.length === før, "avmeldt adresse får ingenting");
+// Firmaer som har laget demo selv (grunn «kunde») eller er kontaktet før, kan få e-posten de ba om på telefon.
+await KV.put("salgsperre:e:demo@firma.no", JSON.stringify({ grunn: "kunde" }));
+await KV.put("salgsperre:d:firma2.no", JSON.stringify({ grunn: "kunde" }));
+await KV.put("salgsperre:987654321", JSON.stringify({ grunn: "kontaktet" }));
+r = await api({ kode: "admin", handling: "send-epost", til: "demo@firma.no", emne: "x", html });
+ok(r.status === 200 && sendt.length === før + 1, "demo-kunde (grunn kunde) kan få e-post fra /drift/send");
+r = await api({ kode: "admin", handling: "send-epost", til: "post@firma2.no", emne: "x", html, orgnr: "987654321" });
+ok(r.status === 200 && sendt.length === før + 2, "kunde-domene og kontaktet orgnr stopper ikke /drift/send");
 r = await api({ kode: "admin", handling: "send-epost", til: "a@b.no", emne: "", html });
 ok(r.status === 400, "mangler emne avvises");
 console.log(feil ? feil + " feil" : "Alle tester OK"); process.exit(feil ? 1 : 0);
