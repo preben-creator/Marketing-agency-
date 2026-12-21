@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -49,7 +49,7 @@ jobs:
     timeout-minutes: 15
     environment: produksjon
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Deploy orvelo-sekretar
         if: github.event_name == 'push' || inputs.worker == 'alle' || inputs.worker == 'sekretar'
         uses: cloudflare/wrangler-action@v3
