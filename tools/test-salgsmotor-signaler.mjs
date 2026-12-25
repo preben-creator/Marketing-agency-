@@ -13,7 +13,7 @@ const KV = {
   list: async ({ prefix = "" }) => ({ keys: [...lager.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name, metadata: lager.get(name).metadata })), list_complete: true }),
 };
 const env = { XAI_API_KEY: "x", ADMIN_KODE: "admin", KUNDER: KV, DEMO_KODE: "felles", RESEND_API_KEY: "re_test" };
-lager.set("salgcfg", { v: JSON.stringify({ kampanje: "ror-2026-11", bransjer: ["ror"], perDag: 10, maksDag: 20, helg: true, pause: false, prover: "x" }) });
+lager.set("salgcfg", { v: JSON.stringify({ kampanje: "ror-2026-11", bransjer: ["ror"], perDag: 10, maksDag: 20, helg: true, pause: false, pauseTil: "", prover: "x" }) });
 
 const enhet = (nr, navn, dom) => ({ organisasjonsnummer: String(nr), navn, epostadresse: "post@" + dom, organisasjonsform: { kode: "AS" },
   antallAnsatte: 5, hjemmeside: dom, forretningsadresse: { poststed: "BERGEN", kommune: "BERGEN" }, stiftelsesdato: "2015-01-01" });
