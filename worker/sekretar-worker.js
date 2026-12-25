@@ -5390,7 +5390,7 @@ async function driftRute(request, env, ctx, url) {
 // (lenke + List-Unsubscribe), sperrelisten sjekkes rett før hver sending. ENK og personlige adresser får aldri noe.
 // Sendes bare når RESEND_API_KEY finnes og avsenderdomenet (SALG_FRA) er godkjent i Resend. SALG_AV = "ja" stopper alt.
 // KV: salg:<orgnr> (firmaet, 120 dager etter siste endring), salgsperre:<orgnr> og salgsperre:e:<epost> (for alltid),
-//     salgcfg (pause, per dag, hvor søket er kommet), salgdag:<dato> (dagens tall, 60 dager).
+//     salgcfg (pause, pauseTil = dato motoren starter igjen selv, per dag, hvor søket er kommet), salgdag:<dato> (dagens tall, 60 dager).
 // ======================================================================
 const SALG_DAGER = [0, 4, 9, 14];
 const SALG_TTL = 120 * 86400;
@@ -5408,6 +5408,10 @@ function salgAv(env) {
 // Settes én gang når den nye koden kjører første gang, og står på PAUSE til Preben har sett prøve-e-postene og sagt ja
 // (han slår den på med «Slå på igjen» i fanen Salgsmotor). Etterpå styres alt fra /drift.
 const SALG_KAMPANJE = { id: "ror-2026-11", bransjer: ["ror"], perDag: 90, maksDag: 90, helg: true, pause: true };
+// Julepause (Preben 25.12.2026): ingen salgs-e-poster før denne datoen (norsk tid). Motoren starter igjen selv.
+// Gjelder til en annen dato settes i /drift. Tom dato der = ingen pause.
+const SALG_PAUSE_TIL = "2027-01-02";
+const salgHviler = (cfg, dato) => !!cfg.pauseTil && dato < cfg.pauseTil;
 async function salgCfg(env) {
   let c = (await env.KUNDER.get("salgcfg", "json")) || {};
   if (c.kampanje !== SALG_KAMPANJE.id) {
@@ -5416,7 +5420,7 @@ async function salgCfg(env) {
     await env.KUNDER.put("salgcfg", JSON.stringify(c));
   }
   const bransjer = (Array.isArray(c.bransjer) ? c.bransjer : []).filter((k) => LEAD_BRANSJER[k]);
-  return { pause: !!c.pause, perDag: tilTall(c.perDag ?? env.SALG_PER_DAG, 1, 150, 30), maksDag: tilTall(c.maksDag ?? env.SALG_MAKS_DAG, 1, 95, 95),
+  return { pause: !!c.pause, pauseTil: c.pauseTil ?? SALG_PAUSE_TIL, perDag: tilTall(c.perDag ?? env.SALG_PER_DAG, 1, 150, 30), maksDag: tilTall(c.maksDag ?? env.SALG_MAKS_DAG, 1, 95, 95),
     helg: !!c.helg, bransjer, kampanje: c.kampanje || "", prover: c.prover || "", peker: c.peker || { b: 0, side: 0 }, runde: c.runde || 0 };
 }
 // Fagene (metadata.b på salg:-nøklene) som er valgt. Tom liste = alle bransjer.
@@ -5901,7 +5905,9 @@ async function salgRunde(env, naa = Date.now(), tving = {}) {
   }
   // 2) Send 08–16 (hverdager, eller hver dag når helg er slått på), noen få per kvarter.
   //    Maks maksDag e-poster totalt per dag (oppfølginger først), og maks perDag nye firmaer.
-  if (tving.send || (!cfg.pause && sendedag && nu.tid >= "08:00" && nu.tid < "16:00")) {
+  const hviler = salgHviler(cfg, nu.dato);
+  if (hviler) ut.send = "pause til " + cfg.pauseTil;
+  else if (tving.send || (!cfg.pause && sendedag && nu.tid >= "08:00" && nu.tid < "16:00")) {
     if (!env.RESEND_API_KEY) ut.send = "venter på RESEND_API_KEY og orvelo.no";
     else if (cfg.pause && !tving.send) ut.send = "pause";
     else {
@@ -5971,6 +5977,7 @@ async function salgDagsrapport(env, dato) {
   const t = await salgTelling(env);
   const cfg = await salgCfg(env);
   await varsle(env, `Salgsmotoren ${dato}: ${d.sendt.length} e-poster sendt`, [
+    !cfg.pause && salgHviler(cfg, dato) ? `Salgsmotoren har pause til ${cfg.pauseTil.split("-").reverse().join(".")}. Ingen firmaer får e-post før det. Den starter igjen selv.` :
     cfg.pause ? "Salgsmotoren står på PAUSE. Ingen nye firmaer får e-post før du slår den på igjen på /drift." : `Nye firmaer i dag: ${d.nye} av maks ${cfg.perDag}. E-poster totalt i dag: ${d.sendt.length} av maks ${cfg.maksDag}.`,
     (cfg.peker.tom || 0) >= 30 ? "Søket finner ingen nye firmaer lenger: alle med lovlig adresse (AS + rolleadresse) i bransjene under er funnet." : "",
     `Bransjer: ${cfg.bransjer.length ? cfg.bransjer.map((k) => LEAD_BRANSJER[k].navn).join(", ") : "alle"}${cfg.helg ? " · sender også i helgene" : ""}.`,
@@ -5996,7 +6003,7 @@ async function salgDrift(env, b) {
     const alle = (await listAlle(env, "salg:")).map((k) => ({ orgnr: k.name.slice(5), ...k.metadata }));
     const filter = SALG_STATUS.includes(b.status) ? b.status : "";
     const rader = alle.filter((r) => !filter || r.s === filter).sort((a, c) => (c.n || 0) - (a.n || 0)).slice(0, 300);
-    return { cfg: { pause: cfg.pause, perDag: cfg.perDag, maksDag: cfg.maksDag, helg: cfg.helg, bransjer: cfg.bransjer, kampanje: cfg.kampanje, prover: cfg.prover, peker: cfg.peker }, av: salgAv(env), resend: !!env.RESEND_API_KEY,
+    return { cfg: { pause: cfg.pause, pauseTil: cfg.pauseTil, hviler: salgHviler(cfg, dato), perDag: cfg.perDag, maksDag: cfg.maksDag, helg: cfg.helg, bransjer: cfg.bransjer, kampanje: cfg.kampanje, prover: cfg.prover, peker: cfg.peker }, av: salgAv(env), resend: !!env.RESEND_API_KEY,
       fra: env.SALG_FRA || "Preben i Orvelo <salg@orvelo.no>", telling: await salgTelling(env), idag: await salgDagTall(env, dato), rader, bransjer: Object.keys(LEAD_BRANSJER) };
   }
   if (h === "salg-firma") {
@@ -6008,6 +6015,10 @@ async function salgDrift(env, b) {
   if (h === "salg-innstilling") {
     const cfg = await salgCfg(env);
     if (typeof b.pause === "boolean") cfg.pause = b.pause;
+    if (b.pauseTil !== undefined) {
+      if (b.pauseTil !== "" && !(/^\d{4}-\d{2}-\d{2}$/.test(b.pauseTil) && !isNaN(Date.parse(b.pauseTil)))) throw Object.assign(new Error("Ugyldig dato."), { status: 400 });
+      cfg.pauseTil = b.pauseTil;
+    }
     if (b.perDag !== undefined) cfg.perDag = tilTall(b.perDag, 1, 150, cfg.perDag);
     if (b.maksDag !== undefined) cfg.maksDag = tilTall(b.maksDag, 1, 95, cfg.maksDag);
     if (typeof b.helg === "boolean") cfg.helg = b.helg;

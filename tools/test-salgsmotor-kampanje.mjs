@@ -12,7 +12,7 @@ const KV = {
 };
 const env = { XAI_API_KEY: "x", ADMIN_KODE: "admin", KUNDER: KV, DEMO_KODE: "felles", RESEND_API_KEY: "re_test" };
 // En gammel innstilling fra før kampanjen (30 per dag, alle bransjer, i gang)
-lager.set("salgcfg", { v: JSON.stringify({ pause: false, perDag: 30, peker: { b: 3, side: 2 } }) });
+lager.set("salgcfg", { v: JSON.stringify({ pause: false, pauseTil: "", perDag: 30, peker: { b: 3, side: 2 } }) });
 
 const enhet = (nr, navn, epost, kode, hjemmeside = "") => ({ organisasjonsnummer: String(nr), navn, epostadresse: epost, organisasjonsform: { kode: "AS" },
   antallAnsatte: 5, hjemmeside, forretningsadresse: { poststed: "OSLO", kommune: "OSLO" }, stiftelsesdato: "2015-01-01", naeringskode1: { kode } });
@@ -126,6 +126,25 @@ const s = await drift({ handling: "salg-innstilling", bransjer: ["ror", "el"], m
 sjekk(s.d.cfg.maksDag === 95 && s.d.cfg.perDag === 150 && s.d.cfg.helg === false && s.d.cfg.bransjer.join() === "ror,el", "grenser: maks 95 totalt (Resend gratis = 100/dag), 150 nye");
 const v = await drift({ handling: "salg" });
 sjekk(v.status === 200 && v.d.cfg.kampanje === "ror-2026-11" && v.d.cfg.prover, "fanen viser kampanje og når prøvene ble sendt");
+
+// 5) Julepause (25.12.2026): uten dato i innstillingene gjelder 2. januar 2027, og motoren starter igjen selv
+const uten = await KV.get("salgcfg", "json");
+delete uten.pauseTil;
+await KV.put("salgcfg", JSON.stringify({ ...uten, pause: false, helg: true, perDag: 90, maksDag: 90 }));
+const f5 = tilKunder().length;
+for (const d of ["2026-12-26", "2026-12-28", "2027-01-01"]) await kjorDag(d);
+sjekk(tilKunder().length === f5, `ingen e-post til kunder 26.12, 28.12 og 1.1 (${tilKunder().length - f5})`);
+const hvil = eposter.find((e) => /^Salgsmotoren 2026-12-28/.test(e.subject));
+sjekk(hvil && hvil.text.includes("pause til 02.01.2027"), "dagsrapporten sier at motoren har pause til 02.01.2027");
+await kjorDag("2027-01-02");
+sjekk(tilKunder().length - f5 === 90, `lørdag 2. januar starter den igjen selv, maks 90 (${tilKunder().length - f5})`);
+await drift({ handling: "salg-innstilling", pauseTil: "2099-01-01" });
+const f6 = tilKunder().length;
+const nåSend = await drift({ handling: "salg-kjor", send: true });
+sjekk(nåSend.d.resultat.send === "pause til 2099-01-01" && tilKunder().length === f6, "«Send det som er klart nå» sender heller ikke i pausen");
+sjekk((await drift({ handling: "salg-innstilling", pauseTil: "tull" })).status === 400, "ugyldig dato avvises");
+const tom = await drift({ handling: "salg-innstilling", pauseTil: "" });
+sjekk(tom.d.cfg.pauseTil === "" && (await drift({ handling: "salg" })).d.cfg.hviler === false, "tom dato opphever pausen");
 
 console.log(feil ? `\n${feil} FEIL` : "\nAlle tester OK");
 process.exit(feil ? 1 : 0);
